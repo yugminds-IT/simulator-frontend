@@ -86,7 +86,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   background: radial-gradient(110% 80% at 50% 30%, #fff 0%, #f2f6fd 60%, #e3ebf8 100%); box-shadow: var(--shadow); }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .stage.live { border-color: var(--amber-deep); box-shadow: 0 0 0 3px rgb(251 191 36 / .35), var(--shadow); }
-.stage.live::after { content: '●  Program running'; position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 5px 14px; border-radius: 999px; background: var(--navy); color: var(--amber); font: 600 13px var(--body); white-space: nowrap; }
+.stage.live::after { content: 'Program running'; position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 5px 14px 5px 28px; border-radius: 999px; background: radial-gradient(circle at 15px 50%, #22c55e 4px, transparent 5px), var(--navy); color: var(--amber); font: 600 13px var(--body); white-space: nowrap; }
 #leaders { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #leaders path { fill: none; stroke-width: 1.6; stroke-dasharray: 5 4; }
 #leaders .ring { stroke: #fff; stroke-width: 2; }
@@ -102,6 +102,22 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .tooltip { position: absolute; z-index: 3; max-width: 260px; padding: 8px 12px; border-radius: 10px; background: var(--navy); color: #fff; font-size: 14px; pointer-events: none; }
 .tooltip b { display: block; font: 700 15px var(--display); }
 .tooltip small { color: var(--navy-soft); font-family: var(--mono); font-size: 11.5px; }
+.ask { position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%); z-index: 4; width: max-content; max-width: min(440px, calc(100% - 32px)); padding: 12px 18px 13px; border-radius: 16px; background: rgb(10 31 77 / .92); color: #fff; text-align: center; box-shadow: var(--shadow); pointer-events: none; animation: askIn .35s ease-out; }
+.ask small { display: block; font: 600 12px var(--body); letter-spacing: .04em; text-transform: uppercase; color: rgb(255 255 255 / .65); }
+.ask b { display: block; margin-top: 2px; font: 700 18px var(--body); }
+.ask span { display: block; margin-top: 3px; font: 500 14px var(--body); color: rgb(255 255 255 / .85); }
+.ask .gnote:empty { display: none; }
+.ask .gnote { margin: 8px 0 0; padding: 6px 10px; border-radius: 10px; background: rgb(229 72 59 / .9); font: 500 13px var(--body); }
+@keyframes askIn { from { opacity: 0; transform: translate(-50%, 8px); } }
+.stage:has(#ask:not([hidden])) .hint { display: none; } /* the question sits where the gesture hint was */
+@media (prefers-reduced-motion: reduce) { .ask { animation: none; } }
+/* line icons (main.js ic()): sized to the text, coloured by it */
+.bi { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; margin-right: .45em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bi.fill { fill: currentColor; stroke: none; }
+.dpad .bi, .wh .bi, i > .bi { margin: 0; vertical-align: -0.15em; }
+.dpad .bi { width: 22px; height: 22px; stroke-width: 2.6; }
+.swatch { display: inline-block; width: 1.6em; height: .75em; margin-right: .5em; vertical-align: -0.05em; border-radius: 2px; background: #111827; box-shadow: inset 0 0 0 1px rgb(11 27 58 / .35); } /* a strip of the surface, not a checkbox */
+.swatch.white { background: #fff; }
 .hint { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); margin: 0; padding: 5px 14px; border-radius: 999px; background: rgb(10 31 77 / .82); color: #fff; font: 500 13px var(--body); white-space: nowrap; }
 .viewbar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 5px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
 .viewbar button { width: 40px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--ink-soft); }
@@ -199,7 +215,7 @@ tr[data-anchor]:hover { background: var(--blue-soft); cursor: default; }
 .signals { width: 100%; height: 28px; display: block; }
 .serial { margin: 0; padding: 10px 18px; height: 104px; overflow: auto; background: #0a1f4d; color: #b8f5c8; font: 13px/1.5 var(--mono); }
 .serial .warn { color: #ffcf7a; }
-.serial:empty::before { content: 'Serial monitor: press ▶ to run'; color: #8ea0c8; }
+.serial:empty::before { content: 'Press Run to start the program. What it prints shows up here.'; color: #8ea0c8; }
 
 /* --- lesson text ------------------------------------------------------------------------------ */
 .steps { margin: 0 0 14px; padding-left: 0; list-style: none; counter-reset: st; display: grid; gap: 8px; }
@@ -337,7 +353,9 @@ tr[data-anchor]:hover { background: var(--blue-soft); cursor: default; }
 /* lesson assembly: live step list (like the Build tab's "Do this") */
 .asm-bar { display: flex; gap: 8px; margin: 0 0 12px; }
 .asm-bar button { padding: 7px 12px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; font: 600 14px var(--cond); cursor: pointer; }
-.asm-bar button:first-child { background: #fbbf24; border-color: #f59e0b; }
+.asm-bar button.on { background: #fbbf24; border-color: #f59e0b; }
+.steps.live li { display: grid; grid-template-columns: 24px 1fr; column-gap: 12px; } /* number | text, the why line under the text */
+.steps .why { grid-column: 2; color: #5b6b8c; font-size: 13px; line-height: 1.4; }
 .steps.live li { cursor: pointer; padding: 6px 8px; border-radius: 10px; border: 1.5px solid transparent; transition: background .2s, border-color .2s; }
 .steps.live li:hover { border-color: var(--line); }
 .steps.live li.now { background: #fff6d6; border-color: #f59e0b; }
@@ -521,6 +539,7 @@ html:has(body.at-home), body.at-home { overflow: auto !important; height: auto; 
 
 /* --- Tech Explorers books: shelf (#/levels) and one book's page (#/level/N) --- */
 body.no-build .navbtn[data-nav="build"] { display: none; }
+body.kit-rc .navbtn[data-nav="lessons"] { display: none; } /* the ESP32 board kit has no lessons yet */
 .b1, .lv1 { --bk: #1f78dc; --bk-deep: #135bb0; --bk-title: #ffd22e; }  /* cover colours from the printed books */
 .b2, .lv2 { --bk: #3a2c72; --bk-deep: #261c50; --bk-title: #d7b04a; }
 .b3, .lv3 { --bk: #5e2449; --bk-deep: #401631; --bk-title: #d7b04a; }
@@ -932,7 +951,7 @@ a.book:hover { transform: translateY(-6px) rotate(-1deg); }
 }
 @media (prefers-reduced-motion: reduce) { .sc-prog i, .sc-ed [data-a] { transition: none; } }
 
-/* a running program that never prints: say so instead of the idle 'press ▶ to run' hint */
+/* a running program that never prints: say so instead of the idle 'press Run' hint */
 .monitor[data-state="running"] .serial:empty::before { content: 'Running. This program doesn\2019t print anything here.'; }
 
 /* --- Scratch lessons in the robotics workspace (#/scratch/lesson/…): blocks only, no pins, no serial --- */
@@ -1071,7 +1090,7 @@ body.scratch .io { grid-template-columns: minmax(0, 1fr); } body.scratch .io .pi
 .ch-check { display: grid; gap: .35rem; margin: .8rem 0 0; padding: 0; list-style: none; counter-reset: ck; }
 .ch-check li { display: flex; align-items: center; gap: .55rem; font-size: .95rem; color: var(--ink-soft); counter-increment: ck; }
 .ch-check li::before { content: counter(ck); display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; font: 800 .75rem var(--display); border: 2px solid var(--hline); border-radius: 50%; }
-.ch-check li.got { font-weight: 600; color: var(--ink); } .ch-check li.got::before { content: '✓'; color: #fff; background: #59c059; border-color: #59c059; }
+.ch-check li.got { font-weight: 600; color: var(--ink); } .ch-check li.got::before { content: ''; background: #59c059 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / 70% no-repeat; border-color: #59c059; } /* a drawn tick, not a text glyph */
 .ch-ask { font-size: 1.3rem !important; } .ch-hint { min-height: 1.5em; font-weight: 600; color: var(--ink) !important; }
 .ch-found { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .5rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .ch-found li { display: grid; gap: .15rem; padding: .6rem .8rem; border: 1.5px dashed var(--hline); border-radius: .8rem; }
@@ -1153,7 +1172,7 @@ body.scratch .io { grid-template-columns: minmax(0, 1fr); } body.scratch .io .pi
 .arena-hud .tele .ir { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 5px; border-radius: 50%; background: var(--line-soft); color: var(--muted); font: 700 15px var(--hud); font-style: normal; vertical-align: 3px; }
 .arena-hud .tele .ir.on { background: #15181f; color: var(--amber); }
 .arena-hud .tele .ir { transition: background .12s, color .12s; }
-.arena-hud .tele .wh { display: inline-block; width: 1em; text-align: center; font-style: normal; } /* ▲ ▼ ■ all the same width, so the cards don't jump */
+.arena-hud .tele .wh { display: inline-block; width: 1em; text-align: center; font-style: normal; } /* up / down / stop icons all the same width, so the cards don't jump */
 .arena-hud .tele .bump { min-width: 0; align-self: center; background: var(--amber); border-color: var(--amber-deep); }
 .arena-hud .tele .bump dd { font-size: 16px; }
 .arena-hud .tele .bump.ok { background: #16a34a; border-color: #15803d; } .tele .bump.ok dd { color: #fff; }
@@ -1347,10 +1366,10 @@ body:not(.at-home) { background: #06142f; }
 .app :is(.gasbox .row-btns button:not([aria-pressed='true']), .touchbox .hold) { background: var(--tint); border-color: var(--line); color: var(--ink); }
 .app .card.code.max { box-shadow: 0 30px 80px -20px #000; }
 /* build guide and steps */
-.app :is(.need li, .ticks li label, .bp-foot button:not(.next), .upload, .drive, .bd-back, .ticks.subs li, .asm-bar button:not(:first-child), .keys kbd) { background: var(--tint); }
+.app :is(.need li, .ticks li label, .bp-foot button:not(.next), .upload, .drive, .bd-back, .ticks.subs li, .asm-bar button:not(.on), .keys kbd) { background: var(--tint); }
 .app :not(.ah-tools) > .chase { background: var(--tint); }
 .app :not(.ah-tools) > .chase[aria-pressed='true'] { background: var(--ink); color: var(--dark); }
-.app :is(.bp-foot .next, .asm-bar button:first-child, .ticks.subs li.now .n, .steps.live li.now::before) { color: var(--dark); }
+.app :is(.bp-foot .next, .asm-bar button.on, .ticks.subs li.now .n, .steps.live li.now::before) { color: var(--dark); }
 .app :is(.ticks.subs li.now, .steps.live li.now) { background: var(--amber-soft); }
 .app .ticks.subs li.now .play { fill: #fcd34d; }
 .app .dpad button:not(.stop) { background: #1a3570; box-shadow: 0 3px 0 #040d22; }
@@ -1720,3 +1739,78 @@ button.spine:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px
 .lx-parts a:hover { background: rgb(255 255 255 / .16); } .lx-parts a:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .lx-pshot { width: 2.2rem; height: 2.2rem; border-radius: 50%; background: rgb(255 255 255 / .9) center / 120% no-repeat; }
 @media (max-width: 760px) { .lx-parts span:not(.lx-pshot) { display: none; } .lx-parts a { padding: .25rem; } }
+
+/* Build it yourself (build guide): mode switch, next-part line, hold-to-tighten, clock */
+.hand { display: grid; gap: 8px; margin: 10px 0 14px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; }
+.hand .seg { display: flex; gap: 6px; }
+.hand .seg button { padding: 6px 12px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--tint, #fff); font: 600 14px var(--body); cursor: pointer; }
+.hand .seg button[aria-pressed="true"] { background: #fbbf24; border-color: #f59e0b; color: var(--dark, #111); }
+.hand p:empty, .hand small:empty { display: none; }
+.hand p { margin: 0; font-weight: 600; }
+#hand-hold { padding: 12px; border: 0; border-radius: 10px; background: #2fd27a; color: #08311b; font: 700 16px var(--body); cursor: pointer; touch-action: none; user-select: none; }
+#hand-hold:active { background: #1fb565; }
+
+/* Lessons ↔ Build: the link between a lesson and its wiring build */
+.asm-go { display: inline-block; margin: 0 0 12px; padding: 7px 14px; border-radius: 999px; background: #fbbf24; color: var(--dark, #111); font: 600 14px var(--body); text-decoration: none; }
+
+/* Lessons and Build are separate sections. Build: no tabs, no code card (the ESP32 Board kit codes its projects there) */
+body.in-build .card.info .tabs { display: none; }
+body.in-build:not(.rc-build):not(.build-code) #code-card { display: none; } /* a book's Build shows the code once it's wired */
+.bh h2 { margin-bottom: 4px; }
+.bh p { margin: 0 0 14px; }
+/* the connection meter: one plug-shaped cell per connection */
+.wm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
+.wm i { width: 22px; height: 14px; border-radius: 3px 3px 6px 6px; border: 2px solid var(--line); background: transparent; transition: background .25s, border-color .25s; }
+.wm i.on { background: #fbbf24; border-color: #f59e0b; }
+.wm i.now { border-color: #fbbf24; }
+.wm span { margin-left: 6px; font: 600 14px var(--body); }
+.bneed { margin: 0 0 14px; padding-left: 18px; line-height: 1.5; }
+.circ { margin: 14px 0 0; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; }
+.circ ul { margin: 6px 0 12px; padding-left: 18px; line-height: 1.5; }
+.circ .asm-go { margin: 0; }
+.bnext { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.bnext .asm-go { margin: 0; }
+.bn2 { display: inline-block; padding: 7px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: transparent; color: inherit; font: 600 14px var(--body); text-decoration: none; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .wm i { transition: none; } }
+
+/* Level 1 guided build: start card, task card, cable choice, finish card */
+.gcard { margin: 0 0 14px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px; }
+.gcard h4 { margin: 0 0 6px; }
+.gcard p { margin: 0 0 10px; }
+.gcard ul { margin: 0 0 12px; padding-left: 18px; line-height: 1.5; }
+.gcard small { display: block; margin-top: 8px; opacity: .8; }
+.gbtn { padding: 10px 18px; border: 0; border-radius: 999px; background: #fbbf24; color: var(--dark, #111); font: 700 16px var(--body); cursor: pointer; }
+.cables { display: flex; flex-wrap: wrap; gap: 8px; }
+.cables button { padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: transparent; color: inherit; font: 600 15px var(--body); cursor: pointer; }
+.cables button:hover, .cables button:focus-visible { border-color: #fbbf24; }
+.gnote:empty { display: none; }
+.gnote { margin: 10px 0 0; color: #fca5a5; }
+.gcard.done { border-color: #f59e0b; }
+.gcard .gtime { font: 700 30px/1.1 var(--body); letter-spacing: -0.01em; }
+/* the finished build: result, what's running, the wiring you made (drawn in the kit's wire colours), one thing to try */
+.gcard.done { padding: 18px 18px 16px; }
+.gcard .gdone { margin: 0; font: 700 24px/1.15 var(--display); letter-spacing: -0.01em; }
+.gcard .gres { margin: 4px 0 14px; color: var(--ink-soft); }
+.gcard .gres b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.gcard h5 { margin: 16px 0 8px; font: 700 15px var(--body); }
+.gnow { padding: 10px 12px; border-radius: 10px; background: var(--tint); }
+.gnow h5 { margin: 0 0 2px; display: flex; align-items: center; gap: 8px; }
+.gnow h5::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 4px rgb(34 197 94 / .2); }
+.gnow p { margin: 0; }
+.gnow.idle p { color: var(--ink-soft); }
+.gwire { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.gwire li { display: grid; grid-template-columns: minmax(0, 1fr) 96px auto; align-items: center; column-gap: 10px; }
+.gwire .gpart { font-weight: 600; min-width: 0; }
+.gwire small { display: block; margin: 0; font-weight: 500; font-size: 12.5px; color: var(--muted); opacity: 1; }
+.gwire .wc { width: 96px; height: auto; display: block; }
+.gwire .wc rect { fill: #ece6d8; }
+.gwire .wc path { fill: none; stroke-width: 2.8; stroke-linecap: round; }
+.gwire .wc .ins { stroke: rgb(255 255 255 / .5); stroke-width: 4.4; }
+.gwire .gport { min-width: 52px; padding: 4px 9px 5px; border-radius: 5px; background: #f4f1e8; color: #0b1b3a; box-shadow: inset 0 -3px 0 rgb(11 27 58 / .14); font: 700 14px/1.1 var(--display); text-align: center; } /* a JST socket on the board */
+.gwire .gport small { color: #4a5874; font: 600 11px var(--body); }
+.gwire li > p { grid-column: 1 / -1; margin: 5px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
+.gtry { margin-top: 16px; padding: 10px 12px; border-radius: 10px; background: var(--amber-soft); }
+.gtry h5 { margin: 0 0 2px; color: var(--amber); }
+.gtry p { margin: 0; }
+.gcard.done .bnext { margin-top: 16px; }
+.gclock { margin-left: auto; align-self: center; font: 600 14px var(--body); }

@@ -19,7 +19,7 @@ const lockText = (book) => (canOpen(book) ? null : book === 'scratch' ? 'Only ad
 /** p: { lessons, done, checks, buildChecks, jrLast, parts, scratchDone } (same as renderHome) */
 export function kitItems(p) {
   const finished = p.lessons.filter((l) => p.done.has(l.id)).length;
-  const robo = KITS.find((k) => k.id === 'robo-coders'), jr = KITS.find((k) => k.jr);
+  const robo = KITS.find((k) => k.id === 'robo-coders'), jr = KITS.find((k) => k.jr), rcb = KITS.find((k) => k.rc);
   const anyBook = ['l1', 'l2', 'l3'].some(canOpen), sc = scratchList(), next = sc.find((x) => !p.done.has(x.id)) || sc[0];
   return [
     { id: 'robo', name: 'Robo Coders', title: robo.name, blurb: robo.blurb, accent: '#2563eb', thumb: 'base+', // fully assembled board
@@ -29,6 +29,8 @@ export function kitItems(p) {
     { id: 'jr', name: 'Jr. Explorer', title: jr.name, blurb: jr.blurb, accent: '#1b9a47', thumb: jr.thumb,
       tags: ['No coding', '4 inputs, 4 outputs', '2 motors'], play: { label: 'Play', href: `#/jr/lesson/${p.jrLast || 'jr-meet'}` },
       alt: { label: 'Explore parts', href: '#/jr/part/jr_board' }, locked: lockText('jr') },
+    { id: 'rc', name: 'ESP32 Board', title: rcb.name, blurb: rcb.blurb, accent: '#0d9488', thumb: rcb.thumb,
+      tags: ['Battery inside', 'Type-C charging', '2 motors'], play: { label: 'Open the board', href: '#/rc/part/rc_board' } },
     { id: 'scratch', name: 'Scratch', title: 'Scratch Coding', blurb: 'Snap colourful blocks together and make a 3D cat talk and spin. No kit needed: it all runs in your browser.',
       accent: '#e8780f', art: scratchArt(), tags: ['No kit needed', `${scratchIds.length} lessons`],
       play: { label: `${p.scratchDone ? 'Next' : 'Start'}: ${next.title}`, href: next.href }, alt: { label: 'All lessons', href: '#/scratch' },

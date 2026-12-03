@@ -19,7 +19,7 @@ export function createHw(stage, kit, io) {
 
   const wired = new Map(); // gpio → [{ m, pin }]
   for (const m of kit.modules) {
-    for (const [pin, gpio] of Object.entries(PORTS[m.port]?.pins || {})) {
+    for (const [pin, gpio] of Object.entries(m.pins || PORTS[m.port]?.pins || {})) {
       if (!wired.has(gpio)) wired.set(gpio, []);
       wired.get(gpio).push({ m, pin });
     }
@@ -162,7 +162,7 @@ export function createHw(stage, kit, io) {
       if (!m) return;
       if (m.id === 'touch') stage.glow(m.root, 'touch_led', down, 0xffd21a, 'anchor_touch_led', 6);
       else stage.press(m.root, 'button_cap', down);
-      for (const [pin, gpio] of Object.entries(PORTS[m.port]?.pins || {})) {
+      for (const [pin, gpio] of Object.entries(m.pins || PORTS[m.port]?.pins || {})) {
         down ? pressed.add(gpio) : pressed.delete(gpio);
         level(gpio, down ? 1 : 0);
         stage.pulse(m.wires?.[`pin${pin}`], down, 0x9be7ff, -1);

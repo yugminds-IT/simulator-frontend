@@ -19,6 +19,7 @@ export const badgesOf = (finished, total, checks) => [
 
 export const KITS = [
   { id: 'robo-coders', name: 'Robo Coders kit', blurb: 'An ESP32 robot car with 17 plug-in modules: LEDs, sensors, a screen and four motors.', ready: true, thumb: 'base' },
+  { id: 'rc', name: 'ESP32 Board kit', blurb: 'The Robo Coders ESP32 board on its battery box: two 18650s inside, Type-C charging and the power switch on the side, two motors on an L293D.', ready: true, thumb: 'rc_board+', rc: true },
   { id: 'jr', name: 'Jr. Explorer kit', blurb: 'No code needed. Plug in a button and a light, press, and watch it work. Two inputs steer a motor.', ready: true, thumb: 'jr_board', jr: true },
 ];
 

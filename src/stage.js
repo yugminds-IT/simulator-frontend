@@ -18,6 +18,21 @@ const CONNECTOR_YAW = { battery: Math.PI / 2, touch: Math.PI / 2, tt_motor: Math
 const TOP_ENTRY = new Set(['touch']); // module XH is vertical: the cable plug drops in from above, like the base ports
 const CABLE_PINS = { battery: ['positive', 'negative'], servo: ['lead_gnd', 'lead_vcc', 'lead_signal'], tt_motor: ['terminal_1', 'terminal_2'] };
 const PLUG = new THREE.MeshStandardMaterial({ color: 0xece6d8, roughness: 0.6 }); // JST-XH cable plug
+export const WIRE_COLORS = { 2: [0xd63a1f, 0x1c1c1c], 3: [0x1c1c1c, 0xd63a1f, 0xe8781c], 4: [0x1c1c1c, 0xd63a1f, 0xe8781c, 0xe9b81c] };
+/** a loose JST-XH cable lying flat along X: an n-pin plug at each end (userData.plug: their material) */
+export function makeJst(n, len) {
+  const g = new THREE.Group(), plug = new THREE.MeshStandardMaterial({ color: 0xece6d8, roughness: 0.6 });
+  const w = ((n - 1) * 2.5 + 3.4) * MM;
+  for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.BoxGeometry(7 * MM, 4.6 * MM, w), plug); h.position.set(sx * (len / 2 - 3.5) * MM, 2.3 * MM, 0); h.castShadow = true; g.add(h); }
+  WIRE_COLORS[n].forEach((col, i) => {
+    const z = (i - (n - 1) / 2) * 2.5 * MM, bow = Math.sin(i + n) * 3 * MM;
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-(len / 2 - 7) * MM, 1.2 * MM, z), new THREE.Vector3(0, 0.6 * MM, z + bow), new THREE.Vector3((len / 2 - 7) * MM, 1.2 * MM, z)]);
+    const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.6 * MM, 6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 }));
+    m.castShadow = true; g.add(m);
+  });
+  g.userData.plug = plug;
+  return g;
+}
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 /** SG90 case: translucent blue plastic, so the gears inside show */
 function seeThrough(o) {
@@ -191,7 +206,7 @@ export function createStage(el) {
   }
 
   async function load(url, prep) {
-    const root = url.isObject3D ? url : (await getModel(url)).clone(true); // a url, or a ready group (assembledBase)
+    const root = url.isObject3D ? url : (await getModel(url)).clone(true); // a url, or a ready group (assembled())
     if (prep) await prep(root);
     setContent(root);
     return root;
@@ -202,7 +217,7 @@ export function createStage(el) {
    *  front of / behind it (inputs at the front edge, outputs at the back) and every cable wire goes pin N → pin N. */
   async function loadKit(models, modules, opts = {}) {
     const prefix = opts.board || 'base', rows = !!opts.board;
-    const [base, esp, tb] = (await Promise.all(rows ? [models.board] : [models.base, models.esp32, models.tb6612]).then((a) => a.map(getModel)).then((a) => Promise.all(a))).map((s) => s.clone(true));
+    const [base, esp, tb] = (await Promise.all(rows ? [models.board, ...(models.esp32 ? [models.esp32] : [])] : [models.base, models.esp32, models.tb6612]).then((a) => a.map(getModel)).then((a) => Promise.all(a))).map((s) => s.clone(true));
     const g = new THREE.Group();
     g.add(...[base, esp, tb].filter(Boolean));
     let chassis = null;
@@ -216,9 +231,10 @@ export function createStage(el) {
     }
     g.updateMatrixWorld(true);
     const lift = new THREE.Vector3(0, 2.5 * MM, 0); // male-header spacer sits on the socket
-    if (esp) esp.position.copy(wp(base.getObjectByName('anchor_base_esp32_socket'))).add(lift);
+    if (esp) esp.position.copy(wp(base.getObjectByName(`anchor_${prefix}_esp32_socket`))).add(lift);
     if (tb) tb.position.copy(wp(base.getObjectByName('anchor_base_tb6612_socket'))).add(lift);
     [esp, tb].forEach((m) => { if (m) m.rotation.y = base.rotation.y; });
+    if (esp && opts.espYaw) esp.rotation.y += opts.espYaw; // rc_board: the ESP32 lies across the board, USB over the left edge
     const bb = new THREE.Box3().setFromObject(base), half = bb.max.x, halfZ = bb.max.z;
 
     const placed = [];
@@ -291,6 +307,13 @@ export function createStage(el) {
     }
     g.updateMatrixWorld(true);
     for (const p of placed) p.lift = rows || p.at || p.id === 'ultrasonic' ? 9 : 9 + 12 * placed.filter((q) => q !== p && q.side === p.side && !q.at && q.z > p.z).length; // a module with others in front of it: its cable arcs higher, over theirs
+    for (const p of placed) { // the module's XH shell: its plug is seated along the shell's own axes (local X along the pins, +Y up, +Z out of a side-entry opening), tilted modules too
+      let xh = null;
+      p.root.traverse((o) => { if (!xh && o.isMesh && /_xh$/.test(o.name)) xh = o; });
+      if (!xh) continue;
+      p.xh = xh; p.xhQ = xh.getWorldQuaternion(new THREE.Quaternion());
+      if (!TOP_ENTRY.has(p.id)) p.dirA = new THREE.Vector3(0, 0, 1).applyQuaternion(p.xhQ);
+    }
     for (const p of placed) { p.home = p.root.position.clone(); p.wires = cable(p); }
     // cables that pass through each other (a sensor lead crossing the battery or a motor lead): lift the sensor's cable over and redraw it
     const pts = (p) => Object.values(p.wires).flatMap((w) => w.curve.getSpacedPoints(60));
@@ -345,9 +368,10 @@ export function createStage(el) {
       out[b[i].o.name.replace(/^.*_pin/, 'pin')] = { curve, dots: null, on: false, dir: 1 };
     });
     // JST-XH plug pushed 5 mm into a right-angle shell over the pins (dir points out of the shell), latch ramp on top locks it
-    function seated(ap, dir, end) {
+    function seated(ap, dir, end, shellQ) { // shellQ: the module XH's world rotation (local X along the pins, Z out of the opening)
       const c = avg(ap), along = ap.length > 1 ? ap.at(-1).clone().sub(ap[0]).setY(0).normalize() : new THREE.Vector3(0, 0, 1);
-      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), along);
+      const q = shellQ ? shellQ.clone() : new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), along);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
       const block = (w, h, d, at) => {
         const m = new THREE.Mesh(unitBox, PLUG);
         m.scale.set(w * MM, h * MM, d * MM); m.quaternion.copy(q); m.position.copy(at);
@@ -360,6 +384,17 @@ export function createStage(el) {
       block(2.6, 0.9, 2.4, c.clone().addScaledVector(dir, 2.2 * MM).addScaledVector(up, 3.3 * MM));            // latch ramp, just outside the shell
       block(w + 0.6, 4.8, 1.2, c.clone().addScaledVector(dir, 3.1 * MM).addScaledVector(up, 0.75 * MM));       // grip collar at the back
     }
+    // a plug in a top-entry XH shell (local mm, X along the pins, Y up): centred on the shell, not the pins (they sit 0.4 mm off it),
+    // 0.05 mm clear of its 0.8 mm walls, its 7 mm body resting on the shell floor (2.6 mm up) so 1.3 mm shows above the top
+    // size [w, h, d] and centre height cy in the shell's local mm; defaults are the XH plug
+    function fitTop(m, shell, n, size = [(n - 1) * 2.54 + 4.9 - 1.7, 7, 5.75 - 1.7], cy = 6.4) {
+      if (!m || !shell?.isMesh) return;
+      const s = shell.getWorldScale(new THREE.Vector3());
+      shell.getWorldQuaternion(m.quaternion);
+      m.scale.set(size[0] * s.x, size[1] * s.y, size[2] * s.z);
+      m.position.copy(shell.localToWorld(new THREE.Vector3(0, cy, 0)));
+    }
+    const shellOf = (pin) => pin?.parent?.getObjectByName(pin.name.replace(/^anchor_|_pin\d+$/g, '')); // anchor_base_d13_pin1 → base_d13
     // plug housings: one seated in the base port (vertical), one in the module connector (horizontal)
     const housing = (pts, centre, size, lift, end = 'port', mat = PLUG) => {
       if (!pts.length) return;
@@ -371,14 +406,16 @@ export function createStage(el) {
       m.castShadow = true; m.raycast = () => {};
       p.root.parent.add(m);
       m.userData.end = end; (p.plugs ||= []).push(m);
+      return m;
     };
     const avg = (pts) => pts.reduce((s, q) => s.add(q), new THREE.Vector3()).divideScalar(pts.length || 1);
     const bp = b.map((q) => q.v);
-    if (servo) housing(bp, avg(bp), [14, 2.6], up.clone().multiplyScalar(3.5 * MM), 'port', DUPONT); // the servo's own 3-pin plug, down over the male pins
+    if (servo) fitTop(housing(bp, avg(bp), [14, 2.6], up.clone().multiplyScalar(3.5 * MM), 'port', DUPONT), shellOf(p.portPins[0]), bp.length, [bp.length * 2.54, 14, 2.54], 4.1 + 7); // the servo's own 3-pin plug (n × 2.54 by 2.54, 14 tall), down over the male pins onto the header's 2.5 mm spacer
+    else if (p.jumper) bp.forEach((v) => { housing([v], v, [14, 2.5], up.clone().multiplyScalar(1.0 * MM), 'port', DUPONT).scale.x = 2.5 * MM; }); // jumper wires: a 1-pin female plug on each male pin (8.5 mm pins, 2.5 mm base)
     else if (dirB) seated(bp, dirB, 'port');                                                          // plug pushed into the base's side-entry shell
-    else housing(bp, avg(bp), [7, 4.6], up.clone().multiplyScalar(1.2 * MM));
-    if (top) { const ap = a.slice(0, b.length); housing(ap, avg(ap), [7, 4.6], up.clone().multiplyScalar(1.2 * MM), 'mod'); }
-    if (plugged) seated(a.slice(0, b.length), dirA, 'mod');
+    else fitTop(housing(bp, avg(bp), [7, 4.6], up.clone().multiplyScalar(1.2 * MM)), shellOf(p.portPins[0]), bp.length);
+    if (top) { const ap = a.slice(0, b.length); fitTop(housing(ap, avg(ap), [7, 4.6], up.clone().multiplyScalar(1.2 * MM), 'mod'), p.xh, ap.length); }
+    if (plugged) seated(a.slice(0, b.length), dirA, 'mod', p.xhQ);
     return out;
   }
 
@@ -527,9 +564,11 @@ export function createStage(el) {
       }
       pos.forEach(([l, t], c) => { c.tag.style.left = `${l}px`; c.tag.style.top = `${t}px`; });
     }
-    for (const { c, p } of items) if (!c.below) html += `<circle cx="${p.x}" cy="${p.y}" r="5.5" fill="${c.color}" class="ring"/>`;
+    for (const { c, p } of items) if (!c.below && !c.tag.hidden) html += `<circle cx="${p.x}" cy="${p.y}" r="5.5" fill="${c.color}" class="ring"/>`;
     for (const c of callouts) {
-      if (pills) continue;
+      let on = true; for (let o = c.obj; o; o = o.parent) if (!o.visible) on = false; // a part not on screen yet (assembly hasn't brought it in): no card, no leader
+      c.tag.hidden = !on;
+      if (pills || !on) continue;
       const p = project(c.obj);
       const r = c.tag.getBoundingClientRect();
       const x = (c.tag.dataset.side === 'l' ? r.right : r.left) - rect.left, y = r.top + r.height / 2 - rect.top;
@@ -551,6 +590,7 @@ export function createStage(el) {
   // pointer: click → inspector event; press-and-hold on a button cap → 'press' events
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let down = null, pressed = null, dragFn = null, dragging = null; // dragFn(mesh) → (ray) => void, for parts that slide (the obstacle)
+  const wireEnds = new Map(); // a loose cable end you can drag (wireDrag) → its move(ray), with .drop()
   const hitAt = (e) => {
     const r = canvas.getBoundingClientRect();
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
@@ -565,17 +605,18 @@ export function createStage(el) {
       pressed = { root: hit.object.parent, name: hit.object.name.replace(/_cap$/, '') };
       controls.enabled = false;
       el.dispatchEvent(new CustomEvent('press', { detail: { ...pressed, down: true } }));
-    } else if (hit && dragFn && (dragging = dragFn(hit.object))) { controls.enabled = false; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; }
+    } else if (hit && ((dragging = wireEnds.get(hit.object)) || (dragFn && (dragging = dragFn(hit.object))))) { controls.enabled = false; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; }
   });
   canvas.addEventListener('pointermove', (e) => { if (dragging) { hitAt(e); dragging(ray.ray); } });
   addEventListener('pointerup', (e) => {
     if (pressed) { el.dispatchEvent(new CustomEvent('press', { detail: { ...pressed, down: false } })); pressed = null; controls.enabled = true; }
-    if (dragging) { dragging = null; controls.enabled = true; canvas.style.cursor = ''; }
+    if (dragging) { dragging.drop?.(); dragging = null; controls.enabled = true; canvas.style.cursor = ''; }
     if (!down || e.target !== canvas || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) { down = null; return; }
     down = null;
     const hit = hitAt(e);
     if (!hit) { tip.hidden = true; return; }
     const r = canvas.getBoundingClientRect();
+    lastHit = hit.point.clone(); // where on the part: the ESP32 Board kit tells the 3 pins of a header column apart
     el.dispatchEvent(new CustomEvent('part', { detail: hit.object.name, bubbles: false }));
     tip.style.left = `${e.clientX - r.left + 12}px`;
     tip.style.top = `${e.clientY - r.top + 12}px`;
@@ -591,6 +632,7 @@ export function createStage(el) {
   function liftPart(o) { // the hovered piece plus its siblings of the same component (base_d34 + base_d34_pin_1..3)
     if (!hoverLift || !o?.parent) return [];
     if (o.material?.visible === false) o = o.parent; // a finger-sized hit box: lift the pin it belongs to
+    if (o.userData.noLift) return []; // the cable tray and the loose plug move themselves
     if (o.parent.userData.oled || /^oled_/.test(o.name)) return []; // the OLED's live picture is a separate layer: lifting its glass would cover the text
     // the whole component: same-name siblings, plus every sibling with the same hover label (WROOM can + module + pads)
     const root = o.name.replace(/_pin_\d+$/, ''), tag = hoverLabel(o.name);
@@ -602,8 +644,17 @@ export function createStage(el) {
     if (Math.max(size.x, size.z) > 40 * MM) return []; // boards and plates stay put
     // printed text sitting on the part (decals are children of the module root, not of the mesh): lift it too
     const p = new THREE.Vector3(), top = box.clone().expandByScalar(0.6 * MM);
-    return parts.concat((o.parent.userData.decalMeshes || []).filter((d) => top.containsPoint(d.getWorldPosition(p)) && p.y > box.max.y - 0.6 * MM));
+    // a part made of scattered pieces (all the resistors) has a box over other chips' printing: only lift a print whose own
+    // surface is this part, i.e. a short ray from just in front of the print back along its normal hits one of `parts`
+    const n = new THREE.Vector3();
+    return parts.concat((o.parent.userData.decalMeshes || []).filter((d) => {
+      if (!top.containsPoint(d.getWorldPosition(p))) return false;
+      n.set(0, 0, 1).transformDirection(d.matrixWorld);                     // the print faces +Z in its own frame
+      printRay.set(p.clone().addScaledVector(n, 0.3 * MM), n.clone().negate()); printRay.far = 1.0 * MM;
+      return printRay.intersectObjects(parts, false).length > 0;
+    }));
   }
+  const printRay = new THREE.Raycaster();
   function lift(parts, up) {
     for (const o of parts) {
       let l = lifts.get(o);
@@ -807,6 +858,311 @@ export function createStage(el) {
 
   // invisible, finger-sized hit boxes around small parts (header pins) so they are easy to hover and click
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  let lastHit = null;
+  /** a loose cable end to drag: a plug handle above `from`, the cable follows it; let go → onDrop(point at the height of `at`) */
+  function wireDrag(from, at, color, onDrop, dupont = false) { // dupont: a jumper's black 1-pin female end (pressed onto a header pin by seat())
+    from = from.isVector3 ? from : wp(from);
+    const up = new THREE.Vector3(0, 1, 0), plane = new THREE.Plane(up, -(at.isVector3 ? at : wp(at)).y), p = new THREE.Vector3();
+    const home = from.clone().addScaledVector(up, 16 * MM);
+    const handle = new THREE.Mesh(unitBox, dupont ? new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.55, emissive: 0xffb020, emissiveIntensity: 0.35 }) : new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.5, emissive: 0xffb020, emissiveIntensity: 0.4 }));
+    if (dupont) { handle.scale.set(2.5 * MM, 14 * MM, 2.5 * MM); const hit = new THREE.Mesh(unitBox, hitMat); hit.scale.set(5, 1, 5); handle.add(hit); } // a 2.5 mm housing is too thin to grab: a finger-sized box around it
+    else handle.scale.set(9 * MM, 7 * MM, 9 * MM);
+    handle.name = 'wire_end'; handle.castShadow = true; handle.userData.noLift = true;
+    let tube = null;
+    const place = (q) => {
+      handle.position.copy(q);
+      const end = q.clone().addScaledVector(up, (dupont ? 7 : -3) * MM), mid = from.clone().lerp(end, 0.5);
+      mid.y = Math.max(from.y, end.y) + Math.max(10 * MM, from.distanceTo(end) * 0.25);
+      if (tube) { content.remove(tube); tube.geometry.dispose(); }
+      tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([from, from.clone().addScaledVector(up, 6 * MM), mid, end], false, 'centripetal'), 48, 0.6 * MM, 6), new THREE.MeshStandardMaterial({ color, roughness: 0.45 }));
+      tube.raycast = () => {}; content.add(tube);
+    };
+    const move = (r) => { if (r.intersectPlane(plane, p)) place(p.clone().addScaledVector(up, 8 * MM)); };
+    move.drop = () => onDrop(handle.position.clone().addScaledVector(up, -8 * MM));
+    content.add(handle); place(home); wireEnds.set(handle, move); handle.children.forEach((c) => wireEnds.set(c, move));
+    const key = `drag:${handle.uuid}`;
+    return {
+      reset() { const a = handle.position.clone(); tween(key, 280, (e) => place(a.clone().lerp(home, e))); },
+      /** carry the end over `pin`, then press it straight down onto it */
+      async seat(pin) {
+        wireEnds.delete(handle); handle.children.forEach((c) => wireEnds.delete(c)); handle.material.emissiveIntensity = 0;
+        const a = handle.position.clone(), down = pin.clone().addScaledVector(up, (dupont ? 6 : 3) * MM), over = down.clone().addScaledVector(up, 14 * MM);
+        await tween(key, 320, (e) => place(a.clone().lerp(over, e)));
+        await tween(key, 170, (e) => place(over.clone().lerp(down, e)));
+      },
+      dispose() { fx.delete(key); wireEnds.delete(handle); handle.children.forEach((c) => wireEnds.delete(c)); handle.parent?.remove(handle); tube?.parent?.remove(tube); tube?.geometry.dispose(); },
+    };
+  }
+  // --- "Wire it yourself": pick the cable off the desk, push it into the module, carry the other end to the port ---
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.25 : 1;
+  const easeIO = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
+  const Y = new THREE.Vector3(0, 1, 0), NOROT = new THREE.Quaternion();
+  /** f(eased 0…1) every frame for `ms`; resolves at the end (never, if the scene is replaced first) */
+  const tween = (key, ms, f) => new Promise((done) => {
+    const t0 = performance.now(); ms *= RM;
+    fx.set(key, () => { const k = ms ? Math.min(1, (performance.now() - t0) / ms) : 1; f(easeIO(k)); if (k === 1) { fx.delete(key); done(); } });
+  });
+  /** frame these objects/points from the current viewing direction */
+  function frameOn(list, dir) { // dir: look from this direction (default: the current one)
+    const box = new THREE.Box3();
+    list.forEach((o) => (o.isVector3 ? box.expandByPoint(o) : box.expandByObject(o)));
+    const c = box.getCenter(new THREE.Vector3());
+    const ask = el.querySelector('#ask'), pad = ask && !ask.hidden ? Math.min(0.5, (el.getBoundingClientRect().bottom - ask.getBoundingClientRect().top + 40) / el.clientHeight) : 0; // the question card covers the bottom (+40 px for its note): frame above it
+    const v = THREE.MathUtils.degToRad(camera.fov) / 2, tv = Math.tan(v) * (1 - pad), th = Math.tan(v) * camera.aspect;
+    const d = (dir || camera.position.clone().sub(controls.target)).clone().normalize();
+    const camUp = Y.clone().addScaledVector(d, -d.y).normalize(), right = camUp.clone().cross(d);
+    let dist = controls.minDistance; // near enough that every corner of the box fits the view (tighter than a bounding sphere)
+    for (let k = 0; k < 8; k++) {
+      const q = new THREE.Vector3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z).sub(c);
+      dist = Math.max(dist, q.dot(d) + Math.abs(q.dot(right)) * 1.06 / th, q.dot(d) + Math.abs(q.dot(camUp)) * 1.06 / tv);
+    }
+    const t = c.clone().addScaledVector(camUp, -pad * dist * Math.tan(v)); // aim lower, so the parts sit in the middle of the space above the card
+    fly(t, t.clone().addScaledVector(d, dist), 800 * RM);
+  }
+  function pill(text) { // a small dark label that always faces the camera
+    const c = document.createElement('canvas'); c.width = 128; c.height = 56;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(11,27,58,.9)'; g.beginPath(); g.roundRect(4, 4, 120, 48, 24); g.fill();
+    g.fillStyle = '#fff'; g.font = '600 27px Figtree, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 64, 31);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true }));
+    s.scale.set(16 * MM, 7 * MM, 1); s.renderOrder = 3;
+    return s;
+  }
+  /** the cable tray: a 2-, 3- and 4-pin JST cable on the desk in front of module `m`; clicks arrive as 'part' events named tray_jst<n> */
+  function cableTray(m, sizes = [2, 3, 4]) {
+    const parent = m.root.parent, b = new THREE.Box3().setFromObject(m.root), side = m.side || 1, len = 80;
+    const cx = (b.min.x + b.max.x) / 2;
+    let busy = false;
+    const items = sizes.map((n, k) => {
+      const g = makeJst(n, len), hit = new THREE.Mesh(unitBox, hitMat), tag = pill(`${n}-pin`);
+      hit.scale.set(len * MM, 9 * MM, 11 * MM); hit.position.y = 3 * MM; tag.position.set(0, 11 * MM, 0);
+      g.add(hit, tag); g.name = `tray_jst${n}`; g.userData.noLift = true;
+      const home = new THREE.Vector3(cx, b.min.y, b.max.z + (9 + k * 12.5) * MM); // packed close: the view above the question card is wide but short
+      g.position.copy(home).add(new THREE.Vector3(side * 50 * MM, 0, 40 * MM)); // slides in from the front and the side
+      g.visible = false; parent.add(g);
+      return { n, g, hit, home, at: g.position.clone(), shake: 0, out: false, t0: performance.now() + k * 110 * RM };
+    });
+    frameOn([m.root, ...items.flatMap((it) => [-1, 1].map((sx) => it.home.clone().setX(cx + sx * len / 2 * MM)))]); // close on the module and the cables: the port comes into view once a cable is picked
+    fx.set('tray', () => {
+      const now = performance.now();
+      let hov = null;
+      if (hoverEvt && !busy) {
+        const r = canvas.getBoundingClientRect();
+        ndc.set((hoverEvt.clientX - r.left) / r.width * 2 - 1, -(hoverEvt.clientY - r.top) / r.height * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        const h = ray.intersectObjects(items.map((it) => it.hit), false)[0];
+        hov = h && items.find((it) => it.hit === h.object);
+      }
+      if (hov) canvas.style.cursor = 'pointer'; else if (canvas.style.cursor === 'pointer') canvas.style.cursor = '';
+      for (const it of items) {
+        if (now < it.t0) continue;
+        it.g.visible = true;
+        const to = it.home.clone().addScaledVector(Y, ((it === hov ? 5 : 0) + (it.shake > now ? 7 : 0)) * MM);
+        it.at.lerp(to, RM < 1 ? 1 : 0.16);
+        const s = it.shake > now && RM === 1 ? Math.sin(now / 24) * 2.8 * MM * (it.shake - now) / 520 : 0;
+        it.g.position.copy(it.at).add(new THREE.Vector3(s, 0, 0));
+        if (it.out) it.g.scale.multiplyScalar(0.86);
+        it.g.userData.plug.emissive.setHex(it.shake > now ? 0xe5483b : it === hov ? 0xffb020 : 0);
+        it.g.userData.plug.emissiveIntensity = 0.45;
+      }
+    });
+    const dispose = () => { fx.delete('tray'); if (canvas.style.cursor === 'pointer') canvas.style.cursor = ''; items.forEach((it) => it.g.parent?.remove(it.g)); };
+    return {
+      /** the wrong cable: it jumps, shakes and goes red, then settles back */
+      wrong(n) { const it = items.find((x) => x.n === n); if (it && !busy) it.shake = performance.now() + 520; },
+      /** the right cable: the others leave; resolves with where its two plugs lie ({ a: module end, b: port end }) */
+      async pick(n) {
+        const it = items.find((x) => x.n === n);
+        if (!it || busy) return null;
+        busy = true;
+        for (const o of items) if (o !== it) { o.home.add(new THREE.Vector3(0, 0, 60 * MM)); o.out = true; }
+        it.home.addScaledVector(Y, 6 * MM);
+        await tween('trayPick', 320, () => {});
+        it.g.updateMatrixWorld(true);
+        const end = (sx) => it.g.localToWorld(new THREE.Vector3(sx * (len / 2 - 3.5) * MM, 2.3 * MM, 0));
+        const from = { a: end(side), b: end(-side), side };
+        dispose();
+        return from;
+      },
+      dispose,
+    };
+  }
+  /**
+   * ESP32 Board kit: three labels ("Signal", "GND", "+5V") floating over the pins of header column `col`, each on a thin line down
+   * to its pin; clicks arrive as 'part' events named rc_pick_<role>. Frames `mod` and the column.
+   * → { wrong(role), near() → role of the label under the pointer or null, dispose() }
+   */
+  function pinPicker(node, col, mod) {
+    const pins = rcPins(node, col);
+    if (!pins) return null;
+    const g = new THREE.Group(), labels = { sig: 'Signal', gnd: 'GND', '5v': '+5V' }, items = [];
+    const out = pins['5v'].clone().sub(pins.sig).setY(0).normalize(); // away from the board's middle: the printed pin names stay clear
+    const K = { sig: 0, gnd: 1, '5v': 2 }, step = Math.abs(out.z) > Math.abs(out.x) ? 13 : 25; // in pin order, outward from the column's outer end (wider apart when they line up across the screen)
+    for (const [role, pin] of Object.entries(pins)) {
+      const at = pins.gnd.clone().addScaledVector(out, (12 + K[role] * step) * MM).addScaledVector(Y, 10 * MM);
+      const tag = pill(labels[role]), face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tag.material.map, transparent: true, depthTest: false }));
+      face.scale.set(22 * MM, 9.6 * MM, 1); face.position.copy(at); face.renderOrder = 3; face.name = `rc_pick_${role}`; face.userData.noLift = true;
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([at.clone().addScaledVector(Y, -4.8 * MM), pin.clone().addScaledVector(Y, 1 * MM)]), new THREE.LineBasicMaterial({ color: 0x0b1b3a, transparent: true, opacity: 0.7 }));
+      line.raycast = () => {};
+      g.add(face, line);
+      items.push({ role, face, at, shake: 0 });
+    }
+    content.add(g);
+    frameOn([...Object.values(pins), pins.sig.clone().addScaledVector(out, -20 * MM), ...items.map((it) => it.at.clone().addScaledVector(out, 10 * MM))], new THREE.Vector3(0, 1, 0.42).normalize()); // from nearly overhead: the ESP32 can't hide the printing // close on the column, its printed name and the labels
+    fx.set('pinPick', () => {
+      const now = performance.now();
+      let hov = null;
+      if (hoverEvt) {
+        const r = canvas.getBoundingClientRect();
+        ndc.set((hoverEvt.clientX - r.left) / r.width * 2 - 1, -(hoverEvt.clientY - r.top) / r.height * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        const h = ray.intersectObjects(items.map((it) => it.face), false)[0];
+        hov = h && items.find((it) => it.face === h.object);
+      }
+      if (hov) canvas.style.cursor = 'pointer'; else if (canvas.style.cursor === 'pointer') canvas.style.cursor = '';
+      for (const it of items) {
+        const k = it.shake > now ? (it.shake - now) / 520 : 0;
+        it.face.quaternion.copy(camera.quaternion); // always faces you
+        it.face.position.copy(it.at).add(new THREE.Vector3(RM === 1 ? Math.sin(now / 24) * 2.5 * MM * k : 0, 0, 0));
+        it.face.scale.set(22 * MM, 9.6 * MM, 1).multiplyScalar(it === hov ? 1.15 : 1);
+        it.face.material.color.setHex(k ? 0xff7a6e : 0xffffff);
+      }
+    });
+    const dispose = () => { fx.delete('pinPick'); if (canvas.style.cursor === 'pointer') canvas.style.cursor = ''; g.parent?.remove(g); };
+    return {
+      wrong(role) { const it = items.find((x) => x.role === role); if (it) it.shake = performance.now() + 520; },
+      near() { // the label nearest the pointer on screen (ndc: the last pointer move), within 45 px
+        const r = canvas.getBoundingClientRect(); let best = null, d = 45;
+        for (const it of items) { const q = it.at.clone().project(camera), dd = Math.hypot((q.x - ndc.x) * r.width / 2, (q.y - ndc.y) * r.height / 2); if (dd < d) { d = dd; best = it.role; } }
+        return best;
+      },
+      dispose,
+    };
+  }
+  /** clones of plug blocks in one group whose origin is their centre: the group at .home with no rotation = seated */
+  function plugGroup(parts, mat) {
+    const g = new THREE.Group(), box = new THREE.Box3();
+    parts.forEach((p) => { p.updateMatrixWorld(true); box.expandByObject(p); });
+    const c = box.getCenter(new THREE.Vector3());
+    for (const p of parts) {
+      const q = new THREE.Mesh(p.geometry, mat || p.material);
+      p.matrixWorld.decompose(q.position, q.quaternion, q.scale); q.position.sub(c);
+      q.castShadow = true; q.raycast = () => {}; g.add(q);
+    }
+    g.position.copy(c); g.userData = { home: c, size: box.getSize(new THREE.Vector3()), noLift: true };
+    return g;
+  }
+  /**
+   * module m's JST cable, loose: the module end goes into m's connector (from the tray's `from.a`, or already in), the other end
+   * waits on the desk as a plug to drag (or rests above the module). onDrop(point at port height). null: m has no JST plug.
+   * → { reset(), seat() → Promise (presses it into its port), dispose() }
+   */
+  function looseCable(m, from, onDrop) {
+    const parent = m.root.parent, plugs = (end) => (m.plugs || []).filter((p) => p.userData.end === end);
+    const curves = Object.values(m.wires || {}).map((w) => w.curve);
+    if (!curves.length || !plugs('port').length) return null;
+    const A = plugs('mod').length ? plugGroup(plugs('mod')) : null;
+    const B = plugGroup(plugs('port'), new THREE.MeshStandardMaterial({ color: 0xece6d8, roughness: 0.5, emissive: 0xffb020, emissiveIntensity: 0.3 }));
+    const hit = new THREE.Mesh(unitBox, hitMat); hit.scale.setScalar(16 * MM); B.add(hit); B.name = 'wire_end';
+    const s0 = curves.map((c) => c.getPoint(0)), e0 = curves.map((c) => c.getPoint(1)), out0 = curves.map((c) => c.getPoint(0.04).sub(c.getPoint(0)).normalize());
+    const sA = A && s0.map((p) => p.clone().sub(A.userData.home)), eB = e0.map((p) => p.clone().sub(B.userData.home));
+    const tubes = curves.map((_, i) => { const t = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: WIRE[i % WIRE.length], roughness: 0.45 })); t.castShadow = true; t.raycast = () => {}; return t; });
+    parent.add(...tubes, B); if (A) parent.add(A);
+    const at = (g, v) => v.clone().applyQuaternion(g.quaternion).add(g.position);
+    const key = `loose:${B.uuid}`;
+    fx.set(key, () => tubes.forEach((t, i) => { // the wires follow both plugs
+      const s = A ? at(A, sA[i]) : s0[i], o = A ? out0[i].clone().applyQuaternion(A.quaternion) : out0[i], e = at(B, eB[i]);
+      const s1 = s.clone().addScaledVector(o, 8 * MM), e1 = e.clone().addScaledVector(Y, 12 * MM);
+      const mid = s1.clone().lerp(e1, 0.5); mid.y = Math.max(s1.y, e1.y) + Math.max(6 * MM, s.distanceTo(e) * 0.12);
+      t.geometry.dispose(); t.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([s, s1, mid, e1, e], false, 'centripetal'), 40, 0.55 * MM, 6);
+    }));
+    // where the loose end waits: on the desk where the tray left it, or just above the module
+    const deskY = new THREE.Box3().setFromObject(m.root).min.y, hB = B.userData.size.y / 2;
+    const rest = from ? from.b.clone().setY(deskY + hB) : s0[0].clone().addScaledVector(Y, 16 * MM);
+    const plane = new THREE.Plane(Y, -e0[0].y), p = new THREE.Vector3(), lift = 8 * MM + hB;
+    const move = (r) => { if (r.intersectPlane(plane, p)) B.position.copy(p).addScaledVector(Y, lift); };
+    move.drop = () => onDrop(B.position.clone().addScaledVector(Y, -lift));
+    const grab = () => { wireEnds.set(B, move); B.children.forEach((c) => wireEnds.set(c, move)); };
+    const ungrab = () => { wireEnds.delete(B); B.children.forEach((c) => wireEnds.delete(c)); };
+    if (from) frameOn([m.root, wp(m.portPins[0]), rest]); // the picked cable's way: module, loose end and the port it goes to
+    if (A && from) { // into the module: lifted off the desk, turned to face the connector, then pushed the last few mm home
+      const dir = TOP_ENTRY.has(m.id) ? Y : (m.dirA || Y), near = A.userData.home.clone().addScaledVector(dir, 14 * MM);
+      const q0 = new THREE.Quaternion().setFromAxisAngle(Y, from.side * Math.PI / 2), a0 = from.a.clone(), b0 = from.b.clone();
+      A.position.copy(a0); A.quaternion.copy(q0); B.position.copy(b0); B.quaternion.copy(q0);
+      tween(`${key}:in`, 650, (e) => {
+        A.position.lerpVectors(a0, near, e).addScaledVector(Y, Math.sin(Math.PI * e) * 22 * MM); A.quaternion.slerpQuaternions(q0, NOROT, e);
+        B.position.lerpVectors(b0, rest, e); B.quaternion.slerpQuaternions(q0, NOROT, e);
+      }).then(() => tween(`${key}:in`, 220, (e) => A.position.lerpVectors(near, A.userData.home, e))).then(grab);
+    } else { if (A) A.position.copy(A.userData.home); B.position.copy(rest); grab(); }
+    return {
+      reset() { const b0 = B.position.clone(); tween(`${key}:back`, 300, (e) => B.position.lerpVectors(b0, rest, e)); },
+      /** glide over the port, then press straight down into it */
+      async seat() {
+        ungrab(); B.children.forEach((c) => { if (c.material !== hitMat) c.material.emissiveIntensity = 0; });
+        const b0 = B.position.clone(), over = B.userData.home.clone().addScaledVector(Y, 14 * MM);
+        await tween(`${key}:back`, 300, (e) => B.position.lerpVectors(b0, over, e));
+        await tween(`${key}:back`, 180, (e) => B.position.lerpVectors(over, B.userData.home, e));
+      },
+      dispose() {
+        ungrab(); [`${key}`, `${key}:in`, `${key}:back`].forEach((k) => fx.delete(k));
+        [A, B, ...tubes].forEach((o) => o?.parent?.remove(o)); tubes.forEach((t) => t.geometry.dispose());
+      },
+    };
+  }
+  /** the pin anchor (name starting `prefix`, ending _pinN) of `node` nearest `p` seen from above, within `max` metres */
+  function nearestAnchor(node, prefix, p, max) {
+    let best = null, d = max;
+    node.traverse((o) => { if (o.name.startsWith(prefix) && /_pin\d+$/.test(o.name)) { const q = wp(o), dd = Math.hypot(q.x - p.x, q.z - p.z); if (dd < d) { d = dd; best = o.name; } } });
+    return best;
+  }
+  /** rc_board: the header pin nearest `p` seen from above, within `max` metres → { col, role } */
+  function rcNearest(node, p, max) {
+    let best = null, d = max;
+    node.traverse((o) => {
+      const m = o.isMesh && /^rc_board_hdr_([a-z0-9]+)$/.exec(o.name);
+      if (m) for (const [role, q] of Object.entries(rcPins(node, m[1]))) { const dd = Math.hypot(q.x - p.x, q.z - p.z); if (dd < d) { d = dd; best = { col: m[1], role }; } }
+    });
+    return best;
+  }
+  // ESP32 Board kit lessons: modules in a row on the desk in front of the board, then one jumper wire per connection
+  async function rcBench(kit, mods) {
+    const bb = new THREE.Box3().setFromObject(kit.base), out = [];
+    let x = bb.min.x;
+    for (const m of mods) {
+      const root = (await getModel(m.url)).clone(true);
+      kit.group.add(root); root.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(root);
+      root.position.set(x - b.min.x, bb.min.y - b.min.y, bb.max.z + 40 * MM - b.min.z);
+      x += b.max.x - b.min.x + 25 * MM;
+      out.push({ ...m, root, wires: {} });
+    }
+    kit.group.updateMatrixWorld(true);
+    frame();
+    return out;
+  }
+  /** one 3-pin rc_board column (local mm, pins along z): middle = GND, the pin nearer the board centre = signal, the other = +5V */
+  function rcPins(node, col) {
+    const o = node.getObjectByName(`rc_board_hdr_${col}`);
+    if (!o) return null;
+    const c = new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3()), at = (z) => o.localToWorld(new THREE.Vector3(0, 2, z));
+    const a = at(-2.54), b = at(2.54), aIn = a.distanceTo(c) < b.distanceTo(c);
+    return { sig: aIn ? a : b, gnd: at(0), '5v': aIn ? b : a };
+  }
+  /** a jumper wire: a 1-pin Dupont housing on each male pin and a soft arc between; grow(k) draws it 0…1 */
+  function jumper(a, b, color) {
+    [a, b] = [a, b].map((v) => (v.isVector3 ? v : wp(v))); // a pin position or its anchor
+    const up = new THREE.Vector3(0, 1, 0), top = (v) => v.clone().addScaledVector(up, 12 * MM), lift = Math.max(16 * MM, a.distanceTo(b) * 0.3);
+    const curve = new THREE.CatmullRomCurve3([top(a), top(a).addScaledVector(up, lift * 0.6), top(a).lerp(top(b), 0.5).addScaledVector(up, lift), top(b).addScaledVector(up, lift * 0.6), top(b)], false, 'centripetal');
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.6 * MM, 6), new THREE.MeshStandardMaterial({ color, roughness: 0.45 }));
+    const ends = [a, b].map((v) => { const m = new THREE.Mesh(unitBox, DUPONT); m.scale.set(2.5 * MM, 14 * MM, 2.5 * MM); m.position.copy(v).addScaledVector(up, 6 * MM); m.castShadow = true; m.raycast = () => {}; return m; });
+    tube.castShadow = true; tube.raycast = () => {};
+    content.add(tube, ...ends);
+    const n = tube.geometry.index.count;
+    const grow = (k) => { tube.geometry.setDrawRange(0, Math.floor((n / 6) * k) * 6); tube.visible = k > 0; ends.forEach((e) => (e.visible = k >= 1)); };
+    grow(0);
+    return { grow };
+  }
   function hitAreas(node, re, size = [2.4, 5, 2.4]) {
     if (!node || node.userData.hits) return;
     node.userData.hits = true;
@@ -821,30 +1177,30 @@ export function createStage(el) {
   }
 
   // USB cable that slides into the micro-USB port (along the board's USB direction)
-  function usbCable(node, plugged) {
+  function usbCable(node, plugged, anchor = 'anchor_esp32_usb', yaw = 0, tipSize = [6.6, 1.9]) { // yaw turns the cable about Y: 0 = it leaves toward -z
     if (!node) return;
     let cab = node.userData.cable;
     if (!cab) {
-      const a = node.getObjectByName('anchor_esp32_usb');
+      const a = node.getObjectByName(anchor);
       cab = new THREE.Group();
       const grey = new THREE.MeshStandardMaterial({ color: 0x2a2c31, roughness: 0.6 }), steel = new THREE.MeshStandardMaterial({ color: 0xb8bcc4, metalness: 1, roughness: 0.3 });
-      const tip = new THREE.Mesh(new THREE.BoxGeometry(6.6, 1.9, 5), steel); tip.position.set(0, 0, 2.2);
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(...tipSize, 5), steel); tip.position.set(0, 0, 2.2);
       const body = new THREE.Mesh(new THREE.BoxGeometry(10.5, 6, 14), grey); body.position.set(0, 0, -7);
       const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, -14), new THREE.Vector3(0, 0, -26), new THREE.Vector3(0, -6, -42), new THREE.Vector3(8, -a.position.y + 1.5, -60), new THREE.Vector3(20, -a.position.y + 1.5, -90)]);
       const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 1.6, 8), grey);
       cab.add(tip, body, wire);
       cab.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.raycast = () => {}; } });
       ink(cab);
-      cab.position.set(a.position.x, a.position.y, a.position.z);
-      cab.userData.base = a.position.z;
+      cab.position.copy(a.position); cab.rotation.y = yaw;
+      cab.userData.base = a.position.clone(); cab.userData.out = new THREE.Vector3(0, 0, -16).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
       node.add(cab);
       node.userData.cable = cab;
     }
-    const from = cab.position.z, to = cab.userData.base - (plugged ? 0 : 16), t0 = performance.now();
+    const from = cab.position.clone(), to = cab.userData.base.clone().add(plugged ? new THREE.Vector3() : cab.userData.out), t0 = performance.now();
     cab.visible = true;
     fx.set(`usb:${node.uuid}`, () => {
       const k = Math.min(1, (performance.now() - t0) / 450);
-      cab.position.z = from + (to - from) * (1 - (1 - k) ** 3);
+      cab.position.lerpVectors(from, to, 1 - (1 - k) ** 3);
       if (k === 1) { fx.delete(`usb:${node.uuid}`); cab.visible = plugged; }
     });
   }
@@ -1032,8 +1388,8 @@ export function createStage(el) {
   })();
   resize();
 
-  return { load, loadKit, view, setCallouts, setCalloutText, highlight, showTip, glow, press, vibrate, rotate, spin, drive, setFence: (f) => { fence = f; }, settleCar: () => advanceCar(performance.now()), carPose: poseOf, leash: (ms) => { advanceCar(performance.now()); leash = ms ? performance.now() + ms : 0; }, /* bring the car's pose up to now, for a sensor read */ pulse, find, mountWheels,
-    focus, decals, usbCable, hitAreas, move, layoutTags, wet, oled, refit: (fit) => frame(fit), setHome: (t, p) => { home = { target: new THREE.Vector3(...t), pos: new THREE.Vector3(...p) }; controls.minDistance = Math.min(controls.minDistance, home.pos.distanceTo(home.target) * 0.3); view('reset'); }, // a home view of the caller's choosing (the drive arena: close on the car)
+  return { rcBench, rcPins, jumper, wireDrag, nearestAnchor, rcNearest, hitPoint: () => lastHit, load, loadKit, view, setCallouts, setCalloutText, highlight, showTip, glow, press, vibrate, rotate, spin, drive, setFence: (f) => { fence = f; }, settleCar: () => advanceCar(performance.now()), carPose: poseOf, leash: (ms) => { advanceCar(performance.now()); leash = ms ? performance.now() + ms : 0; }, /* bring the car's pose up to now, for a sensor read */ pulse, find, mountWheels,
+    cableTray, looseCable, pinPicker, goHome: () => home && fly(home.target, home.pos, 800 * RM), focus, decals, usbCable, hitAreas, move, layoutTags, wet, oled, refit: (fit) => frame(fit), setHome: (t, p) => { home = { target: new THREE.Vector3(...t), pos: new THREE.Vector3(...p) }; controls.minDistance = Math.min(controls.minDistance, home.pos.distanceTo(home.target) * 0.3); view('reset'); }, // a home view of the caller's choosing (the drive arena: close on the car)
     // raw access for the build guide
     show: (obj, fit = 1.1) => setContent(obj, fit), tick: (k, f) => fx.set(k, f), untick: (k) => fx.delete(k), look: (t, p, ms) => fly(t, p, ms),
     setPills: (on) => { pills = on || pillPref; tagLayer.classList.toggle('pills', pills); if (!pills) layoutTags(); }, camera, controls, setHoverLabel: (f) => { hoverLabel = f; }, setHoverLift: (on) => { hoverLift = on; if (!on) lifts.forEach((l) => { l.target = 0; }); }, scene, setDrag: (f) => { dragFn = f; }, get ray() { return ray.ray; } };
@@ -1041,14 +1397,13 @@ export function createStage(el) {
 
 // Small offscreen renderer for lesson/component card images (shares the model cache).
 let thumbR = null;
-/** The Robo Coders board as it ships: ESP32 and TB6612 seated in their sockets (same placement as loadKit). */
-export async function assembledBase({ base, esp32, tb6612 }) {
-  const [b, e, t] = (await Promise.all([base, esp32, tb6612].map(getModel))).map((m) => m.clone(true));
-  const g = new THREE.Group().add(b, e, t);
+/** A board as it ships, its plug-in parts seated in their sockets (same placement as loadKit). seats: [[url, anchor, yaw?]] */
+export async function assembled(board, seats) {
+  const [b, ...parts] = (await Promise.all([board, ...seats.map((s) => s[0])].map(getModel))).map((m) => m.clone(true));
+  const g = new THREE.Group().add(b, ...parts);
   g.updateMatrixWorld(true);
   const lift = new THREE.Vector3(0, 2.5 * MM, 0); // male-header spacer sits on the socket
-  e.position.copy(wp(b.getObjectByName('anchor_base_esp32_socket'))).add(lift);
-  t.position.copy(wp(b.getObjectByName('anchor_base_tb6612_socket'))).add(lift);
+  parts.forEach((p, i) => { p.position.copy(wp(b.getObjectByName(seats[i][1]))).add(lift); p.rotation.y = seats[i][2] || 0; });
   return g;
 }
 
@@ -1104,7 +1459,7 @@ export async function assembledCar(url, sensor = 'ultrasonic') {
 }
 
 /**
- * PNG data URL of a model url, or of an Object3D (e.g. assembledBase). Default 232×148 (cards); the launcher backdrop
+ * PNG data URL of a model url, or of an Object3D (e.g. assembled()). Default 232×148 (cards); the launcher backdrop
  * asks for a bigger one. fit > 1 leaves a margin so the whole board shows; 0.95 crops tight for small cards.
  */
 export async function thumbnail(url, w = 232, h = 148, fit = 0.95) {

@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { PARTS as KIT_PARTS, partGroup } from './kit.js';
 import { COURSE_OF } from './arena.js';
+import { isFastener, tighten } from './handson.js';
+import { makeJst, WIRE_COLORS } from './stage.js';
 
 const MM = 0.001;
 const B = (x, y, z = 0) => new THREE.Vector3(x * MM, z * MM, -y * MM); // Blender mm (X right/front, Y back/left, Z up) → three metres
@@ -178,7 +180,6 @@ const MOD_LABEL = { buzzer: 'Buzzer', button: 'Push button', touch: 'Touch senso
 const LED_BODY = { red: 0xd42a1a, yellow: 0xe8b818, green: 0x1fae44 };
 // cable stock bundles: [pins, count, x on the parts mat, used by step, how many it uses]
 const CABLE_STOCK = [[2, 5, -275, 6, 4], [3, 4, -190, null, 0], [4, 3, -105, 4, 1]];
-const WIRE_COLORS = { 2: [0xd63a1f, 0x1c1c1c], 3: [0x1c1c1c, 0xd63a1f, 0xe8781c], 4: [0x1c1c1c, 0xd63a1f, 0xe8781c, 0xe9b81c] };
 
 // ---------------------------------------------------------------------------------------------
 export async function createBuild({ stage, getModel, url, project = null }) {
@@ -324,12 +325,27 @@ export async function createBuild({ stage, getModel, url, project = null }) {
     robot.add(mesh);
     cables.push({ step: sx(step), delay: delay + i * 0.08, mesh, count: geo.index.count });
   });
+  // the cable's XH plug seated in its top-entry base port (as in the lessons' stage.js fitTop): centred on the shell, clear of its walls, on its floor
+  const plugMat = new THREE.MeshStandardMaterial({ color: 0xece6d8, roughness: 0.6 });
+  const portPlug = (step, delay, port, n) => {
+    const shell = base.getObjectByName(`base_${port}`);
+    if (!shell?.isMesh) return;
+    const m = new THREE.Mesh(new THREE.BoxGeometry((n - 1) * 2.54 + 4.9 - 1.7, 7, 5.75 - 1.7), plugMat); // shell-local mm
+    m.castShadow = true; m.raycast = () => {};
+    m.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 6.4, 0).premultiply(shell.matrixWorld).premultiply(robot.matrixWorld.clone().invert()));
+    robot.add(m);
+    cables.push({ step: sx(step), delay: delay + (n - 1) * 0.08, plug: m }); // shows once its last wire has reached the port
+  };
   const pair = (from, to, off = 1.3) => [[from.clone().add(new THREE.Vector3(0, 0, -off * MM)), to[0]], [from.clone().add(new THREE.Vector3(0, 0, off * MM)), to[1]]];
   sensorDefs.forEach((d, k) => cable(4, 1.3 + k * 0.4, [1, 2, 3].map((n) => [A(d.obj, `anchor_${d.spec}_pin${n}`), A(base, `anchor_base_${d.port}_pin${n}`)]), WIRE_COLORS[3]));
   if (hasUs) cable(4, 1.3, ['pin4', 'pin3', 'pin2', 'pin1'].map((n, i) => [A(us, `anchor_ultrasonic_${n}`), A(base, `anchor_base_ultrasonic_pin${4 - i}`)]), [0xd63a1f, 0xe8781c, 0xe9b81c, 0x1c1c1c]); // carrier XH: VCC, TRIG, ECHO, GND
   cable(5, 1.3, [[A(bat, 'anchor_battery_positive'), A(base, 'anchor_base_bat_pin1')], [A(bat, 'anchor_battery_negative'), A(base, 'anchor_base_bat_pin2')]], [0xd63a1f, 0x1c1c1c]);
   [['fl', 'motor_l1'], ['rl', 'motor_l2'], ['fr', 'motor_r1'], ['rr', 'motor_r2']].forEach(([m, port], i) =>
     cable(6, i * 0.5, pair(A(chassis, `anchor_chassis_motor_${m}`), [A(base, `anchor_base_${port}_pin1`), A(base, `anchor_base_${port}_pin2`)]), [0xd63a1f, 0x1c1c1c]));
+  sensorDefs.forEach((d, k) => portPlug(4, 1.3 + k * 0.4, d.port, 3));
+  if (hasUs) portPlug(4, 1.3, 'ultrasonic', 4);
+  portPlug(5, 1.3, 'bat', 2);
+  ['motor_l1', 'motor_l2', 'motor_r1', 'motor_r2'].forEach((port, i) => portPlug(6, i * 0.5, port, 2));
   robot.position.copy(ROBOT_AT);
 
   // --- the rest of the parts mat: module grid, cable stock, parts tray ---
@@ -406,6 +422,8 @@ export async function createBuild({ stage, getModel, url, project = null }) {
 
   // --- state, timeline ---
   const st = { step: 0, t: 0, playing: true, speed: 1, exploded: false, upload: 0, phase: null, onUpdate: null };
+  // "Build it yourself": each sub-step waits for the right part to be picked (pick), plays it in, then fasteners wait for Tighten (hold)
+  const hand = { on: false, k: 0, phase: 'pick', wait: null, held: false, tight: null, t0: 0 };
   const usbP = partById.usb;
   const settle0 = (p) => GATHER + 1.7 + p.delay;
   const dur = (s) => {
@@ -485,6 +503,7 @@ export async function createBuild({ stage, getModel, url, project = null }) {
     }
     for (const c of cables) {
       const k = c.step < s ? 1 : c.step > s ? 0 : clamp01((t - GATHER - 1.7 - c.delay) / 1.0);
+      if (c.plug) { c.plug.visible = k >= 1 && !(st.exploded && c.step < s); continue; }
       c.mesh.visible = k > 0 && !(st.exploded && c.step < s);
       c.mesh.geometry.setDrawRange(0, Math.floor((c.count / 6) * ease(k)) * 6);
     }
@@ -618,15 +637,34 @@ export async function createBuild({ stage, getModel, url, project = null }) {
     last = now;
     if (STEPS[st.step].drive) { driveTick(dt, now); onDesk(usbP.pivot, usbP.bench); } // the unplugged USB cable stays on the desk
     else if (st.playing) {
-      const end = dur(st.step);
-      st.t = Math.min(end, st.t + dt * st.speed);
+      const end = dur(st.step), stop = handStop(end);
+      st.t = Math.min(stop, st.t + dt * st.speed);
       if (st.t >= end) st.playing = false;
+      else if (st.t >= stop) handPause();
       apply();
     }
+    const turning = hand.wait === 'tighten' && hand.held && hand.tight.parts[hand.tight.done]; // the one being tightened turns about its own axis
+    if (turning) turning.pivot[turning.spin === 'z' ? 'rotateZ' : 'rotateY'](dt * 14);
+    if (hand.wait === 'tighten' && hand.held && tighten(hand.tight, true, dt).done >= hand.tight.total) { hand.wait = null; hand.held = false; hand.k++; hand.phase = 'pick'; st.playing = true; }
     st.onUpdate?.(st, drv);
   }
 
+  /** sub-step k of the current step: its part prefixes, or null when it has no parts to pick (cables grow by themselves) */
+  const handSel = (k) => { const sel = STEPS[st.step].subs?.[k]; return sel && !sel.includes('cables') ? sel : null; };
+  function handStop(end) {
+    const w = hand.on && !STEPS[st.step].drive && subTimes(st.step);
+    if (!w || hand.k >= w.length || hand.wait) return end;
+    if (hand.phase === 'go' || !handSel(hand.k)) return w[hand.k][1];
+    return hand.k === 0 ? GATHER : w[hand.k][0]; // gather is over: the parts are ringed on the mat, waiting for a pick
+  }
+  function handPause() {
+    if (hand.phase === 'pick' && handSel(hand.k)) { hand.wait = 'pick'; st.playing = false; return; }
+    const list = parts.filter((p) => p.step === st.step && has(handSel(hand.k), p.id) && isFastener(p.id)).sort((a, b) => a.delay - b.delay);
+    if (list.length) { hand.wait = 'tighten'; hand.tight = { done: 0, total: list.length, parts: list }; st.playing = false; return; }
+    hand.k++; hand.phase = 'pick'; // the next sub-step starts where this one ended: it pauses for its pick on the next frame
+  }
   function setStep(i) {
+    Object.assign(hand, { k: 0, phase: 'pick', wait: null, held: false, tight: null });
     st.step = Math.max(0, Math.min(STEPS.length - 1, i));
     st.t = 0; st.playing = true; st.exploded = false; st.phase = null;
     robot.position.copy(ROBOT_AT); robot.rotation.set(0, 0, 0);
@@ -864,6 +902,19 @@ export async function createBuild({ stage, getModel, url, project = null }) {
   return {
     st, drv, parts, partById, show, steps: STEPS, project, setStep, unbox, kitFilter, kitInside,
     kitAt: (t) => { stage.untick('build'); kitPlace(t); }, // dev checks: freeze the unboxing at t ms
+    hand,
+    /** Build it yourself (true) or Watch it (false) */
+    manual(on) { hand.on = on; Object.assign(hand, { wait: null, held: false, t0: 0 }); st.playing = true; },
+    /** the student picked a part on the mat (its ids: a tray group holds several kinds): 'ok' plays it in, 'wrong' isn't this sub-step's part, 'busy' when nothing waits for a pick */
+    pick(ids) {
+      if (hand.wait !== 'pick') return 'busy';
+      if (![].concat(ids).some((id) => has(handSel(hand.k), id))) return 'wrong';
+      hand.wait = null; hand.phase = 'go'; hand.t0 ||= performance.now(); st.playing = true;
+      return 'ok';
+    },
+    hold(on) { hand.held = on && hand.wait === 'tighten'; },
+    /** what the waiting sub-step needs, for the hint: the matching "You'll need" line */
+    need() { const sel = handSel(hand.k), n = sel && (STEPS[st.step].need || []).find(([, , part]) => has(sel, part || '')); return n ? `${n[0]} × ${n[1]}` : null; },
     play: () => { if (st.t >= dur(st.step) - 0.01) { st.t = 0; st.phase = null; st.playing = true; } else st.playing = !st.playing; return st.playing; },
     cycleSpeed: () => { st.speed = st.speed === 1 ? 2 : st.speed === 2 ? 0.5 : 1; return st.speed; },
     explode: () => { st.exploded = !st.exploded; apply(); return st.exploded; },
@@ -966,18 +1017,6 @@ function makeScrew() { return group(new THREE.Mesh(cylY(2.75, 1.6, 12, -1.6), ST
 function makeStandoff(len) { return group(new THREE.Mesh(cylY(3.2, len, 6, 0), BRASS)); }
 
 // JST-XH cable: n wires with a plug housing on both ends, lying along X
-function makeJst(n, len) {
-  const g = new THREE.Group(), plug = new THREE.MeshStandardMaterial({ color: 0xece6d8, roughness: 0.6 });
-  const w = ((n - 1) * 2.5 + 3.4) * MM;
-  for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.BoxGeometry(7 * MM, 4.6 * MM, w), plug); h.position.set(sx * (len / 2 - 3.5) * MM, 2.3 * MM, 0); h.castShadow = true; g.add(h); }
-  WIRE_COLORS[n].forEach((col, i) => {
-    const z = (i - (n - 1) / 2) * 2.5 * MM, bow = Math.sin(i + n) * 3 * MM;
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-(len / 2 - 7) * MM, 1.2 * MM, z), new THREE.Vector3(0, 0.6 * MM, z + bow), new THREE.Vector3((len / 2 - 7) * MM, 1.2 * MM, z)]);
-    const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.6 * MM, 6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 }));
-    m.castShadow = true; g.add(m);
-  });
-  return g;
-}
 
 // micro-USB plug + cable, pointing out of the ESP32's USB port (+X)
 function makeUsb() {

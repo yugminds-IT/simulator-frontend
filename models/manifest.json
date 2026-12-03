@@ -49,10 +49,13 @@
       "anchor_esp32_usb",
       "anchor_esp32_btn_boot",
       "anchor_esp32_btn_en",
-      "anchor_esp32_usb_uart",
       "anchor_esp32_regulator",
-      "anchor_esp32_led_gpio2",
-      "anchor_esp32_led_power"
+      "anchor_esp32_usb_uart",
+      "anchor_esp32_cap_tantalum",
+      "anchor_esp32_transistor_1",
+      "anchor_esp32_diode",
+      "anchor_esp32_led_power",
+      "anchor_esp32_led_gpio2"
     ],
     "interface": "mcu",
     "voltage": "TODO",
@@ -161,8 +164,8 @@
     "file": "models/base.glb",
     "source": "models/base.blend",
     "dimensions_mm": {
-      "w": 100.0,
-      "d": 90.0,
+      "w": 100,
+      "d": 90,
       "h": 10.12,
       "source": "photo",
       "ref": "SMART INNOVATOR KIT board, EasyEDA top view + schematic (user, 2026-11-21): scale from the ESP32 socket pitch, pads \u00b10.3 mm"
@@ -743,9 +746,9 @@
     "interface": "digital / tone",
     "voltage": "TODO",
     "pins": {
-      "anchor_buzzer_pin1": "VCC",
+      "anchor_buzzer_pin3": "DI",
       "anchor_buzzer_pin2": "GND",
-      "anchor_buzzer_pin3": "DI"
+      "anchor_buzzer_pin1": "VCC"
     },
     "todo": [
       "buzzer \u00d812x9.5 mm typical; active or passive unknown (lessons play tones, so treated as passive)",
@@ -760,7 +763,7 @@
     "source": "models/led.blend",
     "dimensions_mm": {
       "w": 31.5,
-      "d": 20.0,
+      "d": 20,
       "h": 11.2,
       "source": "photo",
       "ref": "Robo Coders LED module PCB top view + schematic (user, 2026-11-21), scaled from XH pitch, \u00b10.5 mm"
@@ -992,9 +995,9 @@
     "file": "models/wheel.glb",
     "source": "models/wheel.blend",
     "dimensions_mm": {
-      "w": 65.0,
+      "w": 65,
       "d": 26,
-      "h": 65.0,
+      "h": 65,
       "source": "photo",
       "ref": "common TT-motor wheel, 65 x 26 mm; shape from the chassis photo"
     },
@@ -1019,7 +1022,7 @@
     "dimensions_mm": {
       "w": 255,
       "d": 148,
-      "h": 41.0,
+      "h": 41,
       "source": "listing",
       "ref": "common 4WD smart-car chassis kit: plates 255 x 148 mm (seller listings), car ~256 x 155 x 66 mm; TT motor 70 x 22 x 18; wheels 65 x 26"
     },
@@ -1176,12 +1179,403 @@
     "status": "draft"
   },
   {
+    "id": "rc_board",
+    "name": "Robo Coders ESP32 board",
+    "file": "models/rc_board.glb",
+    "source": "models/rc_board.blend",
+    "dimensions_mm": {
+      "w": 71.4,
+      "d": 70.4,
+      "ref": "EasyEDA 2D layout, 3D render, schematic and photos (user, 2026-11-28): PCB scaled from the 2.54 mm pad pitch, pads \u00b10.3 mm"
+    },
+    "anchors": [
+      "anchor_rc_board_box",
+      "anchor_rc_board_cell",
+      "anchor_rc_board_typec",
+      "anchor_rc_board_led_chg",
+      "anchor_rc_board_led_full",
+      "anchor_rc_board_charger",
+      "anchor_rc_board_switch",
+      "anchor_rc_board_esp32_socket",
+      "anchor_rc_board_hdr_vin",
+      "anchor_rc_board_hdr_gnd_2",
+      "anchor_rc_board_hdr_d13",
+      "anchor_rc_board_hdr_d12",
+      "anchor_rc_board_hdr_d14",
+      "anchor_rc_board_hdr_d27",
+      "anchor_rc_board_hdr_d26",
+      "anchor_rc_board_hdr_d25",
+      "anchor_rc_board_hdr_d33",
+      "anchor_rc_board_hdr_d32",
+      "anchor_rc_board_hdr_d35",
+      "anchor_rc_board_hdr_d34",
+      "anchor_rc_board_hdr_vn",
+      "anchor_rc_board_hdr_vp",
+      "anchor_rc_board_hdr_en",
+      "anchor_rc_board_hdr_3v3",
+      "anchor_rc_board_hdr_gnd_1",
+      "anchor_rc_board_hdr_d15",
+      "anchor_rc_board_hdr_d2",
+      "anchor_rc_board_hdr_d4",
+      "anchor_rc_board_hdr_rx2",
+      "anchor_rc_board_hdr_tx2",
+      "anchor_rc_board_hdr_d5",
+      "anchor_rc_board_hdr_d18",
+      "anchor_rc_board_hdr_d19",
+      "anchor_rc_board_hdr_d21",
+      "anchor_rc_board_hdr_rx0",
+      "anchor_rc_board_hdr_tx0",
+      "anchor_rc_board_hdr_d22",
+      "anchor_rc_board_hdr_d23",
+      "anchor_rc_board_motor_l_pin1",
+      "anchor_rc_board_motor_l_pin2",
+      "anchor_rc_board_motor_l",
+      "anchor_rc_board_motor_r_pin1",
+      "anchor_rc_board_motor_r_pin2",
+      "anchor_rc_board_motor_r",
+      "anchor_rc_board_l293d"
+    ],
+    "interface": "carrier board (L293D) + battery box",
+    "voltage": "TODO",
+    "pins": {
+      "anchor_rc_board_hdr_vin": "VIN (5 V in): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_gnd_2": "GND (ground): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d13": "D13 (GPIO13): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d12": "D12 (GPIO12): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d14": "D14 (GPIO14): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d27": "D27 (GPIO27): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d26": "D26 (GPIO26): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d25": "D25 (GPIO25): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d33": "D33 (GPIO33): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d32": "D32 (GPIO32): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d35": "D35 (GPIO35, input only): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d34": "D34 (GPIO34, input only): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_vn": "VN (GPIO39, input only): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_vp": "VP (GPIO36, input only): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_en": "EN (reset): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_3v3": "3V3 (3.3 V out): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_gnd_1": "GND (ground): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d15": "D15 (GPIO15): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d2": "D2 (GPIO2): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d4": "D4 (GPIO4): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_rx2": "RX2 (GPIO16): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_tx2": "TX2 (GPIO17): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d5": "D5 (GPIO5): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d18": "D18 (GPIO18): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d19": "D19 (GPIO19): inner pin; middle GND, outer +5V; also L293D IN1, left motor",
+      "anchor_rc_board_hdr_d21": "D21 (GPIO21): inner pin; middle GND, outer +5V; also L293D IN2, left motor",
+      "anchor_rc_board_hdr_rx0": "RX0 (GPIO3, USB serial): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_tx0": "TX0 (GPIO1, USB serial): inner pin; middle GND, outer +5V",
+      "anchor_rc_board_hdr_d22": "D22 (GPIO22): inner pin; middle GND, outer +5V; also L293D IN4, right motor",
+      "anchor_rc_board_hdr_d23": "D23 (GPIO23): inner pin; middle GND, outer +5V; also L293D IN3, right motor",
+      "anchor_rc_board_motor_l_pin1": "Left motor pin 1 (L293D OUT1)",
+      "anchor_rc_board_motor_l_pin2": "Left motor pin 2 (L293D OUT2)",
+      "anchor_rc_board_motor_r_pin1": "Right motor pin 1 (L293D OUT3)",
+      "anchor_rc_board_motor_r_pin2": "Right motor pin 2 (L293D OUT4)"
+    },
+    "todo": [
+      "box 68 x 70.4 x 22 mm and 1.2 mm walls estimated from the photos (two 65 mm cells fit along X): measure the real box",
+      "header row order signal / GND / +5V read from the silkscreen: confirm with a multimeter",
+      "charge + boost module: small Type-C board ~18 x 13 mm from the inside photo; red CHG / blue FULL LEDs assumed: confirm the part",
+      "cells assumed in parallel (one-cell charger), 2 x 2000 mAh",
+      "switch and Type-C positions on the +X wall chosen by us (user picked the wall)",
+      "corner holes 2 mm from the edges, 2.6 mm",
+      "ESP32 VIN assumed on the +5V rail (only power path into the board)",
+      "L293D assumed soldered, no socket"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "fc51",
+    "name": "IR obstacle sensor (FC-51)",
+    "file": "models/fc51.glb",
+    "source": "models/fc51.blend",
+    "dimensions_mm": {
+      "w": 39.25,
+      "d": 20.2,
+      "h": 9.1,
+      "source": "photo",
+      "ref": "market FC-51 style module: the A-D board shape with 3 male pins"
+    },
+    "anchors": [
+      "anchor_fc51_pot",
+      "anchor_fc51_led_signal",
+      "anchor_fc51_led_power",
+      "anchor_fc51_vcc",
+      "anchor_fc51_gnd",
+      "anchor_fc51_out",
+      "anchor_fc51_lm393",
+      "anchor_fc51_ir_led",
+      "anchor_fc51_receiver"
+    ],
+    "interface": "digital (OUT LOW when it sees something)",
+    "voltage": "TODO",
+    "pins": {
+      "anchor_fc51_vcc": "VCC: +5V",
+      "anchor_fc51_gnd": "GND",
+      "anchor_fc51_out": "OUT: LOW when an obstacle is near"
+    },
+    "todo": [
+      "board shape reused from the Robo Coders IR board; real FC-51 is about 31 x 14 mm: confirm with the kit part",
+      "pin order VCC, GND, OUT typical"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "hcsr04",
+    "name": "Ultrasonic sensor (HC-SR04)",
+    "file": "models/hcsr04.glb",
+    "source": "models/hcsr04.blend",
+    "dimensions_mm": {
+      "w": 45.0,
+      "d": 26.0,
+      "h": 16.15,
+      "source": "datasheet",
+      "ref": "HC-SR04 45 x 20 mm, \u00d816 x 12 transducers (datasheet); common market part, typical sizes (no kit drawing yet)"
+    },
+    "anchors": [
+      "anchor_hcsr04_transmitter",
+      "anchor_hcsr04_receiver",
+      "anchor_hcsr04_vcc",
+      "anchor_hcsr04_trig",
+      "anchor_hcsr04_echo",
+      "anchor_hcsr04_gnd"
+    ],
+    "interface": "digital (trigger / echo)",
+    "voltage": "TODO",
+    "pins": {
+      "anchor_hcsr04_vcc": "VCC: +5V",
+      "anchor_hcsr04_trig": "TRIG: a 10 \u00b5s HIGH pulse starts a ping",
+      "anchor_hcsr04_echo": "ECHO: HIGH for as long as the echo takes (5 V)",
+      "anchor_hcsr04_gnd": "GND"
+    },
+    "todo": [
+      "back-side chips and crystal placed as on common boards",
+      "pins out of the bottom edge (right-angle header) as on most HC-SR04"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "dht11_mod",
+    "name": "Temperature and humidity sensor (DHT11 module)",
+    "file": "models/dht11_mod.glb",
+    "source": "models/dht11_mod.blend",
+    "dimensions_mm": {
+      "w": 26.0,
+      "d": 17.0,
+      "h": 7.75,
+      "source": "datasheet",
+      "ref": "DHT11 15.5 x 12 x 5.5 (Aosong); board common market part, typical sizes (no kit drawing yet)"
+    },
+    "anchors": [
+      "anchor_dht11_mod_sensor",
+      "anchor_dht11_mod_led_power",
+      "anchor_dht11_mod_vcc",
+      "anchor_dht11_mod_data",
+      "anchor_dht11_mod_gnd"
+    ],
+    "interface": "digital (single wire)",
+    "voltage": "TODO",
+    "pins": {
+      "anchor_dht11_mod_vcc": "VCC: +5V (3.3 V also works)",
+      "anchor_dht11_mod_data": "DATA: one-wire signal",
+      "anchor_dht11_mod_gnd": "GND"
+    },
+    "todo": [
+      "board size and pin order (VCC, DATA, GND) vary between makers: confirm with the kit module"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "oled_mod",
+    "name": "OLED display 0.96\" (I2C)",
+    "file": "models/oled_mod.glb",
+    "source": "models/oled_mod.blend",
+    "dimensions_mm": {
+      "w": 27.8,
+      "d": 27.3,
+      "h": 9.7,
+      "source": "datasheet",
+      "ref": "0.96\" SSD1306 module 27.8 x 27.3 mm, typical"
+    },
+    "anchors": [
+      "anchor_oled_mod_screen",
+      "anchor_oled_mod_sda",
+      "anchor_oled_mod_scl",
+      "anchor_oled_mod_vcc",
+      "anchor_oled_mod_gnd"
+    ],
+    "interface": "I2C",
+    "voltage": "TODO",
+    "pins": {
+      "anchor_oled_mod_sda": "SDA: I2C data",
+      "anchor_oled_mod_scl": "SCL: I2C clock",
+      "anchor_oled_mod_vcc": "VCC: 3.3 V or 5 V",
+      "anchor_oled_mod_gnd": "GND"
+    },
+    "todo": [
+      "pin order GND, VCC, SCL, SDA is the common one (some boards swap GND and VCC)",
+      "display colour unknown: white used"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "buzzer_mod",
+    "name": "Active buzzer module",
+    "file": "models/buzzer_mod.glb",
+    "source": "models/buzzer_mod.blend",
+    "dimensions_mm": {
+      "w": 24.0,
+      "d": 14.0,
+      "h": 11.14,
+      "source": "datasheet",
+      "ref": "12 mm active buzzer; board common market part, typical sizes (no kit drawing yet)"
+    },
+    "anchors": [
+      "anchor_buzzer_mod_buzzer",
+      "anchor_buzzer_mod_io",
+      "anchor_buzzer_mod_vcc",
+      "anchor_buzzer_mod_gnd"
+    ],
+    "interface": "digital (HIGH or LOW turns it on, depending on the board)",
+    "voltage": "TODO",
+    "pins": {
+      "anchor_buzzer_mod_io": "I/O: signal from a GPIO",
+      "anchor_buzzer_mod_vcc": "VCC: +5V",
+      "anchor_buzzer_mod_gnd": "GND"
+    },
+    "todo": [
+      "board size and pin order (I/O, VCC, GND) vary: confirm",
+      "PNP driver assumed: many such boards beep when I/O is LOW"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "leds",
+    "name": "5 mm LEDs (red, yellow, green)",
+    "file": "models/leds.glb",
+    "source": "models/leds.blend",
+    "dimensions_mm": {
+      "w": 35.6,
+      "d": 21.8,
+      "h": 5.8,
+      "source": "datasheet",
+      "ref": "5 mm LED: \u00d85 x 8.6 body, \u00d85.8 flange; leg lengths typical"
+    },
+    "anchors": [
+      "anchor_leds_red",
+      "anchor_leds_red_anode",
+      "anchor_leds_red_cathode",
+      "anchor_leds_yellow",
+      "anchor_leds_yellow_anode",
+      "anchor_leds_yellow_cathode",
+      "anchor_leds_green",
+      "anchor_leds_green_anode",
+      "anchor_leds_green_cathode"
+    ],
+    "interface": "output (diode)",
+    "voltage": "TODO",
+    "pins": {
+      "anchor_leds_red_anode": "Red LED anode (+, long leg)",
+      "anchor_leds_red_cathode": "Red LED cathode (\u2212, short leg, flat side)",
+      "anchor_leds_yellow_anode": "Yellow LED anode (+, long leg)",
+      "anchor_leds_yellow_cathode": "Yellow LED cathode (\u2212, short leg, flat side)",
+      "anchor_leds_green_anode": "Green LED anode (+, long leg)",
+      "anchor_leds_green_cathode": "Green LED cathode (\u2212, short leg, flat side)"
+    },
+    "todo": [
+      "leg lengths 27 / 25 mm typical",
+      "no series resistor in the kit list"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "dc_motor",
+    "name": "Toy DC motor with propeller",
+    "file": "models/dc_motor.glb",
+    "source": "models/dc_motor.blend",
+    "dimensions_mm": {
+      "w": 64.49,
+      "d": 57.15,
+      "h": 39.1,
+      "source": "datasheet",
+      "ref": "130 motor \u00d820.4 x 25 mm, \u00d82 shaft (typical); propeller common market part, typical sizes (no kit drawing yet)"
+    },
+    "anchors": [
+      "anchor_dc_motor_propeller",
+      "anchor_dc_motor_can",
+      "anchor_dc_motor_terminal_1",
+      "anchor_dc_motor_terminal_2"
+    ],
+    "interface": "DC motor (two leads)",
+    "voltage": "TODO",
+    "pins": {
+      "anchor_dc_motor_terminal_1": "Lead 1 (swap the two leads to spin the other way)",
+      "anchor_dc_motor_terminal_2": "Lead 2"
+    },
+    "todo": [
+      "propeller size, blade count and colour assumed",
+      "end cap colour and tab shape vary"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "jumper_wires",
+    "name": "Jumper wires (female-female)",
+    "file": "models/jumper_wires.glb",
+    "source": "models/jumper_wires.blend",
+    "dimensions_mm": {
+      "w": 128.06,
+      "d": 31.63,
+      "h": 2.5,
+      "source": "datasheet",
+      "ref": "2.54 mm Dupont housings; wires drawn 100 mm (kit wires are usually 20 cm)"
+    },
+    "anchors": [
+      "anchor_jumper_wires_plug_a",
+      "anchor_jumper_wires_plug_b",
+      "anchor_jumper_wires_wires"
+    ],
+    "interface": "cable",
+    "voltage": "TODO",
+    "pins": {},
+    "todo": [
+      "wire length 100 mm drawn; kit length unknown (often 20 cm)",
+      "count and colours of the kit ribbon unknown: 10 rainbow wires drawn"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "usb_cable",
+    "name": "Programming cable (micro-USB)",
+    "file": "models/usb_cable.glb",
+    "source": "models/usb_cable.blend",
+    "dimensions_mm": {
+      "w": 142.55,
+      "d": 32.0,
+      "h": 8.0,
+      "source": "datasheet",
+      "ref": "USB-A and micro-USB B plug shells (USB-IF sizes), overmolds typical; cable drawn short and looped"
+    },
+    "anchors": [
+      "anchor_usb_cable_usb_a",
+      "anchor_usb_cable_micro_b"
+    ],
+    "interface": "cable (USB data + 5 V)",
+    "voltage": "TODO",
+    "pins": {},
+    "todo": [
+      "the ESP32 DevKit in the kit takes micro-USB (photo); cable length unknown"
+    ],
+    "status": "draft"
+  },
+  {
     "id": "jst2",
     "name": "2-pin JST cable",
     "file": "models/jst2.glb",
     "source": "models/jst2.blend",
     "dimensions_mm": {
-      "w": 119.0,
+      "w": 119,
       "d": 15.47,
       "h": 5.5,
       "source": "datasheet",
@@ -1216,7 +1610,7 @@
     "file": "models/jst3.glb",
     "source": "models/jst3.blend",
     "dimensions_mm": {
-      "w": 119.0,
+      "w": 119,
       "d": 17.49,
       "h": 5.5,
       "source": "datasheet",
@@ -1255,7 +1649,7 @@
     "file": "models/jst4.glb",
     "source": "models/jst4.blend",
     "dimensions_mm": {
-      "w": 119.0,
+      "w": 119,
       "d": 19.51,
       "h": 5.5,
       "source": "datasheet",

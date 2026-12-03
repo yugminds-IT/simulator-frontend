@@ -28,6 +28,17 @@ export const PARTS = {
   wheel: { blurb: 'Rubber tyre on a yellow 5-spoke rim. It pushes onto the TT motor shaft.', features: ['About 65 mm across', 'Tread blocks for grip'] },
   chassis: { blurb: 'Two clear acrylic plates on brass standoffs, with four TT gear motors and wheels. The base board mounts on top.', features: ['4-wheel drive', 'Left wheels = motor A, right wheels = motor B', 'Turns by running the sides in opposite directions'] },
   jr_board: { blurb: 'The Jr. Explorer board needs no code. Plug an input module into an IP port and an output module into the matching OP port: when the input turns on, the output turns on. Two inputs together steer a motor.', features: ['4 inputs, 4 outputs, 4 indicator LEDs', 'Left and right motor connectors (CN2, CN1), forward and backward', 'L293D driver chip, 7805 5 V regulator, DC jack or battery'] },
+  rc_board: { blurb: 'The Robo Coders ESP32 board on its battery box. Two 18650 cells live inside; charge them through the Type-C jack on the side and switch the board on next to it. Every ESP32 pin has its own signal, GND and +5V pins, and an L293D drives two motors.', features: ['ESP32 DevKit (30-pin) in the middle, all 30 pins on 3-pin headers', 'L293D: D19 and D21 steer the left motor, D23 and D22 the right motor', 'Two 18650s + Type-C charger and 5 V booster inside the box, power switch beside the jack', 'Modules and motors connect with jumper wires'] },
+  // ESP32 Board kit: common market modules with male pins, joined with jumper wires
+  fc51: { blurb: 'Infrared obstacle sensor. Its IR LED shines forward and the receiver sees the light bounce back off anything close: OUT goes LOW and the second LED lights.', features: ['Range about 2 to 30 cm, set with the blue trimmer', 'OUT LOW = something in front', 'Pins: VCC, GND, OUT'] },
+  hcsr04: { blurb: 'Measures distance with sound: TRIG sends a 40 kHz ping and ECHO stays HIGH until the echo comes back.', features: ['About 2 cm to 4 m', 'Distance = echo time × speed of sound ÷ 2', 'Pins: VCC, TRIG, ECHO, GND'] },
+  dht11_mod: { blurb: 'Reads air temperature and humidity and sends both over one data wire.', features: ['0 to 50 °C, 20 to 90 % humidity', 'One reading per second at most', 'Pins: VCC, DATA, GND'] },
+  oled_mod: { blurb: 'A small 128 × 64 pixel screen. It talks over I2C, so it needs only two signal wires: SDA (data) and SCL (clock).', features: ['0.96 inch, 128 × 64 pixels', 'Text, numbers and simple drawings', 'Pins: GND, VCC, SCL, SDA'] },
+  buzzer_mod: { blurb: 'An active buzzer: switch its I/O pin and it beeps by itself, no tone code needed.', features: ['One fixed tone', 'On and off from one GPIO', 'Pins: I/O, VCC, GND'] },
+  leds: { blurb: 'Red, yellow and green 5 mm LEDs. Current flows only one way: into the long leg (+, anode) and out of the short leg (−, cathode).', features: ['Long leg = + (anode)', 'Short leg and the flat side of the rim = − (cathode)', 'Lights when its GPIO goes HIGH'] },
+  dc_motor: { blurb: 'A small, fast DC motor with a propeller: a fan for your projects. It needs more current than a GPIO can give, so it runs from the L293D motor pins.', features: ['130-size toy motor, about 3 to 6 V', 'Swap its two leads to spin the other way', 'Goes on Left Motor or Right Motor'] },
+  jumper_wires: { blurb: 'Female-to-female jumper wires. Every module and the ESP32 board has male pins, so one wire joins any pin to any pin.', features: ['2.54 mm plug on both ends', 'Peel off as many as you need', 'Use colours to keep track of each signal'] },
+  usb_cable: { blurb: 'Connects the ESP32 to your computer to upload programs and read the serial monitor.', features: ['USB-A to the computer, micro-USB to the ESP32', 'Carries data and 5 V', 'The battery box charges through its own Type-C jack'] },
   tt_motor: { blurb: 'Yellow geared DC motor that turns a wheel. The motor driver sets its direction and speed.', features: ['Gearbox for torque', 'Plugs into a LEFT/RIGHT MOTOR port'] },
 };
 
@@ -49,6 +60,27 @@ export const PORTS = {
 };
 export const PORT_LABEL = { bat: 'BAT', rgy: 'RGY', ultrasonic: 'ULTRASONIC', i2c: 'I2C', servo: 'SERVO', motor_l1: 'LEFT MOTOR (CN6)', motor_l2: 'LEFT MOTOR (CN19)', motor_r1: 'RIGHT MOTOR (CN7)', motor_r2: 'RIGHT MOTOR (CN8)' };
 // Components strip order for kids: what thinks, what senses (inputs), what acts (outputs), what powers and moves, the robot body.
+// Robo Coders ESP32 board kit (rc_board): the board page and the parts it uses, until it gets lessons
+export const RC_PART_GROUPS = [['Brain', ['rc_board', 'esp32']], ['Cables', ['jumper_wires', 'usb_cable']], ['Input', ['fc51', 'hcsr04', 'dht11_mod']],
+  ['Output', ['leds', 'buzzer_mod', 'oled_mod', 'servo']], ['Power & motion', ['tt_motor', 'wheel', 'dc_motor']], ['Robot body', ['chassis']]];
+// how each part joins the ESP32 board (its pin columns: signal inner, GND middle, +5V outer)
+export const RC_NOTE = {
+  esp32: 'Sits in the sockets in the middle of the board, USB over the left edge. Each of its pins also comes out on a 3-pin column.',
+  jumper_wires: 'Every connection in this kit: a module pin to the matching pin on the board.',
+  usb_cable: 'Micro-USB into the ESP32 to upload. Then unplug it and slide the switch on to run from the battery.',
+  fc51: 'Three jumper wires: VCC → +5V (outer pin), GND → GND (middle pin), OUT → a signal pin (inner pin).',
+  hcsr04: 'Four jumper wires: VCC → +5V, GND → GND, TRIG and ECHO → two signal pins.',
+  dht11_mod: 'Three jumper wires: VCC → +5V, GND → GND, DATA → a signal pin.',
+  oled_mod: 'Four jumper wires: VCC → +5V, GND → GND, SDA and SCL → two signal pins. D21 and D22, the ESP32\'s usual I2C pins, also drive the motors on this board, so pick two others in the code.',
+  buzzer_mod: 'Three jumper wires: VCC → +5V, GND → GND, I/O → a signal pin.',
+  leds: 'Two jumper wires per LED: long leg (+) → a signal pin, short leg (−) → a GND pin.',
+  servo: 'Its 3-wire plug takes three jumper wires: brown → GND, red → +5V, orange → a signal pin.',
+  tt_motor: 'Its two leads go onto Left Motor or Right Motor with jumper wires. On the 4-wheel chassis the two left motors share Left Motor and the two right motors share Right Motor.',
+  wheel: 'Pushes onto a BO motor shaft.',
+  dc_motor: 'Its two leads go onto Left Motor or Right Motor with jumper wires, never straight onto an ESP32 pin.',
+  chassis: 'The board on its battery box goes on the top plate; four BO motors and wheels sit underneath.',
+};
+export const RC_PARTS = RC_PART_GROUPS.flatMap(([, ids]) => ids);
 export const PART_GROUPS = [
   ['Brain', ['esp32', 'base', 'tb6612']],
   ['Cables', ['jst2', 'jst3', 'jst4']], // right after the brain: learn the connectors before plugging anything in
@@ -71,12 +103,47 @@ const withCable = (m) => (cablePins(m) ? `with a ${cablePins(m)}-pin JST cable` 
 export const steps = (l) => [
   ...(l.chassis ? ['Connect the 4 BO motors with 2-pin JST cables: left front → LEFT MOTOR slot 1, left back → LEFT MOTOR slot 2, right front → RIGHT MOTOR slot 1, right back → RIGHT MOTOR slot 2.'] : []),
   ...(l.kit.length || l.chassis ? withBattery(l.kit) : l.kit).map((m) => `Connect the ${moduleName(m)} to the ${portName(m.port)} port ${withCable(m)}.`),
+  ...(l.setup ? ['Press SW1 on: the battery powers the board and every port.', l.try || 'Look at each port the cables went into.'] : [ // a book's Build: no code to upload
   'Make sure the battery pack is unplugged from BAT (or SW1 is off) before uploading.',
   'Drag and drop the blocks in RC Studio (or use the C++ tab).',
   'Connect the ESP32 to the computer and upload the code.',
   'Disconnect the ESP32 from the computer, plug the battery pack into BAT and press SW1 on.',
-  'Observe the output. Press ▶ to try it here first.',
+  'Observe the output. Press Run to try it here first.']),
 ];
+
+// Tech Explorers L1 and L2 Build: set up the base board one part at a time (like the Jr. build guide). DRAFT until the user
+// checks it against the books (2026-12-02); ports and pins come from PORTS above.
+const SB = (o) => ({ setup: true, draft: true, blocks: { setup: [], loop: [] }, ...o });
+// each skill build's first program, uploaded at the end of its Build (fresh tuples per build: the editor edits blocks in place)
+const BW = (pin, v) => ['write', pin, v], BWAIT = (t) => ['wait', t], BOUT = (pin) => ['mode', pin, 'output'];
+const B_LED = { id: 'led', port: 'd23', tint: 'red' }, B_BTN = { id: 'button', port: 'd34' }, B_TL = { id: 'traffic', port: 'rgy' };
+export const BOOK_BUILD = {
+  1: [
+    SB({ id: 'l1-build-output', cardTitle: 'Plug in an output · draft', thumb: 'led', kit: [B_LED],
+      heading: 'Plug in an output', lede: 'Switch SW1 off, then join the red LED module to the D23 port with a 3-pin JST cable. D23 can drive an output, so the ESP32 can switch the LED.',
+      features: ['3-pin JST cable: LED module → D23', 'The battery pack goes into BAT; SW1 switches it', 'Pin 3 of the port carries the signal'],
+      try: 'Look at the D23 port: black, red and orange wires, pins 1 to 3.', observation: 'The LED on D23 blinks: 1 second on, 1 second off.',
+      blocks: { setup: [BOUT(23)], loop: [BW(23, 1), BWAIT(1), BW(23, 0), BWAIT(1)] } }),
+    SB({ id: 'l1-build-input', cardTitle: 'Plug in an input · draft', thumb: 'button', kit: [B_LED, B_BTN],
+      blocks: { setup: [BOUT(23), ['mode', 34, 'input']], loop: [['if', ['read', 34, 1], [BW(23, 1)], [BW(23, 0)]], BWAIT(0.1)] },
+      heading: 'Plug in an input', lede: 'Inputs go on D34, D35, D36 or D39: those pins can read a signal but can never drive one. Join the push button module to D34.',
+      features: ['3-pin JST cable: push button → D34', 'D34, D35, D36 and D39 are input-only', 'Outputs (LED, buzzer) go on D13, D23, D32 or D33'],
+      try: 'Compare the two ports: an output on D23, an input on D34.', observation: 'An output and an input are wired, each on the right kind of port.' }),
+  ],
+  2: [
+    SB({ id: 'l2-build-rgy', cardTitle: 'Three signals: RGY · draft', thumb: 'traffic', kit: [B_TL],
+      heading: 'Three signals on one cable', lede: 'The traffic light module needs three signals, so it takes a 4-pin JST cable into the RGY port: red on D23, yellow on D33, green on D32.',
+      features: ['4-pin JST cable: traffic light → RGY', 'Red D23, yellow D33, green D32', 'Pin 4 is ground'],
+      try: 'Follow each coloured wire from the module to the RGY port.', observation: 'Red, yellow and green take turns: one cable carries all three signals.',
+      blocks: { setup: [BOUT(23), BOUT(33), BOUT(32)], loop: [BW(23, 1), BWAIT(2), BW(23, 0), BW(33, 1), BWAIT(1), BW(33, 0), BW(32, 1), BWAIT(2), BW(32, 0)] } }),
+    SB({ id: 'l2-build-i2c', cardTitle: 'The I2C port · draft', thumb: 'oled', kit: [B_TL, { id: 'oled', port: 'i2c' }],
+      heading: 'The I2C port', lede: 'The OLED screen talks over I2C: two signal wires, SDA on D21 and SCL on D22. Join it to the I2C port with a 4-pin JST cable.',
+      features: ['4-pin JST cable: OLED → I2C', 'SDA = D21, SCL = D22', 'Many I2C parts can share these two wires'],
+      try: 'Find SDA and SCL on the OLED and on the I2C port.', observation: 'The OLED, on the I2C port, names the light that is on.',
+      blocks: { setup: [BOUT(23), BOUT(33), BOUT(32), ['oledInit', 128, 64, '0x3C'], ['oledSize', '6x8', 'white', 'black']],
+        loop: [['RED', 23, 2], ['YELLOW', 33, 1], ['GREEN', 32, 2]].flatMap(([t, pin, sec]) => [['oledClear'], ['oledCursor', 0, 0], ['oledPrint', t, 'warp'], ['oledShow'], BW(pin, 1), BWAIT(sec), BW(pin, 0)]) } }),
+  ],
+};
 
 
 /** Every kit project runs from the battery pack on the BAT connector. */
@@ -113,7 +180,7 @@ export const JR_NOTE = {
   jst3: 'Every module on this kit: inputs into IP1–IP4, outputs into OP1–OP4. Pin 1 5 V, pin 2 GND, pin 3 signal.',
   jr_board: 'The robot\'s brain on this kit, with no code: input socket IPn switches output socket OPn.',
 };
-const JR_PORT = { ip1: 'IP1', ip2: 'IP2', ip3: 'IP3', ip4: 'IP4', op1: 'OP1', op2: 'OP2', op3: 'OP3', op4: 'OP4', cn2: 'LEFT MOTOR (CN2)', cn1: 'RIGHT MOTOR (CN1)', cn3: 'BAT (CN3)' };
+export const JR_PORT = { ip1: 'IP1', ip2: 'IP2', ip3: 'IP3', ip4: 'IP4', op1: 'OP1', op2: 'OP2', op3: 'OP3', op4: 'OP4', cn2: 'LEFT MOTOR (CN2)', cn1: 'RIGHT MOTOR (CN1)', cn3: 'BAT (CN3)' };
 const JR_NAME = { button: 'Push Button', touch: 'Touch sensor', ldr: 'LDR sensor', ir: 'IR sensor', mic: 'Mic sensor', soil: 'Soil sensor', rain: 'Rain sensor', gas: 'Gas sensor',
   buzzer: 'Buzzer', battery: 'battery', tt_motor: 'BO motor' };
 export const jrName = (m) => (m.id === 'led' ? `${m.tint ? m.tint[0].toUpperCase() + m.tint.slice(1) : 'Red'} LED` : JR_NAME[m.id] || m.id);
@@ -195,3 +262,45 @@ export const JR_LESSONS = [
     features: ['Circuit: Button (IP1) + Touch (IP2) → BO motor (LEFT MOTOR)', 'IP1 alone: forward', 'IP2 alone: backward', 'Both: brake'],
     try: 'Hold the button, then touch the pad instead, then try both.', observation: 'The wheel shaft turns one way, then the other, and stops when both are on.' }),
 ];
+
+// ESP32 Board kit: starter wiring missions — DRAFT until the user checks them against the kit (2026-12-02).
+// Pins keep off D19/D21/D22/D23 (they also feed the L293D), RX0/TX0, the strapping pins, and input-only pins for outputs.
+// A module is { id (simulator part), model (3D file), name, pins (connector pin → GPIO, as in PORTS), jumpers }; each wire is
+// one jumper from the module pin anchor_<model>_<pin> to a pin of an rc_board column: sig (inner), gnd (middle), 5v (outer).
+const RW = (pin, label, role, col, dir) => ({ pin, label, role, col, dir });
+const RC_W = (p, v) => ['write', p, v], RC_WAIT = (s) => ['wait', s];
+export const RC_BUILD = [ // the ESP32 Board kit's Build: wire one project at a time
+  { id: 'rc-blink', rcLesson: true, draft: true, cardTitle: 'Blink an LED · draft', thumb: 'leds', heading: 'Blink an LED',
+    lede: 'Two jumper wires and four blocks: the red LED blinks once a second. Draft lesson: check the pins against your kit book.',
+    features: ['Long leg (+) → D13, the inner pin of the D13 column', 'Short leg (−) → GND, the middle pin', 'A digital pin switches between 0 V and 3.3 V'],
+    observation: 'The red LED blinks: half a second on, half a second off.',
+    kit: [{ id: 'led', model: 'leds', name: 'Red LED', glow: 'leds_red', pins: { 3: 13 },
+      jumpers: [RW('red_anode', 'long leg (+)', 'sig', 'd13', 'out'), RW('red_cathode', 'short leg (−)', 'gnd', 'd13')] }],
+    blocks: { setup: [['mode', 13, 'output']], loop: [RC_W(13, 1), RC_WAIT(0.5), RC_W(13, 0), RC_WAIT(0.5)] } },
+  { id: 'rc-parking', rcLesson: true, draft: true, cardTitle: 'Parking sensor · draft', thumb: 'hcsr04', heading: 'Parking sensor',
+    lede: 'The HC-SR04 measures the distance and the buzzer beeps when something is closer than 20 cm. Draft lesson: check the pins against your kit book.',
+    features: ['HC-SR04: TRIG → D27, ECHO → D26, VCC → +5V, GND → GND', 'Buzzer: I/O → D25, VCC → +5V, GND → GND',
+      'Caution: ECHO sends 5 V back into a 3.3 V pin. Many kits wire it straight like this; a resistor divider is safer (TODO: check the kit book)'],
+    observation: 'The distance prints in the serial monitor, and the buzzer beeps while something is closer than 20 cm.',
+    params: [{ key: 'cm', label: 'Object at', min: 2, max: 200, step: 1, unit: 'cm', value: 40 }],
+    kit: [{ id: 'ultrasonic', model: 'hcsr04', name: 'HC-SR04', pins: { 3: 27, 2: 26 },
+      jumpers: [RW('vcc', 'VCC', '5v', 'd27'), RW('gnd', 'GND', 'gnd', 'd27'), RW('trig', 'TRIG', 'sig', 'd27', 'out'), RW('echo', 'ECHO', 'sig', 'd26', 'in')] },
+    { id: 'buzzer', model: 'buzzer_mod', name: 'Buzzer', pins: { 3: 25 },
+      jumpers: [RW('vcc', 'VCC', '5v', 'd25'), RW('gnd', 'GND', 'gnd', 'd25'), RW('io', 'I/O', 'sig', 'd25', 'out')] }],
+    blocks: { setup: [['mode', 27, 'output'], ['mode', 26, 'input'], ['mode', 25, 'output']],
+      loop: [['distance', 27, 26], ['setDist', 'distance', 27, 26], ['if', ['var', 'distance', '<', 20], [RC_W(25, 1), RC_WAIT(0.1), RC_W(25, 0), RC_WAIT(0.1)], [RC_W(25, 0), RC_WAIT(0.3)]]] } },
+  { id: 'rc-weather', rcLesson: true, draft: true, cardTitle: 'Weather screen · draft', thumb: 'dht11_mod', heading: 'Weather screen',
+    lede: 'The DHT11 reads the temperature and the OLED shows it. Draft lesson: check the pins against your kit book.',
+    features: ['DHT11: DATA → D4, VCC → +5V, GND → GND', 'OLED: SDA → D32, SCL → D33, VCC → +5V, GND → GND',
+      'D21 and D22, the usual I2C pins, drive the motors on this board, so the OLED uses D32 and D33'],
+    observation: 'The temperature prints every 2 seconds and the OLED shows a title.',
+    params: [{ key: 't', label: 'Air temperature', min: 0, max: 50, step: 1, unit: '°C', value: 24 }],
+    kit: [{ id: 'dht11', model: 'dht11_mod', name: 'DHT11', pins: { 3: 4 },
+      jumpers: [RW('vcc', 'VCC', '5v', 'd4'), RW('gnd', 'GND', 'gnd', 'd4'), RW('data', 'DATA', 'sig', 'd4', 'in')] },
+    { id: 'oled', model: 'oled_mod', name: 'OLED', pins: { 1: 32, 2: 33 },
+      jumpers: [RW('vcc', 'VCC', '5v', 'd32'), RW('gnd', 'GND', 'gnd', 'd32'), RW('sda', 'SDA', 'sig', 'd32', 'out'), RW('scl', 'SCL', 'sig', 'd33', 'out')] }],
+    blocks: { setup: [], loop: [['temp', 4], ['oled', 'Weather station'], RC_WAIT(2)] } },
+];
+const RC_AT = { sig: (w) => `${w.col.toUpperCase()} (inner pin)`, gnd: () => 'GND (middle pin)', '5v': () => '+5V (outer pin)' };
+/** one Steps line per jumper wire, in wiring order */
+export const rcSteps = (l) => [...l.kit.flatMap((m) => m.jumpers.map((w) => `${m.name} ${w.label} → ${RC_AT[w.role](w)}.`)), 'Plug in the USB cable, upload, and press Run to watch it run.'];

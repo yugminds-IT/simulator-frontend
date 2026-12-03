@@ -57,6 +57,9 @@ export const PART_INFO = {
   header_l: ['Left pins', '3V3, GND, GPIOs 15 → 23 and the UART pins.'],
   header_r: ['Right pins', 'VIN, GND, GPIOs 13 → 39, and EN.'],
   passives: ['Resistors and capacitors', 'Smooth the power and set the LED currents.'],
+  cap_tantalum: ['C1 · 10 µF tantalum capacitor', 'A small reservoir of charge on the 3.3 V rail, so the voltage stays steady when Wi-Fi switches on. The dark band marks +.'],
+  diode: ['D1 · USB diode', 'Lets USB power reach the board but stops power on VIN flowing back into your computer.'],
+  transistor_1: ['Q1 · Q2 auto-reset transistors', 'The USB chip uses them to press BOOT and EN for you, so uploads start without touching the buttons.'],
   passive_ends: ['Resistors and capacitors', 'Smooth the power and set the LED currents.'],
   body: ['DevKit board', 'Carries the module, USB, regulator and the two 15-pin headers.'],
 };
@@ -65,6 +68,8 @@ const LEFT = ['3V3', 'GND', 'D15', 'D2', 'D4', 'RX2', 'TX2', 'D5', 'D18', 'D19',
 const RIGHT = ['VIN', 'GND', 'D13', 'D12', 'D14', 'D27', 'D26', 'D25', 'D33', 'D32', 'D35', 'D34', 'VN', 'VP', 'EN'];
 
 // Decals in model millimetres (Blender axes: +Y = USB end). Each: { at:[x,y,z], size:[w,d], px, draw(ctx, w, h) }
+// Printing as on the real 30-pin board (user photo, 2026-11-28): pin names, U1 / U2, EN / BOOT, switch outlines, and the
+// clone module's shield marking. Positions follow build.py esp32().
 export const ESP32_DECALS = [
   { // silkscreen over the whole board top
     at: [0, 0, 1.605], size: [28.2, 51.8], px: 40,
@@ -78,29 +83,60 @@ export const ESP32_DECALS = [
       };
       LEFT.forEach((t, i) => label(t, -9.95, 17.78 - i * 2.54, 1.05, -Math.PI / 2));
       RIGHT.forEach((t, i) => label(t, 9.95, 17.78 - i * 2.54, 1.05, Math.PI / 2));
-      label('ESP32 DEVKIT V1', 0, 1.7, 1.7, 0, 700);
-      label('BOOT', -7.8, 18.6, 1.05); label('EN', 7.8, 18.6, 1.05);
-      label('PWR', 4, 6.4, 0.9); label('IO2', -4, 6.4, 0.9);
-      g.strokeRect(X(-10.3), Y(22.9), 5 * mm, 3.4 * mm); g.strokeRect(X(5.3), Y(22.9), 5 * mm, 3.4 * mm);
-      [[-11.43, 17.78], [11.43, 17.78]].forEach(([x, y]) => g.strokeRect(X(x) - 1.05 * mm, Y(y) - 1.05 * mm, 2.1 * mm, 2.1 * mm)); // pin-1 squares
+      label('U1', 8.7, 15.6, 0.95, Math.PI / 2); label('U2', -1.9, 15.0, 0.95);
+      label('EN', 5.8, 21.0, 1.0, Math.PI / 2); label('BOOT', -5.8, 21.0, 1.0, -Math.PI / 2);
+      [-8.2, 8.2].forEach((x) => g.strokeRect(X(x - 1.75), Y(23.25), 3.5 * mm, 4.5 * mm));                              // switch outlines
+      g.strokeRect(X(-4.6), Y(2.9), 9.4 * mm, 2.0 * mm);                                                              // LED / resistor row
+      [[-12.7, 17.78], [12.7, 17.78]].forEach(([x, y]) => g.strokeRect(X(x) - 1.05 * mm, Y(y) - 1.05 * mm, 2.1 * mm, 2.1 * mm)); // pin-1 squares
     },
   },
-  { // laser marking on the WROOM-32 shield
+  { // marking on the module shield (clone ESP-32 module, as in the photo): reads with the antenna at the top
     at: [0, -9.8, 4.705], size: [16, 17.6], px: 36,
     draw(g, w, h) {
       const mm = w / 16;
-      g.fillStyle = g.strokeStyle = 'rgba(60,62,68,.85)';
-      g.lineWidth = 0.32 * mm; g.lineCap = 'round';
-      const cx = 4 * mm, cy = 4.2 * mm; // wifi mark
-      for (let r = 1; r <= 3; r++) { g.beginPath(); g.arc(cx, cy + 1.6 * mm, r * 1.1 * mm, -Math.PI * 0.78, -Math.PI * 0.22); g.stroke(); }
-      g.beginPath(); g.arc(cx, cy + 1.6 * mm, 0.35 * mm, 0, Math.PI * 2); g.fill();
-      g.textBaseline = 'alphabetic';
-      g.font = `800 ${2.6 * mm}px "Barlow Condensed", sans-serif`; g.fillText('ESP32', 7 * mm, 6 * mm);
-      g.font = `600 ${1.25 * mm}px "Barlow Condensed", sans-serif`; g.fillText('WROOM-32', 7.2 * mm, 7.7 * mm);
-      g.font = `500 ${0.95 * mm}px "JetBrains Mono", monospace`;
-      ['Wi-Fi · BT · BLE', 'FCC ID: 2AC7Z-ESPWROOM32', 'R 211-161007'].forEach((t, i) => g.fillText(t, 1.6 * mm, (10.4 + i * 1.35) * mm));
-      g.lineWidth = 0.2 * mm; g.strokeRect(1.6 * mm, 14.4 * mm, 3 * mm, 1.9 * mm);
-      g.font = `700 ${1.3 * mm}px "Barlow Condensed", sans-serif`; g.fillText('CE', 2.3 * mm, 15.85 * mm);
+      g.translate(w, h); g.rotate(Math.PI);
+      g.fillStyle = g.strokeStyle = 'rgba(48,50,56,.85)'; g.textBaseline = 'middle';
+      const t = (s, x, y, size, weight = 500, align = 'left') => { g.textAlign = align; g.font = `${weight} ${size * mm}px "Helvetica Neue", Arial, sans-serif`; g.fillText(s, x * mm, y * mm); };
+      t('ESP-32', 8, 3.2, 2.7, 500, 'center');
+      g.lineWidth = 0.16 * mm; g.beginPath(); g.roundRect(1.4 * mm, 5.7 * mm, 3.8 * mm, 1.7 * mm, 0.8 * mm); g.stroke();   // WiFi badge
+      t('WiFi', 3.3, 6.55, 1.15, 600, 'center');
+      const bx = 7.0 * mm, by = 6.55 * mm, s = 0.75 * mm;                                                                 // Bluetooth rune
+      g.lineWidth = 0.18 * mm; g.beginPath(); g.moveTo(bx - 0.6 * s, by - 0.5 * s); g.lineTo(bx + 0.6 * s, by + 0.5 * s); g.lineTo(bx, by + s); g.lineTo(bx, by - s);
+      g.lineTo(bx + 0.6 * s, by - 0.5 * s); g.lineTo(bx - 0.6 * s, by + 0.5 * s); g.stroke();
+      g.beginPath(); g.arc(bx, by, 1.05 * s, 0, 7); g.stroke();
+      t('FC', 9.0, 6.55, 1.45, 700); t('CE', 11.7, 6.55, 1.45, 500);
+      t('WIFI+BT SoC Inside', 1.4, 9.4, 1.15, 600);
+      t('ISM2.4G 802.11/b/g/n', 1.4, 11.4, 1.1, 500);
+      g.beginPath(); g.arc(1.8 * mm, 15.6 * mm, 0.4 * mm, 0, 7); g.fill();                                                // pin-1 dot
+    },
+  },
+  { // U2 CP2102 (QFN-28): faint laser marking
+    at: [-5.6, 12.0, 2.505], size: [5, 5], px: 60,
+    draw(g, w) {
+      const mm = w / 5;
+      g.fillStyle = 'rgba(150,150,156,.55)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `600 ${0.62 * mm}px "JetBrains Mono", monospace`;
+      ['SILABS', 'CP2102', 'DCL00X'].forEach((t, i) => g.fillText(t, w / 2, (1.6 + i * 0.85) * mm));
+      g.beginPath(); g.arc(0.7 * mm, 0.7 * mm, 0.22 * mm, 0, 7); g.fill(); // pin 1
+    },
+  },
+  { // U1 AMS1117-3.3 (SOT-223, standing lengthways)
+    at: [4.6, 12.0, 3.205], size: [3.5, 6.5], px: 50,
+    draw(g, w, h) {
+      const mm = w / 3.5;
+      g.fillStyle = 'rgba(160,160,166,.6)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.translate(w / 2, h / 2); g.rotate(Math.PI / 2);
+      g.font = `600 ${0.8 * mm}px "JetBrains Mono", monospace`;
+      g.fillText('AMS1117', 0, -0.5 * mm); g.fillText('3.3', 0, 0.55 * mm);
+    },
+  },
+  { // C1 tantalum: value code, reads with the antenna at the top like the module
+    at: [5.6, 6.0, 3.51], size: [2.6, 2.8], px: 60,
+    draw(g, w, h) {
+      const mm = w / 2.6;
+      g.translate(w, h); g.rotate(Math.PI);
+      g.fillStyle = 'rgba(90,45,10,.8)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `700 ${0.8 * mm}px "Barlow Condensed", sans-serif`; g.fillText('106C', w / 2, h / 2 - 0.45 * mm); g.fillText('5188', w / 2, h / 2 + 0.5 * mm);
     },
   },
 ];

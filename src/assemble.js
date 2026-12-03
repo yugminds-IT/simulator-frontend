@@ -14,14 +14,17 @@ export const JR_PROCEDURE = [['power-on', 1.6], ['observe', 0.4]]; // Jr. Explor
 /**
  * kit: stage.loadKit() result. act(key, on): side effects for the procedure steps (main.js owns power, USB, sim).
  * onStep(i): the step now playing changed (-1 when finished).
+ * manual ("Wire it yourself"): each module flies in, then the timeline waits (onWait(i)) until place(i) grows its cable.
  */
-export function createAssembly(kit, { act, onStep, highlight, procedure = PROCEDURE }) {
+export function createAssembly(kit, { act, onStep, highlight, procedure = PROCEDURE, manual = false, onWait = () => {} }) {
   const mods = kit.modules;
   const steps = mods.map((m, i) => ({ t0: i * PER_MODULE, t1: (i + 1) * PER_MODULE, mod: m }));
   let t = mods.length * PER_MODULE;
   for (const [key, d] of procedure) { steps.push({ t0: t, t1: t + d, key }); t += d; }
   const end = t;
-  const st = { t: 0, playing: false, step: -2, fired: -1 };
+  const gate = steps.find((x) => x.key === 'upload'); // "Wire it yourself": the upload waits for you to press Run (go())
+  const st = { t: 0, playing: false, step: -2, fired: -1, manual, waiting: -1, placed: 0, go: false }; // placed: modules wired so far (in order)
+  const holdAt = () => (!st.manual ? end : st.placed < mods.length ? st.placed * PER_MODULE + 1.0 : gate && !st.go ? gate.t0 - 0.01 : end); // landed, cable not started; or code ready, not uploaded
   const lift = new THREE.Vector3();
 
   function pose(instant = false) {
@@ -34,7 +37,7 @@ export function createAssembly(kit, { act, onStep, highlight, procedure = PROCED
         tb.visible = c > 0;
         tb.geometry.setDrawRange(0, Math.floor((tb.geometry.index.count / 6) * c) * 6);
       }
-      for (const pl of m.plugs || []) pl.visible = pl.userData.end === 'mod' ? k >= 1 : c >= 1;
+      for (const pl of m.plugs || []) pl.visible = pl.userData.end === 'mod' ? c > 0 : c >= 1; // module plug only once its cable starts: until then the XH pins stay visible
     });
     const i = st.t >= end ? -1 : steps.findIndex((s) => st.t >= s.t0 && st.t < s.t1);
     if (i !== st.step) {
@@ -50,25 +53,42 @@ export function createAssembly(kit, { act, onStep, highlight, procedure = PROCED
     if (!st.playing) return;
     const dt = Math.min(0.1, (now - (last || now)) / 1000);
     last = now;
-    st.t = Math.min(end, st.t + dt);
+    const stop = holdAt();
+    st.t = Math.min(stop, st.t + dt);
     pose();
     if (st.t >= end) st.playing = false;
+    else if (st.t >= stop) { st.playing = false; st.waiting = st.placed; onWait(st.placed); } // st.placed === mods.length: waiting for Run
     else requestAnimationFrame(tick);
   }
-  const play = () => { if (st.playing) return; st.playing = true; last = 0; requestAnimationFrame(tick); };
+  const play = () => { if (st.playing) return; st.playing = true; st.waiting = -1; last = 0; requestAnimationFrame(tick); };
 
   return {
     steps, st,
-    /** start step i (0-based) and play from there; earlier procedure steps are applied at once */
+    get waiting() { return st.waiting; },
+    /** start step i (0-based) and play from there; earlier steps count as done (modules wired, procedure applied at once) */
     seek(i) {
       st.t = steps[i]?.t0 ?? 0;
       st.fired = -1;
+      st.placed = Math.min(i, mods.length);
+      st.go = !!gate && i > steps.indexOf(gate);
       act('reset');
       for (let j = 0; j < i; j++) { if (steps[j].key) act(steps[j].key, true); st.fired = j; }
       pose(); play();
     },
+    /** the student plugged module i into the right port: grow its cable, or (instant: the plug was dragged in) show it whole. false when i isn't the one waiting */
+    place(i, instant = false) {
+      if (st.waiting !== i) return false;
+      st.placed = i + 1;
+      if (instant) { st.t = steps[i].t1 - 0.05; pose(); }
+      play();
+      return true;
+    },
+    /** Run pressed while the build waits at the upload: upload, switch on and run */
+    go() { if (st.waiting !== mods.length || !gate) return false; st.go = true; play(); return true; },
+    /** "Wire it for me": autoplay from here to the end */
+    auto() { st.manual = false; play(); },
     /** jump to the finished, working kit */
-    skip() { st.playing = false; st.t = end; pose(true); },
+    skip() { st.playing = false; st.waiting = -1; st.placed = mods.length; st.t = end; pose(true); },
     stop() { st.playing = false; },
     done: () => st.t >= end,
   };

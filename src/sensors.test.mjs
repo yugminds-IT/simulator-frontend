@@ -1,6 +1,19 @@
 // Run: node src/sensors.test.mjs — sensor curves and node-name mapping for the gas and mic pages.
 import assert from 'node:assert/strict';
-import { SENSORS, sensorKey, mq2, probe, ttp223, ldrVolts, irVolts, dht11Frame, echoUs, usToCm, servoPulseMs, jrBoard } from './sensors.js';
+import { SENSORS, sensorKey, mq2, probe, ttp223, ldrVolts, irVolts, dht11Frame, echoUs, usToCm, servoPulseMs, jrBoard, rcBoard, rcBattery, cellVolts } from './sensors.js';
+
+// Robo Coders ESP32 board: switch, charger LEDs, L293D truth table (EN tied high), battery
+const rc = (pins, o = {}) => rcBoard({ on: true, usb: false, pct: 50, pins, ...o });
+assert.deepEqual(rc({ 19: 1, 23: 1 }), { rail: true, charging: false, full: false, left: 1, right: 1 });
+assert.equal(rc({ 21: 1 }).left, -1); assert.equal(rc({ 22: 1 }).right, -1);
+assert.equal(rc({ 19: 1, 21: 1 }).left, 'brake'); assert.equal(rc({}).right, 'brake');          // IN1 = IN2: fast stop
+assert.deepEqual([rc({ 19: 1 }, { on: false }).rail, rc({ 19: 1 }, { on: false }).left], [false, 0]); // switch off: free
+assert.equal(rc({}, { pct: 0 }).rail, false); assert.equal(rc({}, { pct: 0, usb: true }).rail, true); // empty, then plugged in
+assert.deepEqual([rc({}, { usb: true }).charging, rc({}, { usb: true, pct: 100 }).full], [true, true]);
+assert.equal(rcBattery(50, 3600, { usb: true }), 75);                                          // 1 A for an hour = 25 % of 4000 mAh
+assert.ok(rcBattery(50, 600, { on: true, motors: 2 }) < rcBattery(50, 600, { on: true }) && rcBattery(50, 600, { on: true }) < 50);
+assert.equal(rcBattery(50, 600, { on: false }), 50); assert.equal(rcBattery(1, 1e6, { on: true }), 0);
+assert.deepEqual([cellVolts(0), cellVolts(100), cellVolts(45)], [3.0, 4.2, 3.75]);
 
 assert.ok(mq2(0) < 0.6 && mq2(100) > 3.5 && mq2(60) > mq2(40));   // more gas, more volts
 assert.equal(SENSORS.mic.read(50), 2.5);
@@ -42,4 +55,9 @@ const cases = { gas: [['gas_xh_pin_1', 'pin3'], ['gas_xh_pin_3', 'pin1'], ['gas_
 for (const [id, list] of Object.entries(cases)) for (const [n, k] of list) { assert.equal(sensorKey(id, n), k, n); assert.ok(SENSORS[id].part[k], k); }
 assert.equal(SENSORS.led.decals('green'), SENSORS.led.decals('green'));            // memoised: same colour, same artwork
 assert.notEqual(SENSORS.led.decals('red'), SENSORS.led.decals('green'));
+for (const [n, k] of [['rc_board_switch_knob', 'switch'], ['rc_board_typec_port', 'typec'], ['rc_board_charger_pads', 'charger'], ['rc_board_cell_ends', 'cell'],
+  ['rc_board_wires_red', 'wires'], ['rc_board_socket_top', 'esp32_socket'], ['rc_board_header_bottom', 'header'], ['rc_board_motor_l_pins', 'motor_l'],
+  ['rc_board_l293d_legs', 'l293d'], ['rc_board_hdr_d19', 'hdr_d19'], ['rc_board_hdr_gnd_2', 'hdr_gnd_2'], ['rc_board_hdr_rx0', 'hdr_rx0'], ['rc_board_led_full', 'led_full']]) {
+  assert.equal(sensorKey('rc_board', n), k, n); assert.ok(SENSORS.rc_board.part[k], k);
+}
 console.log('sensors: all checks passed');

@@ -230,7 +230,7 @@ export function carFrame(group, chassis) {
   return { car, origin };
 }
 
-/** "▲ Front of the car" painted on the desk (circuit step): width w metres, text along +x, arrow toward -z. */
+/** An arrow and "Front of the car" painted on the desk (circuit step): width w metres, text along +x, arrow toward -z. */
 export function frontMarker(w = 0.15) {
   const c = document.createElement('canvas'); c.width = 600; c.height = 120;
   const x = c.getContext('2d'), label = 'Front of the car';

@@ -59,6 +59,19 @@ PALETTE = {
     'wire_brown': ((0.15, 0.06, 0.02, 1), 0, 0.6),
     'wire_orange': ((0.9, 0.3, 0.02, 1), 0, 0.6),
     'wire_yellow': ((0.92, 0.7, 0.05, 1), 0, 0.6),
+    'wire_green': ((0.05, 0.45, 0.08, 1), 0, 0.6),
+    'wire_blue': ((0.02, 0.15, 0.7, 1), 0, 0.6),
+    'wire_purple': ((0.3, 0.05, 0.55, 1), 0, 0.6),
+    'wire_grey': ((0.35, 0.35, 0.36, 1), 0, 0.6),
+    'wire_white': ((0.85, 0.85, 0.83, 1), 0, 0.6),
+    # Robo Coders ESP32 board (rc_board): green PCB on a black 3D-printed battery box
+    'pcb_green': ((0.012, 0.19, 0.04, 1), 0, 0.45),
+    'pla_black': ((0.018, 0.018, 0.02, 1), 0, 0.8),    # the box's own material, so the page can make it see-through
+    'wrap_purple': ((0.13, 0.045, 0.46, 1), 0, 0.35),  # 18650 shrink wrap (photo)
+    'plastic_red': ((0.75, 0.02, 0.02, 1), 0, 0.5),
+    'shield': ((0.5, 0.51, 0.53, 1), 1, 0.45),       # brushed tin-plated RF shield (WROOM-32)
+    'tantalum': ((0.85, 0.5, 0.05, 1), 0, 0.5),
+    'mask_grey': ((0.045, 0.045, 0.05, 1), 0, 0.7),     # copper under black solder mask (antenna, traces)
     # Scratch lessons: the cat sprite (soft vinyl-toy look)
     'fur_orange': ((1.0, 0.42, 0.06, 1), 0, 0.7),
     'fur_cream': ((0.95, 0.82, 0.62, 1), 0, 0.75),
@@ -308,6 +321,14 @@ def save():
                               export_extras=False)
 
 
+def extent(source, ref):
+    """dimensions_mm from the built geometry (every mesh vertex, world space): for parts with no drawing to take sizes from."""
+    bpy.context.view_layer.update()
+    pts = [o.matrix_world @ v.co for o in bpy.context.scene.objects if o.type == 'MESH' for v in o.data.vertices]
+    size = [round((max(p[i] for p in pts) - min(p[i] for p in pts)) * 1000, 2) for i in range(3)]
+    return dict(w=size[0], d=size[1], h=size[2], source=source, ref=ref)
+
+
 # --- reusable sub-assemblies ---------------------------------------------------------------
 def pcb(w, d, material='pcb_blue', name='pcb', holes=(), r=1.2):
     """Rounded board slab z 0..T plus optional mounting-hole rings (gold annulus, visual only)."""
@@ -317,7 +338,7 @@ def pcb(w, d, material='pcb_blue', name='pcb', holes=(), r=1.2):
         part(f'hole_{i + 1}_bore', [cyl((0, 0, T + 0.05), 0.9, 0.06, 12)], 'plastic_black', (x, y, 0), key='hole_bore')
 
 
-def male_pins_down(prefix, names, x, y0, dy=-P, spacer=True):
+def male_pins_down(prefix, names, x, y0, dy=-P, spacer=True, mat='gold'):
     """Row of male header pins hanging below the PCB (module plugs into a socket). Anchor at pad."""
     n = len(names)
     if spacer:
@@ -326,7 +347,7 @@ def male_pins_down(prefix, names, x, y0, dy=-P, spacer=True):
     for i, nm in enumerate(names):
         y = y0 + dy * i
         part(f'pin_{nm}', [box((0, 0, (-8.5 + T + 1.2) / 2), (0.64, 0.64, 8.5 + T + 1.2)),
-                           cyl((0, 0, T + 0.03), 0.85, 0.06, 8), cyl((0, 0, T + 0.4), 0.75, 0.7, 6, 'Z', 0.34)], 'gold', (x, y, 0), key='pin_down')
+                           cyl((0, 0, T + 0.03), 0.85, 0.06, 8), cyl((0, 0, T + 0.4), 0.75, 0.7, 6, 'Z', 0.34)], mat, (x, y, 0), key='pin_down')
         anchor(nm, (x, y, T + 1.2), pin=True)
 
 
@@ -399,12 +420,18 @@ def smd(name, at, size=(2.0, 1.25, 0.6), material='smd_tan', rotz=0):
 def esp32():
     new('esp32')
     W, D = 28.2, 51.8
-    pcb(W, D, 'pcb_black', 'body', holes=[(sx * 11.7, sy * 23.5) for sx in (-1, 1) for sy in (-1, 1)], r=1)
+    # Layout from the user's photo of the real board (2026-11-28): bare mounting holes, tinned header joints, module at
+    # the far end, a row of 0603 parts + the two LEDs under it, C1 tantalum and Q1/Q2 next, U1 AMS1117 standing lengthways
+    # (tab to the edge) and U2 CP2102 side by side, a row of small parts, then the micro-USB between upright EN / BOOT switches.
+    part('body', [rrect((0, 0, T / 2), (W, D, T), 1)], 'pcb_black')
+    for i, (x, y) in enumerate((sx * 11.6, sy * 23.6) for sx in (-1, 1) for sy in (-1, 1)):
+        part(f'hole_{i + 1}', [cyl((0, 0, T + 0.02), 1.75, 0.04, 16)], 'metal', (x, y, 0), key='hole_tin')
+        part(f'hole_{i + 1}_bore', [cyl((0, 0, T / 2), 1.4, T + 0.12, 16)], 'chip', (x, y, 0), key='hole_bore_esp')
     rx = 25.4 / 2  # row spacing 1.0": from the base board's ESP32 socket (EasyEDA layout, 2026-11-21)
     left = ['3v3', 'gnd_1', 'd15', 'd2', 'd4', 'rx2', 'tx2', 'd5', 'd18', 'd19', 'd21', 'rx0', 'tx0', 'd22', 'd23']
     right = ['vin', 'gnd_2', 'd13', 'd12', 'd14', 'd27', 'd26', 'd25', 'd33', 'd32', 'd35', 'd34', 'vn', 'vp', 'en']
-    male_pins_down('header_l', left, -rx, 7 * P)
-    male_pins_down('header_r', right, rx, 7 * P)
+    male_pins_down('header_l', left, -rx, 7 * P, mat='metal')
+    male_pins_down('header_r', right, rx, 7 * P, mat='metal')
     anchor('pins_left', (-rx, 0, T + 1.2))
     anchor('pins_right', (rx, 0, T + 1.2))
     # ESP32-WROOM-32: 18 x 25.5 x 3.1 (Espressif datasheet); antenna end flush with the board edge
@@ -412,45 +439,66 @@ def esp32():
     part('module', [rrect((0, my, T + 0.4), (18, 25.5, 0.8), 0.4)], 'pcb_black')
     part('module_pads', [box((sx * 9, -1.6 - i * 1.27, T + 0.42), (0.6, 0.9, 0.86)) for sx in (-1, 1) for i in range(14)] +
          [box((-5.7 + i * 1.27, -0.6, T + 0.42), (0.9, 0.6, 0.86)) for i in range(10)], 'gold')
-    part('module_shield', [rrect((0, -9.8, T + 0.8 + 1.15), (16, 17.6, 2.3), 0.5)], 'metal')
+    part('module_shield', [rrect((0, -9.8, T + 0.8 + 1.15), (16, 17.6, 2.3), 0.5)], 'shield')
     anchor('module', (0, -9.8, T + 3.1))
-    ya, za = -D / 2 + 3.4, T + 0.82  # PCB antenna meander (shape from render)
+    ya, za = -D / 2 + 3.4, T + 0.82  # PCB antenna meander, barely showing under the black mask (photo)
     meander = [box((x, ya, za), (0.55, 4.6, 0.04)) for x in range(-6, 7, 2)]
     meander += [box((x + 1, ya + (2.05 if i % 2 == 0 else -2.05), za), (2.55, 0.55, 0.04)) for i, x in enumerate(range(-6, 6, 2))]
-    part('antenna', meander, 'gold')
+    part('antenna', meander, 'mask_grey')
     anchor('antenna', (0, ya, T + 0.84))
-    # micro-USB B receptacle (shell profile from the render; 7.5 x 5.6 x 2.5)
+    # micro-USB B receptacle (7.5 x 5.6 x 2.5)
     usb = [(-3.75, 0), (3.75, 0), (3.75, 1.75), (3.0, 2.5), (-3.0, 2.5), (-3.75, 1.75)]
     part('usb', [prism((0, D / 2 - 2.8, T), usb, 5.6), box((-4.1, D / 2 - 3.5, T + 0.35), (0.7, 2.2, 0.7)), box((4.1, D / 2 - 3.5, T + 0.35), (0.7, 2.2, 0.7))], 'metal')
     part('usb_port', [prism((0, D / 2 + 0.02, T), [(x * 0.82, 0.35 + z * 0.7) for x, z in usb], 0.04)], 'chip')
     anchor('usb', (0, D / 2, T + 1.25))
-    for nm, x in (('btn_boot', -7.8), ('btn_en', 7.8)):  # SMD tact switches, BOOT left / EN right of the USB
-        part(nm, [box((0, 0, T + 0.4), (4.2, 3.2, 0.8)), box((0, 0, T + 0.95), (4.2, 3.2, 0.3))] +
-             [box((sx * 2.4, sy * 1.0, T + 0.2), (0.6, 0.5, 0.4)) for sx in (-1, 1) for sy in (-1, 1)], 'metal', (x, 21.2, 0), key='btn')
-        part(f'{nm}_cap', [box((0, 0, T + 1.4), (1.6, 1.2, 0.6))], 'plastic_black', (x, 21.2, 0), key='btn_cap')
-        anchor(nm, (x, 21.2, T + 1.7))
-    # USB-UART bridge (QFN 5x5) and 3.3 V regulator (SOT-223)
-    part('usb_uart', [box((0, 0, T + 0.45), (5, 5, 0.9))], 'chip', (-5, 13, 0))
-    part('usb_uart_pads', [box((sx * 2.65, (i - 1.5) * 1.0, T + 0.1), (0.3, 0.5, 0.2)) for sx in (-1, 1) for i in range(4)] +
-         [box(((i - 1.5) * 1.0, sy * 2.65, T + 0.1), (0.5, 0.3, 0.2)) for sy in (-1, 1) for i in range(4)], 'metal', (-5, 13, 0))
-    part('regulator', [box((0, 0, T + 0.8), (6.5, 3.5, 1.6))], 'chip', (5, 12, 0))
-    part('regulator_legs', [box((x, -2.4, T + 0.15), (0.7, 1.6, 0.3)) for x in (-2.3, 0, 2.3)] + [box((0, 2.4, T + 0.15), (3.2, 1.6, 0.3))], 'metal', (5, 12, 0))
-    anchor('usb_uart', (-5, 13, T + 0.9))
-    anchor('regulator', (5, 12, T + 1.6))
-    # passives: bodies + metal end caps
-    caps = [(-7.5, 7.8, 0), (-5, 7.8, 0), (-2.5, 7.8, 0), (0, 7.8, 0), (2.5, 7.8, 0), (5, 7.8, 0), (7.5, 7.8, 0), (9.2, 9, 90), (9.2, 15, 90), (0.5, 16.5, 0), (-9.2, 12, 90), (-1, 2.8, 0)]
-    body, ends = [], []
-    for x, y, r in caps:
-        lx, ly = (1.6, 0.8) if r == 0 else (0.8, 1.6)
-        body.append(box((x, y, T + 0.25), (lx * 0.6 if r == 0 else lx, ly if r == 0 else ly * 0.6, 0.5)))
+    by = 21.0
+    for nm, x in (('btn_boot', -8.2), ('btn_en', 8.2)):  # 3 x 4 mm SMD tact switches standing lengthways beside the USB
+        part(nm, [box((0, 0, T + 0.4), (3.0, 4.0, 0.8)), box((0, 0, T + 0.9), (2.8, 3.6, 0.2))] +
+             [box((sx * 0.9, sy * 2.2, T + 0.15), (0.6, 0.6, 0.3)) for sx in (-1, 1) for sy in (-1, 1)], 'metal', (x, by, 0), key='btn')
+        part(f'{nm}_cap', [rrect((0, 0, T + 1.3), (1.4, 1.8, 0.6), 0.4)], 'plastic_black', (x, by, 0), key='btn_cap')
+        anchor(nm, (x, by, T + 1.6))
+    # U1 AMS1117-3.3 (SOT-223) lengthways, tab toward the right edge; U2 CP2102 (QFN-28 5 x 5) to its left
+    rx_, ry, ux, uy = 4.6, 12.0, -5.6, 12.0
+    part('regulator', [box((0, 0, T + 0.8), (3.5, 6.5, 1.6))], 'chip', (rx_, ry, 0))
+    part('regulator_legs', [box((-2.55, y, T + 0.15), (1.6, 0.7, 0.3)) for y in (-2.3, 0, 2.3)] + [box((2.55, 0, T + 0.15), (1.6, 3.2, 0.3))], 'metal', (rx_, ry, 0))
+    anchor('regulator', (rx_, ry, T + 1.6))
+    part('usb_uart', [box((0, 0, T + 0.45), (5, 5, 0.9))], 'chip', (ux, uy, 0))
+    part('usb_uart_pads', [box((sx * 2.65, (i - 3) * 0.5, T + 0.1), (0.3, 0.25, 0.2)) for sx in (-1, 1) for i in range(7)] +
+         [box(((i - 3) * 0.5, sy * 2.65, T + 0.1), (0.25, 0.3, 0.2)) for sy in (-1, 1) for i in range(7)], 'metal', (ux, uy, 0))
+    anchor('usb_uart', (ux, uy, T + 0.9))
+    # C1 10 uF tantalum (case B), + band toward the right edge; Q1 / Q2 auto-reset transistors (SOT-23)
+    cx_, cy_ = 6.0, 6.0
+    part('cap_tantalum', [box((cx_, cy_, T + 0.95), (3.5, 2.8, 1.9))], 'tantalum')
+    part('cap_tantalum_band', [box((cx_ + 1.4, cy_, T + 1.91), (0.7, 2.8, 0.04))], 'wire_brown')
+    part('cap_tantalum_ends', [box((sx * 1.85 + cx_, cy_, T + 0.4), (0.3, 2.2, 0.8)) for sx in (-1, 1)], 'metal')
+    anchor('cap_tantalum', (cx_, cy_, T + 1.9))
+    for i, x in enumerate((-0.3, -7.6)):
+        part(f'transistor_{i + 1}', [box((0, 0, T + 0.5), (2.9, 1.3, 1.0))], 'chip', (x, 6.0, 0), key='sot23')
+        part(f'transistor_{i + 1}_legs', [box((-0.95, -0.95, T + 0.15), (0.4, 0.6, 0.3)), box((0.95, -0.95, T + 0.15), (0.4, 0.6, 0.3)), box((0, 0.95, T + 0.15), (0.4, 0.6, 0.3))], 'metal', (x, 6.0, 0), key='sot23_legs')
+    anchor('transistor_1', (-0.3, 6.0, T + 1.0))
+    # D1 (SOD-123) in the small-parts row above the USB
+    part('diode', [box((3.2, 17.0, T + 0.55), (2.7, 1.6, 1.1))], 'chip')
+    part('diode_band', [box((2.2, 17.0, T + 1.11), (0.4, 1.6, 0.04))], 'plastic_grey')
+    part('diode_ends', [box((sx * 1.6 + 3.2, 17.0, T + 0.2), (0.6, 1.0, 0.4)) for sx in (-1, 1)], 'metal')
+    anchor('diode', (3.2, 17.0, T + 1.1))
+    # passives (x, y, rotated?, length, width): capacitors tan, resistors black, tinned ends
+    caps = [(7.6, 1.2, 0, 3.2, 1.6), (7.6, 3.2, 0, 3.2, 1.6), (-5.6, 17.0, 0, 2.0, 1.25), (12.0, 20.3, 1, 2.0, 1.25)]
+    res = [(x, 1.9, 1, 1.6, 0.8) for x in (2.8, 1.4, 0.0, -1.4)] + [(-7.6, 1.2, 0, 2.0, 1.25), (-7.6, 3.2, 0, 2.0, 1.25),
+           (2.0, 6.0, 1, 1.6, 0.8), (-3.0, 6.0, 1, 1.6, 0.8), (7.4, 17.0, 0, 2.0, 1.25), (-8.0, 17.0, 0, 2.0, 1.25)]
+    body, ends, rbody = [], [], []
+    for x, y, rot, L, Wd in caps + res:
+        lx, ly = (Wd, L) if rot else (L, Wd)
+        (body if (x, y, rot, L, Wd) in caps else rbody).append(box((x, y, T + 0.25), (lx - (0 if rot else 0.8), ly - (0.8 if rot else 0), 0.5)))
         for k in (-1, 1):
-            ends.append(box((x + (k * 0.6 if r == 0 else 0), y + (0 if r == 0 else k * 0.6), T + 0.25), (0.4 if r == 0 else 0.8, 0.8 if r == 0 else 0.4, 0.5)))
+            ends.append(box((x + (0 if rot else k * (L / 2 - 0.2)), y + (k * (L / 2 - 0.2) if rot else 0), T + 0.25), (lx if rot else 0.4, 0.4 if rot else ly, 0.5)))
     part('passives', body, 'smd_tan')
+    part('resistors', rbody, 'chip')
     part('passive_ends', ends, 'metal')
-    smd('led_gpio2', (-4, 5, 0), (2.0, 1.25, 0.7), 'led_blue')
-    smd('led_power', (4, 5, 0), (2.0, 1.25, 0.7), 'led_red')
-    anchor('led_gpio2', (-4, 5, T + 0.7))
-    anchor('led_power', (4, 5, T + 0.7))
+    # the two 0603 LEDs at the ends of the row under the module: red power LED (left) and blue GPIO2 LED (right)
+    smd('led_power', (4.2, 1.9, 0), (0.8, 1.6, 0.6), 'led_red')
+    smd('led_gpio2', (-2.8, 1.9, 0), (0.8, 1.6, 0.6), 'led_blue')
+    anchor('led_power', (4.2, 1.9, T + 0.6))
+    anchor('led_gpio2', (-2.8, 1.9, T + 0.6))
     save()
     return dict(name='ESP32 DevKit V1 (30-pin)', interface='mcu',
                 dimensions_mm=dict(w=W, d=D, h=T + 3.1 + 8.5, source='photo',
@@ -602,6 +650,16 @@ def ultrasonic():
                       'transducer spacing 26 mm and back-side parts placeholders'])
 
 
+def dht11_sensor(sx, z0):
+    """DHT11 lying flat, grille up: body 12 (x) x 15.5 (y) x 5.5 mm (Aosong datasheet) centred on x = sx, legs into the board."""
+    part('sensor', [box((sx, 0, z0 + 2.75), (12, 15.5, 5.5))], 'plastic_lightblue')
+    holes = [box((sx - 3.6 + 2.4 * i, -5.6 + 2.8 * j, z0 + 5.52), (1.5, 1.9, 0.06)) for i in range(4) for j in range(5)]
+    part('grille', holes, 'plastic_blue')
+    part('ribs', [box((sx + 6.4, y, z0 + 2.75), (0.8, 2.6, 4.4)) for y in (-4.6, 0, 4.6)], 'plastic_lightblue')
+    part('sensor_legs', [box((sx + 1.3, y, (T + z0) / 2), (0.5, 0.5, z0 - T + 0.2)) for y in (3.8, 1.2, -1.4, -3.9)], 'metal')
+    anchor('sensor', (sx, 0, z0 + 5.5))
+
+
 def dht11():
     """Robo Coders DHT11 module (YUGMINDS layout, 30.4 x 20.3 mm: XH pitch 2.54 mm = 29.5 px -> 11.6 px/mm): DHT11 lying flat,
     grille up, over its 4 pads at the left edge (as in the render); R3 1 kΩ + LED1 power LED, R1 10 kΩ DATA pull-up; side-entry
@@ -611,12 +669,7 @@ def dht11():
     part('pcb', [slab((0, 0, T / 2), plate_outline(W, D, 2.5), [circle(sx * 13.4, sy * 8.3, 1.0, 12) for sx in (-1, 1) for sy in (-1, 1)], depth=T)], 'pcb_blue')
     xh('xh', ['pin3', 'pin2', 'pin1'], (13.0, 0.17, 0), rotz=90, side=True)
     sx, z0 = -9.4, T + 0.6                          # body 12 (x) x 15.5 (y) x 5.5, flush with the left edge
-    part('sensor', [box((sx, 0, z0 + 2.75), (12, 15.5, 5.5))], 'plastic_lightblue')
-    holes = [box((sx - 3.6 + 2.4 * i, -5.6 + 2.8 * j, z0 + 5.52), (1.5, 1.9, 0.06)) for i in range(4) for j in range(5)]
-    part('grille', holes, 'plastic_blue')
-    part('ribs', [box((sx + 6.4, y, z0 + 2.75), (0.8, 2.6, 4.4)) for y in (-4.6, 0, 4.6)], 'plastic_lightblue')
-    part('sensor_legs', [box((-8.1, y, (T + z0) / 2), (0.5, 0.5, z0 - T + 0.2)) for y in (3.8, 1.2, -1.4, -3.9)], 'metal')
-    anchor('sensor', (sx, 0, z0 + 5.5))
+    dht11_sensor(sx, z0)
     for nm, x, val in (('r_3', 0.4, '1k'), ('r_1', 3.6, '10k')):          # vertical 1206 resistors
         part(nm, [box((0, 0, T + 0.28), (1.6, 2.0, 0.55))], 'chip', (x, 1.36, 0), key='r1206v')
         part(f'{nm}_ends', [box((0, sy * 1.3, T + 0.3), (1.6, 0.6, 0.6)) for sy in (-1, 1)], 'metal', (x, 1.36, 0), key='r1206v_ends')
@@ -686,11 +739,11 @@ def touch():
                 todo=['LED1 colour not given in the schematic; yellow assumed from the render', 'pad area 19.2x16.3 mm from the silkscreen outline'])
 
 
-def ir():
-    """Robo Coders IR obstacle sensor: the A-D board with IR1 (5 mm IR LED, top) and CGQ1 (5 mm phototransistor, below it)
+def ir(model_id='ir', pins=False):
+    """Robo Coders IR obstacle sensor (`pins`: the market FC-51 style module, 3 male pins instead of the XH): the A-D board with IR1 (5 mm IR LED, top) and CGQ1 (5 mm phototransistor, below it)
     soldered on their footprints at the left edge and bent 90° to look forward (-X). Positions from the board's EasyEDA top view."""
-    new('ir')
-    ad_board(h1=False)
+    new(model_id)
+    ad_board(h1=False, pins=pins)
     x0, zc = -15.4, T + 3.0                          # bent 90° forward: back of the flange just past the left edge, looking -X
     for nm, y, m in (('ir_led', 4.7, 'led_clear'), ('receiver', -2.4, 'led_smoke')):   # IR1 clear epoxy, CGQ1 dark IR-filter epoxy
         led5_lens(nm, (x0, y, zc), m, axis='-X')
@@ -700,6 +753,10 @@ def ir():
         part(f'{nm}_legs', legs, 'metal', (0, y, 0), key='ir_legs')
         anchor(nm, (x0 - 8.6, y, zc))
     save()
+    if pins:
+        return dict(name='IR obstacle sensor (FC-51)', interface='digital (OUT LOW when it sees something)', dimensions_mm=extent('photo', 'market FC-51 style module: the A-D board shape with 3 male pins'),
+                    pins={'anchor_fc51_vcc': 'VCC: +5V', 'anchor_fc51_gnd': 'GND', 'anchor_fc51_out': 'OUT: LOW when an obstacle is near'},
+                    todo=['board shape reused from the Robo Coders IR board; real FC-51 is about 31 x 14 mm: confirm with the kit part', 'pin order VCC, GND, OUT typical'])
     return dict(name='IR obstacle sensor', interface='digital threshold (DO)',
                 dimensions_mm=dict(w=round(17.2 + 23.9, 2), d=AD_D, h=round(T + 6.05 + 1.5, 2), source='photo', ref=AD_REF + '; IR1/CGQ1 footprints from the IR SENSOR layout'),
                 todo=['5 mm IR LED and phototransistor sizes typical; bent 90° forward (user, 2026-11-21), leg length to the bend assumed',
@@ -709,7 +766,7 @@ AD_REF = 'Robo Coders A-D sensor board (YUGMINDS layout) top view + schematic (u
 AD_W, AD_D = 30.4, 20.2
 
 
-def ad_board(h1=True):
+def ad_board(h1=True, pins=False):
     """Robo Coders A-D comparator board (mic / soil / rain): LM393, R6 trimmer, LEDs S/P, 3-pin XH (VCC, GND, DO) on the right,
     2-pin H1 on the left (right-angle female header, opening -X; the mic board solders its capsule onto the H1 pads instead).
     Returns the H1 opening (x, y, z)."""
@@ -727,7 +784,10 @@ def ad_board(h1=True):
         part(nm, [box((0, 0, T + 0.55), (2.0, 1.6, 1.1))], 'led_clear', (11.7, y, 0), key='led1206')
         part(f'{nm}_ends', [box((sx * 1.3, 0, T + 0.5), (0.6, 1.6, 1.0)) for sx in (-1, 1)], 'metal', (11.7, y, 0), key='led1206_ends')
         anchor(nm, (11.7, y, T + 1.1))
-    xh('xh', ['pin3', 'pin2', 'pin1'], (13.7, 0.45, 0), rotz=90, side=True)
+    if pins:   # market IR module: 3 straight male pins (VCC, GND, OUT) instead of the XH
+        male_up('header', ['vcc', 'gnd', 'out'], 14.0, 0.45 + P)
+    else:
+        xh('xh', ['pin3', 'pin2', 'pin1'], (13.7, 0.45, 0), rotz=90, side=True)
     part('lm393', [box((0, 0, -0.75), (4.9, 3.9, 1.5))], 'chip', (2, -3, 0))
     part('lm393_legs', [box((sx * 2.9, (i - 1.5) * 1.27, -0.4), (1.0, 0.4, 0.2)) for sx in (-1, 1) for i in range(4)], 'metal', (2, -3, 0))
     anchor('lm393', (2, -3, -1.5))
@@ -941,6 +1001,15 @@ def led():
                                    ref='Robo Coders LED module PCB top view + schematic (user, 2026-11-21), scaled from XH pitch, ±0.5 mm'),
                 todo=['5 mm LED (LED-TH-5mm footprint) fitted upright from the top; lens colour set per module at runtime'])
 
+def buzzer_can(bx):
+    """12 mm buzzer (Ø12 x 9.5 mm typical) standing on the board at x = bx, + mark on top."""
+    part('body', [cyl((0, 0, T + 4.75), 6.0, 9.5, 32)], 'plastic_black', (bx, 0, 0))
+    part('opening', [cyl((0, 0, T + 9.5), 1.0, 0.04, 16)], 'chip', (bx, 0, 0))
+    part('mark', [box((0, 3.3, T + 9.52), (1.6, 0.3, 0.04)), box((0, 3.3, T + 9.52), (0.3, 1.6, 0.04)),
+                  box((0, -3.4, T + 9.52), (0.3, 1.4, 0.04))], 'plastic_white', (bx, 0, 0))
+    anchor('buzzer', (bx, 0, T + 9.5))
+
+
 def buzzer():
     """Robo Coders buzzer module (YUGMINDS layout, 30.3 x 20 mm: XH pitch 2.54 mm = 29.5 px -> 11.6 px/mm): 12 mm buzzer on the
     left (+ top, - bottom), Q2 BC847 NPN (SOT-23) switching it, R1 1 kΩ base resistor, side-entry 3-pin XH (VCC, GND, DI)."""
@@ -949,11 +1018,7 @@ def buzzer():
     part('pcb', [slab((0, 0, T / 2), plate_outline(W, D, 2.5), [circle(-13.1, sy * 8.1, 1.0, 12) for sy in (-1, 1)], depth=T)], 'pcb_blue')
     xh('xh', ['pin3', 'pin2', 'pin1'], (13.0, 0, 0), rotz=90, side=True)
     bx = -8.3
-    part('body', [cyl((0, 0, T + 4.75), 6.0, 9.5, 32)], 'plastic_black', (bx, 0, 0))
-    part('opening', [cyl((0, 0, T + 9.5), 1.0, 0.04, 16)], 'chip', (bx, 0, 0))
-    part('mark', [box((0, 3.3, T + 9.52), (1.6, 0.3, 0.04)), box((0, 3.3, T + 9.52), (0.3, 1.6, 0.04)),
-                  box((0, -3.4, T + 9.52), (0.3, 1.4, 0.04))], 'plastic_white', (bx, 0, 0))
-    anchor('buzzer', (bx, 0, T + 9.5))
+    buzzer_can(bx)
     qx, qy = 1.95, -1.0                              # Q2: SOT-23, two legs up (B, E), one down (C)
     part('transistor', [box((0, 0, T + 0.55), (2.9, 1.3, 1.0))], 'chip', (qx, qy, 0))
     part('transistor_legs', [box((-0.95, 0.9, T + 0.15), (0.4, 0.6, 0.3)), box((0.95, 0.9, T + 0.15), (0.4, 0.6, 0.3)),
@@ -1011,6 +1076,25 @@ def traffic():
                       'no current-limiting resistors on the board (schematic): the GPIO drives each LED directly'])
 
 
+def oled_display(hx, hy, zb):
+    """0.96" I2C OLED module (SSD1306, 27.8 x 27.3 x 1.2 mm PCB, typical): PCB bottom at zb, its 4-pin header column at x = hx
+    on the right edge. Returns the PCB's left edge x."""
+    th = 1.2
+    pins = [hy + (i - 1.5) * P for i in range(4)]
+    xr = hx + 1.6; xl = xr - 27.8; cx = (xl + xr) / 2; zt = zb + th
+    part('module', [rrect((cx, hy, zb + th / 2), (27.8, 27.3, th), 1.0)], 'plastic_blue')
+    rings = [cyl((cx + sx * 11.9, hy + sy * 11.65, zt + 0.02), 1.6, 0.04, 16) for sx in (-1, 1) for sy in (-1, 1)]
+    rings += [cyl((hx, y, zt + 0.02), 0.85, 0.04, 10) for y in pins]
+    part('module_pads', rings, 'gold')
+    part('module_holes', [cyl((cx + sx * 11.9, hy + sy * 11.65, zt + 0.05), 1.0, 0.06, 12) for sx in (-1, 1) for sy in (-1, 1)], 'plastic_black')
+    gx = cx - 0.6
+    part('glass', [box((gx, hy, zt + 0.7), (19.3, 26.7, 1.4))], 'plastic_white')
+    part('flex', [box((xl + 2.6, hy, zt + 0.08), (3.0, 12.0, 0.16))], 'copper')
+    part('screen', [box((gx, hy, zt + 1.425), (10.9, 21.7, 0.05))], 'screen')
+    anchor('screen', (gx, hy, zt + 1.45))
+    return xl
+
+
 def oled():
     """Robo Coders OLED carrier (YUGMINDS layout, 30 x 20 mm: XH pitch 2.54 mm = 29.7 px -> 11.7 px/mm) with a standard
     0.96" I2C OLED module (SSD1306, 27.8 x 27.3 mm) soldered on its 4-pin header, display turned so the header is on the right,
@@ -1023,18 +1107,7 @@ def oled():
     pins = [hy + (i - 1.5) * P for i in range(4)]
     part('header', [box((hx, hy, T + 1.25), (2.5, 4 * P, 2.5))], 'plastic_black')
     part('header_pins', [box((hx, y, T + 2.6), (0.64, 0.64, 5.2)) for y in pins], 'gold')
-    zb, th = T + 2.5, 1.2                            # display PCB on the header spacer
-    xr = hx + 1.6; xl = xr - 27.8; cx = (xl + xr) / 2; zt = zb + th
-    part('module', [rrect((cx, hy, zb + th / 2), (27.8, 27.3, th), 1.0)], 'plastic_blue')
-    rings = [cyl((cx + sx * 11.9, hy + sy * 11.65, zt + 0.02), 1.6, 0.04, 16) for sx in (-1, 1) for sy in (-1, 1)]
-    rings += [cyl((hx, y, zt + 0.02), 0.85, 0.04, 10) for y in pins]
-    part('module_pads', rings, 'gold')
-    part('module_holes', [cyl((cx + sx * 11.9, hy + sy * 11.65, zt + 0.05), 1.0, 0.06, 12) for sx in (-1, 1) for sy in (-1, 1)], 'plastic_black')
-    gx = cx - 0.6
-    part('glass', [box((gx, hy, zt + 0.7), (19.3, 26.7, 1.4))], 'plastic_white')
-    part('flex', [box((xl + 2.6, hy, zt + 0.08), (3.0, 12.0, 0.16))], 'copper')
-    part('screen', [box((gx, hy, zt + 1.425), (10.9, 21.7, 0.05))], 'screen')
-    anchor('screen', (gx, hy, zt + 1.45))
+    xl = oled_display(hx, hy, T + 2.5)               # display PCB on the header spacer
     anchor('header', (hx, hy - 6.4, T + 2.5))
     save()
     return dict(name='OLED display (I2C)', interface='I2C',
@@ -1359,6 +1432,274 @@ def jr_board():
                       'DC jack, SW1 and C3 sizes are typical'])
 
 
+RC_TOP = ['vin', 'gnd_2', 'd13', 'd12', 'd14', 'd27', 'd26', 'd25', 'd33', 'd32', 'd35', 'd34', 'vn', 'vp', 'en']
+RC_BOT = ['3v3', 'gnd_1', 'd15', 'd2', 'd4', 'rx2', 'tx2', 'd5', 'd18', 'd19', 'd21', 'rx0', 'tx0', 'd22', 'd23']
+RC_MOTOR_PIN = {'d19': 'L293D IN1, left motor', 'd21': 'L293D IN2, left motor', 'd23': 'L293D IN3, right motor', 'd22': 'L293D IN4, right motor'}
+
+
+def rc_board():
+    """Robo Coders ESP32 board (EasyEDA 2D/3D layout, schematic and photos, user 2026-11-28) on its battery box.
+    PCB 65.6 x 68.4 mm: pad pitch 2.54 mm = 21.0 px -> 8.273 px/mm (ESP32 rows come out 25.42 mm apart). +X = L293D side,
+    +Y = "Left Motor" edge. Every ESP32 pin has a 1x3 column of male pins: signal (inner), GND, +5V (outer, silkscreen).
+    L293D: D19/D21 -> IN1/IN2 -> Left Motor, D23/D22 -> IN3/IN4 -> Right Motor, EN1/EN2/VSS/VS on +5V (schematic).
+    The box (origin = its bottom centre) holds two 18650s in parallel and a small Type-C charge + 5 V boost module between them
+    (inside photo, user 2026-11-28); the Type-C jack and the slide switch share the +X wall (user's choice). The PCB is the box lid."""
+    new('rc_board')
+    BW, BD, H, t = 68.0, 70.4, 22.0, 1.2          # box outer, wall/floor (thin printed walls: two 65 mm cells lie along X inside, photo); TODO measure
+    W, D, Z = 65.6, 68.4, H                        # PCB rests on the box rim
+    ix = BW / 2 - t                                # inner face of the +X wall
+    # --- Type-C charge + 5 V boost module, between the cells against the +X wall, jack through the wall (small board, photo) -----
+    sz = H / 2                                     # switch and Type-C share one centre line, mid-wall (user, 2026-11-28)
+    mw, md, mx, my = 18.0, 12.0, ix - 9.0, 9.2     # charger size and centre: as far toward +Y as the +Y cell allows
+    pz = sz; mz = pz - 1.2 - 1.63                  # Type-C centre on the line; the board sits on two printed posts
+    part('box', [slab((0, 0, t / 2), rect(0, 0, BW, BD), [oblong(-6, 6, 34, 5), oblong(-6, -24, 34, 5)], depth=t),
+                 slab((0, -BD / 2 + t / 2, H / 2), rect(0, 0, BW, H), (), depth=t, plane='XZ'),
+                 slab((0, BD / 2 - t / 2, H / 2), rect(0, 0, BW, H), (), depth=t, plane='XZ'),
+                 slab((-BW / 2 + t / 2, 0, H / 2), rect(0, 0, BD - 2 * t, H), (), depth=t, plane='YZ'),
+                 slab((BW / 2 - t / 2, 0, H / 2), rect(0, 0, BD - 2 * t, H), [oblong(my, pz - H / 2, 9.5, 3.8, 6)], depth=t, plane='YZ')] +
+         [box((mx + dx, my, (t + mz) / 2), (3, 3, mz - t)) for dx in (-6, 6)], 'pla_black')
+    anchor('box', (-BW / 2, -BD / 2 + 12, H * 0.6))
+    # --- inside: two 18650s (2000 mAh, 3.7 V, purple wrap, photo) along X against the +Y and -Y walls, + ends toward +X -------
+    cr, cz = 9.2, t + 9.2
+    cy = BD / 2 - t - cr - 0.2
+    part('cell', [cyl((0, s * cy, cz), cr, 64.0, 24, 'X') for s in (1, -1)], 'wrap_purple')
+    part('cell_ends', [cyl((sx_ * 32.3, s * cy, cz), 8.4, 0.6, 20, 'X') for sx_ in (-1, 1) for s in (1, -1)] +
+         [cyl((32.9, s * cy, cz), 2.6, 0.8, 12, 'X') for s in (1, -1)], 'steel')
+    anchor('cell', (0, cy, cz + cr))
+    top = mz + 1.2
+    part('charger', [box((mx, my, mz + 0.6), (mw, md, 1.2))], 'pcb_green')
+    part('typec', [slab((ix + 0.6 - 7.35 / 2, my, pz), oblong(0, 0, 8.94, 3.26, 6), (), depth=7.35, plane='YZ')], 'metal')
+    part('typec_port', [slab((ix + 0.63, my, pz), oblong(0, 0, 8.0, 2.4, 6), (), depth=0.05, plane='YZ')], 'chip')
+    anchor('typec', (ix + 0.6, my, pz))
+    part('charger_parts', [box((mx - 2.5, my - 3, top + 1.0), (4, 4, 2)), box((mx - 1.5, my + 2.5, top + 0.75), (4.9, 3.9, 1.5))], 'chip')  # inductor, IC
+    part('charger_caps', [box((mx - 6, my + y, top + 0.3), (1.6, 0.8, 0.6)) for y in (-4.5, 4.5)], 'smd_tan')
+    part('charger_pads', [box((mx - mw / 2 + 0.9, my + y, top + 0.05), (1.4, 2.0, 0.1)) for y in (-4.5, -1.5, 1.5, 4.5)], 'gold')  # OUT-, OUT+, B-, B+
+    for nm, y, m in (('led_chg', -1.0, 'led_red'), ('led_full', 1.0, 'led_blue')):
+        part(nm, [box((mx + 3.5, my + y, top + 0.35), (1.6, 0.8, 0.7))], m)
+        anchor(nm, (mx + 3.5, my + y, top + 0.7))
+    anchor('charger', (mx, my, top + 3))
+    # --- slide switch on the outside of the +X wall (metal frame with two ears, red knob), as in the photo ----------------
+    sx, sy = BW / 2, -10.9                         # ~5 mm between the switch plate and the Type-C opening
+    part('switch', [box((sx + 0.2, sy, sz), (0.4, 20, 6.8)), box((sx - 2.8, sy, sz), (5.6, 8.6, 4.5))], 'steel')
+    part('switch_holes', [cyl((sx + 0.42, sy + k * 7.8, sz), 1.1, 0.05, 10, 'X') for k in (-1, 1)] + [box((sx + 0.45, sy, sz), (0.05, 8.6, 3.4))], 'chip')
+    part('switch_knob', [box((sx + 1.9, sy - 1.6, sz), (3.0, 3.2, 3.0))], 'plastic_red')   # OFF; the page slides it +3.2 mm for ON
+    anchor('switch', (sx + 3.4, sy, sz))
+    # --- wires, yellow and one green as in the photo: cells in parallel -> B+/B-, OUT+ -> switch -> PCB +5V, OUT- -> PCB GND --
+    pad = lambda y: (mx - mw / 2 + 0.9, my + y, top + 0.3)
+    part('wires', [tube([(33.3, cy, cz), (30, 14, 17), (16, 13, 14), pad(4.5)], 0.6),
+                   tube([(33.3, -cy, cz), (31, -15, 17), (12, -2, 15), (10, 10, 12), pad(4.5)], 0.6),
+                   tube([(-33.0, cy, cz), (-30, 14, 16), (-8, 12, 15), (6, 3, 11), pad(1.5)], 0.6),
+                   tube([(-33.0, -cy, cz), (-28, -14, 15), (-6, -12, 16), (8, -1, 11), pad(1.5)], 0.6),
+                   tube([(sx - 5.6, sy - 3, sz), (22, -14, 16), (10, -19, 20), (5.0, -26.7, Z - 0.1)], 0.6),
+                   tube([pad(-4.5), (6, -4, 12), (4, -15, 19), (2.5, -24.1, Z - 0.1)], 0.6)], 'wire_yellow')
+    part('wire_green', [tube([pad(-1.5), (16, -3, 13), (24, -2, 13), (sx - 5.6, sy + 3, sz)], 0.6)], 'wire_green')
+    # --- PCB (lid) -------------------------------------------------------------------------------------------------------
+    holes = [circle(sx_ * (W / 2 - 2.0), sy_ * (D / 2 - 2.0), 1.3, 12) for sx_ in (-1, 1) for sy_ in (-1, 1)]
+    part('pcb', [slab((0, 0, Z + T / 2), plate_outline(W, D, 0.6), holes, depth=T)], 'pcb_green')
+    ex = -11.46                                    # ESP32 socket: two 15-pin female rows 25.4 mm apart, USB toward -X
+    for nm, y in (('socket_top', 12.7), ('socket_bottom', -12.7)):
+        part(nm, [box((0, 0, T + 4.25), (15 * P, 2.5, 8.5))], 'plastic_black', (ex, y, Z), key='socket15')
+    anchor('esp32_socket', (ex, 0, Z + T + 8.5))
+    for names, x0, ys in ((RC_TOP, -27.85, (21.53, 24.07, 26.61)), (RC_BOT, -28.0, (-21.59, -24.13, -26.67))):
+        blk = 'top' if names is RC_TOP else 'bottom'
+        part(f'header_{blk}', [box((x0 + 7 * P, y, T + 1.25), (15 * P, 2.5, 2.5)) for y in ys], 'plastic_black', (0, 0, Z))
+        for i, nm in enumerate(names):   # one node per column: signal, GND, +5V
+            part(f'hdr_{nm}', [box((0, k * P, T + 4.25), (0.64, 0.64, 8.5)) for k in (-1, 0, 1)], 'metal', (x0 + i * P, ys[1], Z), key='hdr_col')
+            anchor(f'hdr_{nm}', (x0 + i * P, ys[0], Z + T + 8.5), pin=True)
+    for port, y in (('motor_l', 31.6), ('motor_r', -32.0)):                   # 1x2 male motor headers
+        part(port, [box((-26.68, y, T + 1.25), (2 * P, 2.5, 2.5))], 'plastic_black', (0, 0, Z), key=f'{port}_body')
+        part(f'{port}_pins', [box((x, y, T + 4.25), (0.64, 0.64, 8.5)) for x in (-27.95, -25.41)], 'metal', (0, 0, Z))
+        for k, x in enumerate((-27.95, -25.41), 1):
+            anchor(f'{port}_pin{k}', (x, y, Z + T + 8.5), pin=True)
+        anchor(port, (-26.68, y, Z + T + 2.5))
+    ux, uy = 22.27, 0.0                            # L293D DIP-16, pin 1 (EN1) top-left, notch toward +Y
+    part('l293d', [box((ux, uy, T + 0.5 + 1.65), (6.35, 19.3, 3.3))], 'chip', (0, 0, Z))
+    part('l293d_notch', [cyl((ux, uy + 9.0, T + 3.82), 1.0, 0.06, 12), cyl((ux - 1.9, uy + 7.6, T + 3.82), 0.5, 0.06, 8)], 'plastic_grey', (0, 0, Z))
+    part('l293d_legs', [box((ux + sx_ * 3.84, uy + 8.89 - k * P, T + 0.95), (1.4, 0.5, 1.9)) for sx_ in (-1, 1) for k in range(8)], 'metal', (0, 0, Z))
+    anchor('l293d', (ux, uy, Z + T + 3.8))
+    save()
+    gpio = {'vn': 'GPIO39, input only', 'vp': 'GPIO36, input only', 'd34': 'GPIO34, input only', 'd35': 'GPIO35, input only', 'rx0': 'GPIO3, USB serial', 'tx0': 'GPIO1, USB serial',
+            'rx2': 'GPIO16', 'tx2': 'GPIO17', 'vin': '5 V in', '3v3': '3.3 V out', 'en': 'reset', 'gnd_1': 'ground', 'gnd_2': 'ground'}
+    pins = {f'anchor_rc_board_hdr_{n}': f'{n.split("_")[0].upper()} ({gpio.get(n) or "GPIO" + n[1:]}): inner pin; middle GND, outer +5V' +
+            (f'; also {RC_MOTOR_PIN[n]}' if n in RC_MOTOR_PIN else '') for n in RC_TOP + RC_BOT}
+    pins.update({f'anchor_rc_board_motor_{s}_pin{k}': f'{side} motor pin {k} (L293D OUT{o})' for s, side, outs in (('l', 'Left', (1, 2)), ('r', 'Right', (3, 4))) for k, o in zip((1, 2), outs)})
+    return dict(name='Robo Coders ESP32 board', interface='carrier board (L293D) + battery box',
+                dimensions_mm=dict(w=round(BW / 2 + sx + 3.4, 2), d=BD,   # box + the switch knob sticking out of the +X wall h=round(Z + T + 8.5, 2), source='photo',
+                                   ref='EasyEDA 2D layout, 3D render, schematic and photos (user, 2026-11-28): PCB scaled from the 2.54 mm pad pitch, pads ±0.3 mm'),
+                pins=pins,
+                todo=['box 68 x 70.4 x 22 mm and 1.2 mm walls estimated from the photos (two 65 mm cells fit along X): measure the real box',
+                      'header row order signal / GND / +5V read from the silkscreen: confirm with a multimeter',
+                      'charge + boost module: small Type-C board ~18 x 13 mm from the inside photo; red CHG / blue FULL LEDs assumed: confirm the part', 'cells assumed in parallel (one-cell charger), 2 x 2000 mAh',
+                      'switch and Type-C positions on the +X wall chosen by us (user picked the wall)', 'corner holes 2 mm from the edges, 2.6 mm',
+                      'ESP32 VIN assumed on the +5V rail (only power path into the board)', 'L293D assumed soldered, no socket'])
+
+
+# --- ESP32 Board kit parts: market modules with male pins, joined with jumper wires (user, 2026-11-28) ------------------
+MARKET = 'common market part, typical sizes (no kit drawing yet)'
+
+
+def hcsr04():
+    """Bare HC-SR04 (45 x 20 mm, Ø16 x 12 mm transducers 26 mm apart, datasheet) lying cans-up; right-angle 4-pin header
+    under the bottom edge, pins pointing -Y: VCC, TRIG, ECHO, GND left to right. Crystal between the cans, chips underneath."""
+    new('hcsr04')
+    zp = 2.5                                         # PCB underside: the header plastic sits under it
+    part('pcb', [slab((0, 0, zp + T / 2), plate_outline(45, 20, 1.0), [circle(sx * 20.5, sy * 7.5, 1.0, 12) for sx in (-1, 1) for sy in (-1, 1)], depth=T)], 'pcb_blue')
+    zt = zp + T
+    for nm, x in (('transmitter', -13.0), ('receiver', 13.0)):
+        part(nm, [cyl((0, 0, zt + 6), 8.0, 12, 24)], 'metal', (x, 1.0, 0), key='can')
+        part(f'{nm}_mesh', [cyl((0, 0, zt + 12.02), 6.6, 0.06, 24)], 'mesh_dark', (x, 1.0, 0), key='mesh')
+        anchor(nm, (x, 1.0, zt + 12))
+    part('crystal', [rrect((0, 6.3, zt + 1.75), (11.0, 4.5, 3.5), 2.0)], 'metal')
+    part('chips', [box((x, 1.0, zp - 0.75), (5.0, 4.0, 1.5)) for x in (-10, 0, 10)], 'chip')
+    part('header', [box((0, -8.75, zp - 1.25), (4 * P, 2.5, 2.5))], 'plastic_black')
+    names = ['vcc', 'trig', 'echo', 'gnd']
+    part('header_pins', [box(((i - 1.5) * P, -11.75, zp - 1.25), (0.64, 8.5, 0.64)) for i in range(4)], 'gold')
+    for i, nm in enumerate(names):
+        anchor(nm, ((i - 1.5) * P, -16.0, zp - 1.25), pin=True)
+    save()
+    return dict(name='Ultrasonic sensor (HC-SR04)', interface='digital (trigger / echo)', dimensions_mm=extent('datasheet', 'HC-SR04 45 x 20 mm, Ø16 x 12 transducers (datasheet); ' + MARKET),
+                pins={'anchor_hcsr04_vcc': 'VCC: +5V', 'anchor_hcsr04_trig': 'TRIG: a 10 µs HIGH pulse starts a ping', 'anchor_hcsr04_echo': 'ECHO: HIGH for as long as the echo takes (5 V)', 'anchor_hcsr04_gnd': 'GND'},
+                todo=['back-side chips and crystal placed as on common boards', 'pins out of the bottom edge (right-angle header) as on most HC-SR04'])
+
+
+def dht11_mod():
+    """DHT11 on a small market board (26 x 17 mm assumed): sensor flat at the left end, 10 kΩ DATA pull-up and a power LED,
+    3 male pins VCC, DATA, GND at the right end."""
+    new('dht11_mod')
+    W, D = 26.0, 17.0
+    pcb(W, D, 'pcb_blue', holes=[(-W / 2 + 1.8, sy * (D / 2 - 1.8)) for sy in (-1, 1)], r=1.0)
+    dht11_sensor(-5.0, T + 0.6)
+    smd('r_1', (5.4, 3.2, 0), (2.0, 1.25, 0.55), 'chip', rotz=90)
+    smd('led_power', (5.4, -3.6, 0), (2.0, 1.25, 0.7), 'led_red', rotz=90)
+    anchor('led_power', (5.4, -3.6, T + 0.7))
+    male_up('header', ['vcc', 'data', 'gnd'], W / 2 - 1.6, P)
+    save()
+    return dict(name='Temperature and humidity sensor (DHT11 module)', interface='digital (single wire)', dimensions_mm=extent('datasheet', 'DHT11 15.5 x 12 x 5.5 (Aosong); board ' + MARKET),
+                pins={'anchor_dht11_mod_vcc': 'VCC: +5V (3.3 V also works)', 'anchor_dht11_mod_data': 'DATA: one-wire signal', 'anchor_dht11_mod_gnd': 'GND'},
+                todo=['board size and pin order (VCC, DATA, GND) vary between makers: confirm with the kit module'])
+
+
+def oled_mod():
+    """0.96" I2C OLED module on its own, glass up, 4-pin header soldered on the front with the pins up: SDA, SCL, VCC, GND."""
+    new('oled_mod')
+    hx = 12.3                                        # puts the 27.8 mm PCB centred on the origin
+    xl = oled_display(hx, 0, 0)
+    zt = 1.2
+    ys = [(i - 1.5) * P for i in range(4)]
+    part('header', [box((hx, 0, zt + 1.25), (2.5, 4 * P, 2.5))], 'plastic_black')
+    part('header_pins', [box((hx, y, zt + 4.25), (0.64, 0.64, 8.5)) for y in ys], 'gold')
+    for nm, y in zip(['sda', 'scl', 'vcc', 'gnd'], ys):
+        anchor(nm, (hx, y, zt + 8.5), pin=True)
+    save()
+    return dict(name='OLED display 0.96" (I2C)', interface='I2C', dimensions_mm=extent('datasheet', '0.96" SSD1306 module 27.8 x 27.3 mm, typical'),
+                pins={'anchor_oled_mod_gnd': 'GND', 'anchor_oled_mod_vcc': 'VCC: 3.3 V or 5 V', 'anchor_oled_mod_scl': 'SCL: I2C clock', 'anchor_oled_mod_sda': 'SDA: I2C data'},
+                todo=['pin order GND, VCC, SCL, SDA is the common one (some boards swap GND and VCC)', 'display colour unknown: white used'])
+
+
+def buzzer_mod():
+    """Active buzzer module (24 x 14 mm assumed): 12 mm buzzer at the left, PNP transistor + 1 kΩ base resistor, 3 male pins
+    I/O, VCC, GND at the right end."""
+    new('buzzer_mod')
+    W, D = 24.0, 14.0
+    pcb(W, D, 'pcb_blue', holes=[(W / 2 - 4.5, sy * (D / 2 - 1.6)) for sy in (-1, 1)], r=1.0)
+    buzzer_can(-5.0)
+    smd('transistor', (4.2, 2.2, 0), (2.9, 1.3, 1.0), 'chip')
+    smd('r_1', (4.2, -2.2, 0), (2.0, 1.25, 0.55), 'chip')
+    male_up('header', ['io', 'vcc', 'gnd'], W / 2 - 1.6, P)
+    save()
+    return dict(name='Active buzzer module', interface='digital (HIGH or LOW turns it on, depending on the board)', dimensions_mm=extent('datasheet', '12 mm active buzzer; board ' + MARKET),
+                pins={'anchor_buzzer_mod_io': 'I/O: signal from a GPIO', 'anchor_buzzer_mod_vcc': 'VCC: +5V', 'anchor_buzzer_mod_gnd': 'GND'},
+                todo=['board size and pin order (I/O, VCC, GND) vary: confirm', 'PNP driver assumed: many such boards beep when I/O is LOW'])
+
+
+def leds():
+    """Three loose 5 mm LEDs (red, yellow, green) lying side by side, domes toward -X: anode leg 27 mm (+, long),
+    cathode 25 mm (−, short), 2.54 mm apart (typical)."""
+    new('leds')
+    x0, zc = -9.2, 2.9                               # back of the flange; lens axis height = flange radius (resting on the desk)
+    for nm, y, m in (('red', -8.0, 'led_red'), ('yellow', 0.0, 'led_yellow'), ('green', 8.0, 'led_green')):
+        led5_lens(nm, (x0, y, zc), m, axis='-X')
+        part(f'{nm}_legs', [box((x0 + 27 / 2, y + 1.27, zc), (27, 0.45, 0.45)), box((x0 + 25 / 2, y - 1.27, zc), (25, 0.45, 0.45))], 'metal')
+        anchor(nm, (x0 - 8.6, y, zc))
+        anchor(f'{nm}_anode', (x0 + 27, y + 1.27, zc), pin=True)
+        anchor(f'{nm}_cathode', (x0 + 25, y - 1.27, zc), pin=True)
+    save()
+    return dict(name='5 mm LEDs (red, yellow, green)', interface='output (diode)', dimensions_mm=extent('datasheet', '5 mm LED: Ø5 x 8.6 body, Ø5.8 flange; leg lengths typical'),
+                pins={f'anchor_leds_{c}_{k}': f'{c.capitalize()} LED {"anode (+, long leg)" if k == "anode" else "cathode (−, short leg, flat side)"}' for c in ('red', 'yellow', 'green') for k in ('anode', 'cathode')},
+                todo=['leg lengths 27 / 25 mm typical', 'no series resistor in the kit list'])
+
+
+def dc_motor():
+    """Toy DC motor (130 size: can Ø20.4 with flats 15.1 apart, 25 mm long, Ø2 shaft) standing on its plastic end cap with
+    the two brass tabs out to the side; a 3-blade propeller (Ø74 mm assumed) on the shaft. Blades share one mesh."""
+    new('dc_motor')
+    can = [(x, max(-7.55, min(7.55, y))) for x, y in circle(0, 0, 10.2, 32)]   # round can, two flats
+    part('end_cap', [slab((0, 0, 1.75), [(x * 0.96, y * 0.96) for x, y in can], (), depth=3.5)], 'nylon')
+    part('can', [slab((0, 0, 3.5 + 12.5), can, (), depth=25)], 'metal')
+    part('terminals', [box((sx * 9.6, 0, 2.2), (3.0, 2.0, 0.4)) for sx in (-1, 1)], 'brass')
+    part('bearing', [cyl((0, 0, 28.5 + 0.8), 3.2, 1.6, 20)], 'metal')
+    part('shaft', [cyl((0, 0, 30.1 + 4.5), 1.0, 9, 10)], 'steel')
+    zh = 33.0
+    hub = part('prop_hub', [cyl((0, 0, zh + 3), 3.6, 6, 20)], 'plastic_red')
+    blade = [(-2.0, 3.0), (2.0, 3.0), (5.5, 15.0), (5.5, 30.0)] + [(5.5 * math.cos(math.pi * k / 6), 30.0 + 6.5 * math.sin(math.pi * k / 6)) for k in range(1, 6)] + [(-5.5, 30.0), (-5.5, 15.0)]
+    for k in range(3):   # tapered blade with a round tip, pitched 22° about its own length (Euler XYZ: the pitch is applied before the turn)
+        b = part(f'prop_blade_{k + 1}', [slab((0, 0, 0), blade, (), depth=1.2)], 'plastic_red', (0, 0, zh + 3), rotz=120 * k, key='blade', parent=hub)
+        b.rotation_euler[1] = 0.38
+    anchor('propeller', (0, 0, zh + 6))
+    anchor('can', (0, 0, 16))
+    for k, sx in enumerate((-1, 1), 1):
+        anchor(f'terminal_{k}', (sx * 11.0, 0, 2.2), pin=True)
+    save()
+    return dict(name='Toy DC motor with propeller', interface='DC motor (two leads)', dimensions_mm=extent('datasheet', '130 motor Ø20.4 x 25 mm, Ø2 shaft (typical); propeller ' + MARKET),
+                pins={'anchor_dc_motor_terminal_1': 'Lead 1 (swap the two leads to spin the other way)', 'anchor_dc_motor_terminal_2': 'Lead 2'},
+                todo=['propeller size, blade count and colour assumed', 'end cap colour and tab shape vary'])
+
+
+JUMPER_COLORS = ['wire_brown', 'wire_red', 'wire_orange', 'wire_yellow', 'wire_green', 'wire_blue', 'wire_purple', 'wire_grey', 'wire_white', 'wire_black']
+
+
+def jumper_wires():
+    """10 female-female jumper wires peeled off a rainbow ribbon, lying on the desk: a black 1-pin Dupont housing
+    (2.5 x 2.5 x 14 mm) on each end, the wires bowing gently and touching in the middle (pattern of jst_cable)."""
+    new('jumper_wires')
+    n, L, PL, BOW, z = len(JUMPER_COLORS), 100.0, 14.0, 12.0, 1.25
+    for end, sx in (('a', -1), ('b', 1)):
+        cx = sx * (L / 2 + PL / 2)
+        part(f'plug_{end}', [box((cx, (i - (n - 1) / 2) * P, z), (PL, 2.5, 2.5)) for i in range(n)], 'plastic_black')
+        part(f'plug_{end}_holes', [box((cx + sx * (PL / 2 + 0.01), (i - (n - 1) / 2) * P, z), (0.04, 1.0, 1.0)) for i in range(n)], 'metal')
+        anchor(f'plug_{end}', (cx, 0, 2 * z))
+    K = 16
+    for i, col in enumerate(JUMPER_COLORS):
+        off = i - (n - 1) / 2
+        pts = [(-L / 2 - 1 + (L + 2) * k / K, BOW * math.sin(math.pi * k / K) ** 2 + off * (1.4 + (P - 1.4) * (math.cos(2 * math.pi * k / K) + 1) / 2), 0.75) for k in range(K + 1)]
+        part(f'wire_{i + 1}', [tube(pts, 0.65)], col)
+    anchor('wires', (0, BOW + (n - 1) / 2 * 1.4, 0.75))
+    save()
+    return dict(name='Jumper wires (female-female)', interface='cable', dimensions_mm=extent('datasheet', '2.54 mm Dupont housings; wires drawn 100 mm (kit wires are usually 20 cm)'),
+                todo=['wire length 100 mm drawn; kit length unknown (often 20 cm)', 'count and colours of the kit ribbon unknown: 10 rainbow wires drawn'])
+
+
+def usb_cable():
+    """Programming cable: USB-A plug (to the computer) and micro-USB B plug (to the ESP32), black, lying in a loose loop."""
+    new('usb_cable')
+    r = 2.0                                          # cable radius
+    part('usb_a', [rrect((-52, 0, 4.0), (22, 16, 8), 2.5)], 'plastic_black')                   # overmold
+    part('usb_a_shell', [box((-69, 0, 4.0), (12, 12, 4.5))], 'steel')
+    part('usb_a_tongue', [box((-69.5, 0, 3.4), (11.2, 10.8, 1.8)), box((-75.02, 0, 4.0), (0.04, 11.2, 3.9))], 'chip')
+    part('micro_b', [rrect((52, 0, 3.25), (18, 11, 6.5), 2.0)], 'plastic_black')
+    usb = [(-3.45, 0), (3.45, 0), (3.45, 1.2), (2.8, 1.85), (-2.8, 1.85), (-3.45, 1.2)]           # micro-B shell profile (YZ)
+    part('micro_b_shell', [prism((64.0, 0, 3.25 - 0.92), [(x, z) for x, z in usb], 6.0)], 'steel')
+    lc, lr = (2.0, 8.0), 14.0                        # one loose loop between the plugs, sampled finely so the tube is round
+    loop = [(lc[0] + lr * math.sin(2 * math.pi * k / 36), lc[1] - lr * math.cos(2 * math.pi * k / 36), r + 2 * r * k / 36) for k in range(37)]   # climbs over itself where it crosses
+    pts = [(-41, 0, r), (-24, -4, r), (-10, -6, r)] + loop + [(14, -4, 2 * r), (28, 0, r), (43, 0, r)]
+    part('wire', [tube(pts, r, 8)], 'plastic_black')
+    anchor('usb_a', (-75, 0, 4.0))
+    anchor('micro_b', (67, 0, 3.25))
+    save()
+    return dict(name='Programming cable (micro-USB)', interface='cable (USB data + 5 V)', dimensions_mm=extent('datasheet', 'USB-A and micro-USB B plug shells (USB-IF sizes), overmolds typical; cable drawn short and looped'),
+                todo=['the ESP32 DevKit in the kit takes micro-USB (photo); cable length unknown'])
+
+
 def egg(c, rx, rz, n=8, seg=16, axis='Z'):
     """Smooth ellipsoid of revolution: radius rx round the axis, half-length rz along it."""
     return lathe(c, [(rx * math.sin(math.pi * k / n), rz * math.cos(math.pi * k / n)) for k in range(n + 1)], seg, axis, smooth=True)
@@ -1400,7 +1741,8 @@ def cat():
 MODELS = {'esp32': esp32, 'tb6612': tb6612, 'base': base, 'ultrasonic': ultrasonic, 'dht11': dht11, 'ldr': ldr,
           'button': button, 'touch': touch, 'ir': ir, 'mic': mic, 'soil': soil, 'rain': rain, 'buzzer': buzzer,
           'led': led, 'traffic': traffic, 'oled': oled, 'gas': gas, 'servo': servo, 'battery': battery,
-          'tt_motor': tt_motor, 'wheel': wheel, 'chassis': chassis, 'jr_board': jr_board, 'jst2': lambda: jst_cable(2), 'jst3': lambda: jst_cable(3), 'jst4': lambda: jst_cable(4), 'cat': cat}
+          'tt_motor': tt_motor, 'wheel': wheel, 'chassis': chassis, 'jr_board': jr_board, 'rc_board': rc_board, 'fc51': lambda: ir('fc51', True), 'hcsr04': hcsr04, 'dht11_mod': dht11_mod, 'oled_mod': oled_mod,
+          'buzzer_mod': buzzer_mod, 'leds': leds, 'dc_motor': dc_motor, 'jumper_wires': jumper_wires, 'usb_cable': usb_cable, 'jst2': lambda: jst_cable(2), 'jst3': lambda: jst_cable(3), 'jst4': lambda: jst_cable(4), 'cat': cat}
 
 
 def main():

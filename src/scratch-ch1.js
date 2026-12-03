@@ -202,7 +202,7 @@ export function renderChapter1(el, p) {
     const runText = () => {
       const r = parseLine(inp.value);
       out.className = `ch-out ${r.err ? 'err' : 'ok'}`;
-      out.textContent = r.err ? `>>> ${inp.value}\n${r.err}\n💡 ${r.hint}` : `>>> ${inp.value}\n✓ It worked!`;
+      out.textContent = r.err ? `>>> ${inp.value}\n${r.err}\nHint: ${r.hint}` : `>>> ${inp.value}\nIt worked!`;
       if (r.block) { view.go([r.block]); tick(g2); }
     };
     s2.querySelector('.ch-run').addEventListener('click', runText);

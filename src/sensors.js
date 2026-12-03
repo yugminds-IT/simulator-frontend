@@ -117,6 +117,30 @@ export function jrBoard(ip, power) {
   const motor = (a, b) => (a && b ? 'brake' : a ? 1 : b ? -1 : 0);
   return { op, motorA: motor(op[0], op[1]), motorB: motor(op[2], op[3]) };
 }
+/** Robo Coders ESP32 board: 18650 → Type-C charge + boost module → slide switch → 5 V rail (ESP32 VIN, L293D, every +5V pin).
+ *  L293D with EN1/EN2 on 5 V (schematic), TI truth table: IN1 ≠ IN2 turns the motor, IN1 = IN2 is a fast stop ('brake'),
+ *  no 5 V = free-running (0). pins: { gpio: 0|1 }. The module is assumed to pass USB power through while it charges. */
+export const RC_MOTOR = { left: [19, 21], right: [23, 22] }; // [IN1, IN2] → Left Motor, [IN3, IN4] → Right Motor
+export function rcBoard({ on, usb, pct, pins = {} }) {
+  const rail = !!on && (pct > 0 || !!usb);
+  const motor = ([a, b]) => (!rail ? 0 : !pins[a] === !pins[b] ? 'brake' : pins[a] ? 1 : -1);
+  return { rail, charging: !!usb && pct < 100, full: !!usb && pct >= 100, left: motor(RC_MOTOR.left), right: motor(RC_MOTOR.right) };
+}
+export const RC_CELL_MAH = 4000; // two 18650-2000mAh in parallel (inside photo); ponytail: 1 A charge assumed until the module is known
+const RC_CHARGE_MA = 1000, RC_BOOST = 0.85;
+const OCV = [[0, 3.0], [10, 3.45], [30, 3.65], [60, 3.85], [90, 4.1], [100, 4.2]];
+/** 18650 resting volts from its charge % (typical Li-ion curve) */
+export function cellVolts(pct) {
+  const i = Math.max(1, OCV.findIndex(([p]) => p >= pct)), [[p0, v0], [p1, v1]] = [OCV[i - 1], OCV[i]];
+  return v0 + ((v1 - v0) * (Math.min(100, Math.max(0, pct)) - p0)) / (p1 - p0);
+}
+/** mA the cell gives the boost: ESP32 0.1 A + 0.2 A per turning motor on the 5 V rail, 85 % boost efficiency */
+export const rcDrawMa = (pct, on, motors = 0) => (on ? ((0.1 + 0.2 * motors) * 5 * 1000) / RC_BOOST / cellVolts(pct) : 0);
+/** charge % after `sec` seconds. Plugged in: 1 A into the cell and USB carries the load (constant current all the way: no taper). */
+export function rcBattery(pct, sec, { on, usb, motors = 0 }) {
+  const ma = usb ? RC_CHARGE_MA : -rcDrawMa(pct, on, motors);
+  return Math.min(100, Math.max(0, pct + (((ma * sec) / 3600) / RC_CELL_MAH) * 100));
+}
 const LED_DECALS = {}; // one artwork per LED colour (the title names it)
 
 const jrPart = {
@@ -138,6 +162,48 @@ const jrPart = {
     [`led${n}`, [`LED${n}`, `Lights when OP${n} is on, so you can see every output even with nothing plugged in.`]],
   ])),
 };
+// Robo Coders ESP32 board: header columns (left → right) as printed, the ESP32 pad under each, part notes. Layout mm from build.py rc_board().
+export const RC_TOP = ['VIN', 'GND', 'D13', 'D12', 'D14', 'D27', 'D26', 'D25', 'D33', 'D32', 'D35', 'D34', 'VN', 'VP', 'EN'];
+export const RC_BOT = ['3V3', 'GND', 'D15', 'D2', 'D4', 'RX2', 'TX2', 'D5', 'D18', 'D19', 'D21', 'Rx0', 'Tx0', 'D22', 'D23'];
+export const rcPin = (label, top) => (label === 'GND' ? (top ? 'gnd_2' : 'gnd_1') : label.toLowerCase()); // node / anchor name
+const RC_NOTE = { VIN: '5 V into the ESP32 (it is on the +5V rail).', '3V3': '3.3 V out of the ESP32 regulator: small loads only.', GND: 'Ground.', EN: 'Reset: pull LOW to restart the ESP32.',
+  VN: 'GPIO39, input only (no pull-ups), analog ADC1.', VP: 'GPIO36, input only (no pull-ups), analog ADC1.', D34: 'Input only, analog ADC1.', D35: 'Input only, analog ADC1.',
+  Rx0: 'USB serial receive: leave it free while uploading.', Tx0: 'USB serial transmit: leave it free while uploading.',
+  D19: 'Also L293D IN1: it steers the left motor.', D21: 'Also L293D IN2: it steers the left motor.', D23: 'Also L293D IN3: it steers the right motor.', D22: 'Also L293D IN4: it steers the right motor.',
+  D2: 'Blue LED on the ESP32. Strapping pin: keep it LOW at boot.', D12: 'Strapping pin: keep it LOW at boot.', D15: 'Strapping pin.', D5: 'Strapping pin.' };
+const rcPart = {
+  pcb: ['Robo Coders ESP32 board', 'The ESP32 plugs into the middle. Every ESP32 pin comes out to a column of three pins: signal (inner), GND and +5V, so a module plugs in with three jumper wires.'],
+  esp32_socket: ['ESP32 sockets', 'Two 15-pin female headers, 1 inch apart. The ESP32 DevKit pushes in with its USB port over the left edge.'],
+  header: ['Pin headers', 'Three rows of 15 pins on each side. Inner row: the ESP32 pin printed under it. Middle row: GND. Outer row: +5V.'],
+  l293d: ['L293D motor driver', 'Four half-bridges in one chip. D19 and D21 steer the left motor, D23 and D22 the right motor. EN1 and EN2 are wired to 5 V, so it is always on. Both inputs the same = fast stop.'],
+  motor_l: ['Left Motor', 'Two pins for the left TT motor: L293D OUT1 and OUT2 (M1-A, M1-B). D19 HIGH and D21 LOW turn it one way, the other way round turns it back.'],
+  motor_r: ['Right Motor', 'Two pins for the right TT motor: L293D OUT3 and OUT4 (M2-A, M2-B). D23 and D22 set its direction.'],
+  switch: ['Power switch', 'Slide switch on the side of the box, between the charger\'s 5 V output and the board. Click it to switch the board on or off.'],
+  typec: ['Type-C charging jack', 'Any USB-C phone charger charges the battery here, with the board on or off. Click it to plug a cable in.'],
+  charger: ['Charger + 5 V booster', 'A small power-bank board between the two cells: it charges them from USB-C and boosts their 3.7 V up to a steady 5 V for the board.'],
+  led_chg: ['Charging LED (red)', 'On while the battery is charging.'],
+  led_full: ['Full LED (blue)', 'On when the battery is full and the charger is still plugged in.'],
+  cell: ['18650 batteries', 'Two lithium-ion cells side by side, wired in parallel: 3.7 V, 2000 mAh each, 4000 mAh together (4.2 V full, about 3.0 V empty). They stay inside the box: charge them through the Type-C jack.'],
+  wires: ['Power wires', 'Both cells to the charger (B+, B−, in parallel); charger OUT+ through the switch (green wire) to the board\'s +5V, OUT− to GND.'],
+  box: ['Battery box', '3D-printed box under the board. It holds the two 18650s and the charger. The Type-C jack and the switch sit together on this side.'],
+  ...Object.fromEntries([[RC_TOP, true], [RC_BOT, false]].flatMap(([row, top]) => row.map((l) => [`hdr_${rcPin(l, top)}`,
+    [`${l} pins`, `Inner pin: ${l}. ${RC_NOTE[l] || 'General GPIO.'} Middle pin: GND. Outer pin: +5V.`]]))),
+};
+const RC_SILK = 'rgba(110,215,125,.3)'; // traces under the green solder mask
+const rcCols = (row, x0) => row.map((l, i) => [l, x0 + i * 2.54, -29.24 + i * 2.54]); // [label, header x, ESP32 pad x]
+
+// Printing on the market modules of the ESP32 Board kit (pin names beside each pin, as on the boards). No Try-it yet.
+export const PART_DECALS = {
+  hcsr04: [decal(0, 0, 45, 20, ({ text }) => {
+    text('HC-SR04', 0, -3.2, 2.2, 0, 700); text('T', -13, -8.6, 1.4, 0, 700); text('R', 13, -8.6, 1.4, 0, 700);
+    ['Vcc', 'Trig', 'Echo', 'Gnd'].forEach((t, i) => text(t, (i - 1.5) * 2.54, -8.9, 0.85, 0, 600));
+  }, 2.5 + 1.605)],
+  fc51: [decal(0, 0, 30.4, 20.2, ({ text }) => ['VCC', 'GND', 'OUT'].forEach((t, i) => text(t, 12.4, 2.99 - i * 2.54, 1.0, 0, 600, 'right')))],
+  dht11_mod: [decal(0, 0, 26, 17, ({ text }) => ['VCC', 'DATA', 'GND'].forEach((t, i) => text(t, 9.9, 2.54 - i * 2.54, 0.9, 0, 600, 'right')))],
+  buzzer_mod: [decal(0, 0, 24, 14, ({ text }) => ['I/O', 'VCC', 'GND'].forEach((t, i) => text(t, 8.9, 2.54 - i * 2.54, 0.9, 0, 600, 'right')))],
+  oled_mod: [decal(-0.3, 0, 27.8, 27.3, ({ text }) => ['SDA', 'SCL', 'VCC', 'GND'].forEach((t, i) => text(t, 10.35, (i - 1.5) * 2.54, 0.9, -Math.PI / 2, 700)), 1.205)],
+};
+
 export const SENSORS = {
   gas: {
     input: 'Gas / smoke', signal: 'AO', warm: 3000, // ponytail: 3 s stand-in for the real ~1 min warm-up
@@ -247,6 +313,28 @@ export const SENSORS = {
       text('Micro Servo', 0, 2.8, 2.3, 0, 700, 'center', '#121212'); text('9g', 0, 0.2, 2.3, 0, 700, 'center', '#121212');
       text('SG90', 0, -3.4, 2.4, 0, 700, 'center', '#f2d43a');
     }, 8.5), face: 'front' }],
+  },
+  rc_board: {
+    rc: true,
+    key: (k) => k.replace(/_(ends|parts|caps|pads|holes|knob|notch|legs|pins|port)$/, '').replace(/^wires_\w+$/, 'wires').replace(/^socket_\w+$/, 'esp32_socket').replace(/^header_\w+$/, 'header'),
+    focus: {}, anchor: { header: 'hdr_d25', wires: 'charger', pcb: 'l293d' }, part: rcPart,
+    decals: [decal(0, 0, 65.6, 68.4, ({ line, text, rect }) => { // silkscreen + top traces from the EasyEDA 2D layout (8.273 px/mm)
+      for (const [row, x0, top] of [[RC_TOP, -27.85, 1], [RC_BOT, -28.0, -1]]) for (const [l, x, ex] of rcCols(row, x0)) {
+        line([[x, top * 21.5], [x, top * 15.4], [ex, top * 14.0]], 0.3, RC_SILK);            // header signal pin → ESP32 pad
+        text(l, x, top > 0 ? 15.9 : -19.9, 2.3, -Math.PI / 2, 600, 'left');                // reads toward +Y; bottom row starts at its header (photo)
+      }
+      line([[7.71, 26.61], [9.2, 25.1], [15.65, 18.6], [15.65, -9.2], [9.2, -24.9], [7.55, -26.67]], 0.5, RC_SILK); // +5V between the blocks
+      line([[9.2, 25.1], [11.6, 24.3], [18.43, 12.6], [18.43, 8.88]], 0.5, RC_SILK);   // +5V → EN1
+      line([[24.4, 33.6], [24.4, 10.5], [26.1, 8.88]], 0.5, RC_SILK);                   // → VSS (5V)
+      line([[18.43, -8.9], [20.7, -12.1], [20.7, -33.6]], 0.5, RC_SILK);                // VS (printed 12V)
+      [['GND', 24.07], ['+5V', 26.61]].forEach(([t, y]) => { text(t, -30.4, y, 1.1, -Math.PI / 2, 600); text(t, -30.4, -y, 1.1, -Math.PI / 2, 600); });
+      rect(-29.6, 33.0, 5.8, 2.8); text('Left Motor', -26.7, 29.2, 1.4, 0, 600);
+      rect(-29.6, -30.6, 5.8, 2.8); text('Right Motor', -26.7, -29.4, 1.4, 0, 600);
+      rect(-33.2, 15.4, 45.3, 30.9);                                                     // ESP32 outline (only its edges show past the DevKit)
+      ['EN1', 'IN1-A', 'M1-A', 'GND', 'GND', 'M1-B', 'IN1-B', '12V'].forEach((t, k) => text(t, 17.35, 8.88 - k * 2.54, 1.25, 0, 600, 'right')); // clear of the ESP32's antenna end (photo)
+      ['5V', 'IN2-B', 'M2-B', 'GND', 'GND', 'M2-A', 'IN2-A', 'EN2'].forEach((t, k) => text(t, 27.6, 8.88 - k * 2.54, 1.35, 0, 600, 'left'));
+      text('ROBO CODERS', 17.5, -32.4, 2.4, 0, 500);
+    }, 22 + 1.605)],
   },
   jr_board: {
     jr: true,

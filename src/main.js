@@ -5,7 +5,7 @@ import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/figtree';
 import './style.css';
-import { PARTS, PART_LABELS, steps, moduleName, portName, withBattery, partGroup, PART_GROUPS, JR_LESSONS, JR_BUILD, JR_PARTS, JR_PART_GROUPS, JR_NOTE, JR_INVERTED, jrName, jrSteps, jrWithBattery, cablePins } from './kit.js';
+import { PARTS, PART_LABELS, steps, RC_BUILD, rcSteps, BOOK_BUILD, JR_PORT, moduleName, portName, withBattery, partGroup, PART_GROUPS, JR_LESSONS, JR_BUILD, JR_PARTS, JR_PART_GROUPS, JR_NOTE, JR_INVERTED, jrName, jrSteps, jrWithBattery, cablePins, RC_PARTS, RC_PART_GROUPS, RC_NOTE } from './kit.js';
 import { renderBlocks, toCpp, cppWithLines, run, usedPins as blockPins } from './blocks.js';
 import { createMonitor } from './serial.js';
 import { renderScratchHome, renderScratchLesson, SCRATCH_LESSONS, scratchIds, mountEditor, runScript, runner, sb } from './scratch.js';
@@ -25,9 +25,11 @@ import { renderLauncher, kitItems, bookItems, renderBookHub } from './launcher.j
 import { levelOf, badgesOf } from './home.js';
 import { sfx, muted, setMuted } from './sfx.js';
 import { createAssembly, JR_PROCEDURE } from './assemble.js';
+import { portHint, whyLine, portFromNode, rcHint, rcWhy } from './wiring.js';
+import { bestTime } from './handson.js';
 import { BASE_PART, PORT_DOC, PORT_PIN_ROLE, BASE_DECALS, portMap } from './base.js';
 import { TB_PIN, TB_GPIO, GPIO_TB, TB_DECALS, bridge, bridgeText } from './tb6612.js';
-import { SENSORS, LOGO, sensorKey, ttp223, dht11Frame, echoUs, usToCm, servoPulseMs, jrBoard, ldrAt, roomLux, adcCounts } from './sensors.js';
+import { SENSORS, LOGO, sensorKey, ttp223, dht11Frame, echoUs, usToCm, servoPulseMs, jrBoard, ldrAt, roomLux, adcCounts, rcBoard, rcBattery, rcDrawMa, cellVolts, RC_CELL_MAH, PART_DECALS } from './sensors.js';
 const sensorDecals = (node, id, tint) => {
   node?.traverse((o) => { if (/_solder$/.test(o.name)) o.visible = false; }); // solder jumpers start open
   const d = SENSORS[id].decals;
@@ -35,6 +37,25 @@ const sensorDecals = (node, id, tint) => {
 };
 
 const $ = (s) => document.querySelector(s);
+/** line icons for buttons and labels: ic('play') → inline SVG that takes the text colour */
+const ICON = {
+  hand: 'M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v7.5c0 4-2.5 7.5-6.5 7.5S5 18 4 15l-1.3-3.4a1.5 1.5 0 0 1 2.7-1.2L8 14',
+  press: 'M4 5h16v14H4zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z', // a push button seen from above
+  touch: 'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14',
+  clap: 'M3 12h3l2.5-6 3.5 12 3-9 2 3h4',
+  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
+  ping: 'M5 19a10 10 0 0 1 0-14M8.5 15.5a5 5 0 0 1 0-7M19 5a10 10 0 0 1 0 14M15.5 8.5a5 5 0 0 1 0 7M12 12h.01',
+  breath: 'M3 8h9.5a2.5 2.5 0 1 0-2.5-2.5M3 12h14.5a2.5 2.5 0 1 1-2.5 2.5M3 16h7',
+  speaker: 'M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11',
+  note: 'M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
+  timer: 'M12 8.5V13l2.5 1.5M9.5 2.5h5M12 4.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z',
+  check: 'M5 12.5l4.5 4.5L19 7',
+  sweep: 'M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4',
+  repeat: 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v5h-5',
+  up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6',
+  play: 'M8 5.5v13l10.5-6.5z', stop: 'M7 7h10v10H7z', // filled
+};
+const ic = (k) => `<svg class="bi${k === 'play' || k === 'stop' ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(`rckit:${k}`)) ?? d; } catch { return d; } },
@@ -121,6 +142,7 @@ async function boot() {
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { if (tab !== b.dataset.tab) sfx.move(); tab = b.dataset.tab; store.set('tab', tab); renderTab(); }));
   document.querySelectorAll('[data-code]').forEach((b) => b.addEventListener('click', () => { if (view !== b.dataset.code) sfx.move(); view = b.dataset.code; store.set('codeView', view); renderCode(); }));
   document.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => {
+    if (kitRc) { location.hash = b.dataset.nav === 'build' ? `#/rc/build/${store.get('buildrc/', RC_BUILD[0].id)}` : `#/rc/part/${shownParts()[0] ?? 'rc_board'}`; return; } // parts and Build (no lessons yet)
     if (kitJr) { location.hash = b.dataset.nav === 'parts' ? `#/jr/part/${shownParts()[0] ?? 'jr_board'}` : b.dataset.nav === 'build' ? `#/jr/build/${store.get('jrBuild', JR_BUILD[0].id)}` : `#/jr/lesson/${store.get('jrLast', JR_LESSONS[0].id)}`; return; }
     const n = b.dataset.nav, list = lessonList();
     location.hash = n === 'parts' ? (lvl ? `#/${pfx()}part/${shownParts()[0] ?? ''}` : '#/kit') : n === 'build' ? `#/${pfx()}build/${store.get('buildStep', 'parts')}`
@@ -130,12 +152,13 @@ async function boot() {
   $('#copy').addEventListener('click', () => navigator.clipboard?.writeText(toCpp(prog)).then(() => flash($('#copy'))));
   $('#reset').addEventListener('click', () => { delete edits[item.id]; store.set('blocks', edits); prog = structuredClone(item.blocks); if (item.scratch) scratchRig?.reset(); renderCode(); restart(); });
   $('.info').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-asm]'), li = e.target.closest('.steps.live li');
+    const b = e.target.closest('[data-asm]'), li = e.target.closest('.steps.live li'), g = e.target.closest('[data-guide]');
+    if (g) return guideAct(g.dataset.guide);
     if (!assembly) return;
-    if (b) b.dataset.asm === 'skip' ? (assembly.skip(), startSim()) : assembly.seek(0);
+    if (b) wireMode(b.dataset.asm);
     else if (li) assembly.seek(+li.dataset.i);
   });
-  $('#run').addEventListener('click', () => { if (running || uploading) { sfx.back(); return stopSim(); } if (assembly && !assembly.done()) assembly.skip(); if (powered()) sfx.start(); startSim(); });
+  $('#run').addEventListener('click', () => { if (running || uploading) { sfx.back(); return stopSim(); } if (assembly?.go?.()) { sfx.start(); return guideTask(); } if (assembly && !assembly.done()) assembly.skip(); if (powered()) sfx.start(); startSim(); });
   { const m = $('#mute'); m.setAttribute('aria-pressed', String(muted())); m.addEventListener('click', () => { const x = !muted(); setMuted(x); m.setAttribute('aria-pressed', String(x)); if (!x) sfx.move(); }); }
   $('#expand').addEventListener('click', () => toggleExpand());
   ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach((ev) => $('.src').addEventListener(ev, () => { userScrolledAt = Date.now(); }, { passive: true }));
@@ -187,17 +210,22 @@ async function boot() {
 
 let lockedMsg = '';
 async function route() {
+  $('#ask').hidden = true; // a wiring question belongs to the build it was asked in
   if (location.hash === '#/jr/board') return location.replace('#/jr/part/jr_board'); // old link
   if (!canOpen(bookOfHash(location.hash))) { lockedMsg = 'That book is not assigned to you yet. Ask your teacher to assign it.'; return location.replace('#/'); }
   const dash = location.hash.match(/^#\/(admin|teach)(?:\/(.*))?$/); // staff dashboards
   if (location.hash === '#/assign' || (dash && (!isStaff() || (dash[1] === 'admin') !== (session().user.role === 'admin')))) return location.replace(isStaff() ? dashHref() : '#/');
-  const [, pre, kind, id] = location.hash.match(/^#\/(jr\/|l[123]\/|scratch\/)?(lesson|part|build)\/([\w-]+)/) || [];
-  kitJr = pre === 'jr/'; jrBuild = kitJr && kind === 'build'; lvl = +(pre?.match(/^l(\d)/)?.[1] || 0); sc = pre === 'scratch/';
+  const [, pre, kind, id] = location.hash.match(/^#\/(jr\/|rc\/|l[123]\/|scratch\/)?(lesson|part|build)\/([\w-]+)/) || [];
+  kitJr = pre === 'jr/'; kitRc = pre === 'rc/'; jrBuild = kitJr && kind === 'build'; lvl = +(pre?.match(/^l(\d)/)?.[1] || 0); sc = pre === 'scratch/';
+  const carPhase = /\/build\/[\w-]+\/l3-(?!chassis)[\w-]+/.test(location.hash); // a car lesson's Chassis step: still the lesson
+  const guide = lvl === 3 && kind === 'build' && !(id === 'l3-chassis' || id?.endsWith('-build')); // L3's chassis build guide
+  listBuild = kind === 'build' && !sc && !carPhase; // the Build section: its strip lists the builds
   const page = location.hash.match(/^#\/(kit|levels|level\/([123]))$/); // kit box, book shelf or one book's page
   if (sc && kind !== 'lesson') return location.replace('#/scratch'); // Scratch has lessons only (no parts, no build)
-  if (!kitJr && !lvl && !sc && (kind || page?.[1] === 'kit')) return location.replace(kind === 'build' ? `#/l3/build/${id}` : '#/levels'); // Robo Coders lives in the books (old Classic / kit box links)
+  if (kitRc && kind !== 'part' && kind !== 'build') return location.replace(`#/rc/build/${RC_BUILD[0].id}`); // the ESP32 board kit: parts and Build (lessons come later)
+  if (!kitJr && !kitRc && !lvl && !sc && (kind || page?.[1] === 'kit')) return location.replace(kind === 'build' ? `#/l3/build/${id}` : '#/levels'); // Robo Coders lives in the books (old Classic / kit box links)
   stopSim();
-  assembly?.stop(); assembly = null;
+  assembly?.stop(); assembly = null; whys = []; guideReset(); dropAway(); // a new page starts its guided build from the Start card
   rig?.dispose(); rig = null; lamp?.dispose(); lamp = null; irRig?.dispose(); irRig = null; irWave(false); line?.dispose(); line = null; scratchRig?.dispose(); scratchRig = null; stage.setDrag(null); obstacleDrive(false); stage.setPills(false);
   if (arena) closeDrivePanel();
   arena = null; held.length = 0; stage.setFence(null); $('#arena').hidden = true; $('#stage').classList.remove('arena-on'); $('#phases').hidden = true;
@@ -205,10 +233,11 @@ async function route() {
   document.body.classList.toggle('at-home', atHome);
   $('#home').hidden = !atHome;
   document.body.classList.toggle('kit-jr', kitJr);
+  document.body.classList.toggle('kit-rc', kitRc);
   document.body.classList.toggle('scratch', sc);
-  $('.brand h1').innerHTML = sc ? 'Scratch <span>Coding</span>' : kitJr ? 'Jr. Explorer <span>Kit</span>' : lvl ? `Tech Explorers <span>Level ${lvl}</span>` : 'Robo Coders <span>Kit box</span>';
-  document.body.classList.toggle('no-build', !kitJr); // the books build inside their lessons (Chassis assembly, then each car's Chassis step)
-  $('.mark').href = sc ? '#/scratch' : kitJr ? '#/' : lvl ? `#/level/${lvl}` : '#/kit';
+  $('.brand h1').innerHTML = sc ? 'Scratch <span>Coding</span>' : kitRc ? 'ESP32 <span>Board</span>' : kitJr ? 'Jr. Explorer <span>Kit</span>' : lvl ? `Tech Explorers <span>Level ${lvl}</span>` : 'Robo Coders <span>Kit box</span>';
+  document.body.classList.toggle('no-build', !(kitJr || kitRc || lvl)); // Build is its own section in every kit and book
+  $('.mark').href = sc ? '#/scratch' : kitJr || kitRc ? '#/' : lvl ? `#/level/${lvl}` : '#/kit';
   const scratch = location.hash.match(/^#\/scratch(?:\/([\w-]+))?$/); // Scratch Coding: its own module, no kit
   if (atHome) {
     await (dash ? showDash(dash) : scratch ? showScratch(scratch[1]) : page ? showBook(+page[2] || 0) : showHome());
@@ -216,9 +245,9 @@ async function route() {
     if (lockedMsg) { notice($('#home'), lockedMsg); lockedMsg = ''; }
     return;
   }
-  if (kind === 'build' && !kitJr) { buildFor = location.hash.match(/\/build\/[\w-]+\/(l3-[\w-]+)/)?.[1] || null; if (!buildFor) return location.replace(`#/l3/build/${id}/l3-chassis`); return routeBuild(id); } // old links: the book's Chassis assembly
+  if (guide) { buildFor = location.hash.match(/\/build\/[\w-]+\/(l3-[\w-]+)/)?.[1] || null; if (!buildFor) return location.replace(`#/l3/build/${id}/l3-chassis`); return routeBuild(id); } // old links: the book's Chassis assembly
   if (mode === 'build') leaveBuild();
-  if (kind === 'part' && (partOrder().includes(id) || (lvl && byId(id) && id !== 'jr_board'))) { mode = 'parts'; item = { ...byId(id), part: true, jr: kitJr && id === 'jr_board' }; if (lvl) markSeen(id); } // a book can open any kit part (from Explore your kit)
+  if (kind === 'part' && (partOrder().includes(id) || (lvl && byId(id) && id !== 'jr_board'))) { mode = 'parts'; item = { ...byId(id), part: true, jr: kitJr && id === 'jr_board', rc: kitRc && id === 'rc_board' }; if (lvl) markSeen(id); } // a book can open any kit part (from Explore your kit)
   else if (kitJr) {
     mode = 'lessons';
     const list = lessonList(), key = jrBuild ? 'jrBuild' : 'jrLast';
@@ -230,21 +259,27 @@ async function route() {
     mode = 'lessons';
     const list = lessonList();
     if (!list.length) return location.replace(lvl ? `#/level/${lvl}` : '#/kit');
-    item = list.find((l) => l.id === id) || list.find((l) => l.id === store.get(lastKey())) || list[0];
+    const key = listBuild ? `build${pfx()}` : lastKey();
+    item = list.find((l) => l.id === id) || list.find((l) => l.id === store.get(key)) || list[0];
     if (item.chassisBuild) return location.replace('#/l3/build/parts/l3-chassis');
-    store.set(lastKey(), item.id);
-    if (location.hash !== `#/${pfx()}lesson/${item.id}`) history.replaceState(null, '', `#/${pfx()}lesson/${item.id}`);
+    store.set(key, item.id);
+    if (location.hash !== `#/${pfx()}${kindWord()}/${item.id}`) history.replaceState(null, '', `#/${pfx()}${kindWord()}/${item.id}`);
     prog = structuredClone(edits[item.id] || item.blocks);
     buildFor = null;
     if (item.chassis) { // car lessons go circuit → chassis (build guide) → drive (arena); the tape slider and the obstacle slider are replaced by the arena
       if (lastLesson && lastLesson !== item.id && phaseNav !== item.id) store.set(`phase:${item.id}`, 'circuit'); // coming from another lesson: start at step 1 (a reload or a step change keeps your place)
-      const phase = store.get(`phase:${item.id}`, 'circuit');
+      const phase = item.buildOf ? 'circuit' : store.get(`phase:${item.id}`, 'circuit');
       item = { ...item, phase, params: item.params?.filter((p) => p.key !== 'drift' && !(phase === 'drive' && p.key === 'cm')) };
     }
     lastLesson = item.id; phaseNav = null;
   }
-  document.querySelectorAll('[data-nav]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.nav === (jrBuild ? 'build' : mode))));
+  document.querySelectorAll('[data-nav]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.nav === (listBuild ? 'build' : mode))));
   $('[data-tab="steps"]').textContent = item.part ? 'Used in' : 'Steps';
+  const inBuild = listBuild && !item.part; // Build: its own panel, no tabs, no code (the ESP32 Board kit codes its projects here)
+  document.body.classList.toggle('in-build', inBuild);
+  document.body.classList.toggle('rc-build', inBuild && !!item.rcLesson);
+  $('[data-tab="steps"]').hidden = !(item.part || item.scratch); // lessons: Overview · Pinout · Specs
+  if (tab === 'steps' && !(item.part || item.scratch)) tab = 'overview';
   $('[data-tab="pinout"]').textContent = item.scratch ? 'Blocks' : 'Pinout'; // a Scratch lesson has blocks and a sprite, not pins
   $('[data-tab="specs"]').textContent = item.scratch ? 'Sprite' : 'Specs';
   renderStrip(); renderTab(); renderCode(); renderPhases();
@@ -254,7 +289,25 @@ async function route() {
   espNode = baseNode = sensorNode = null;
   if (item.kitbox) return showKitScene(current);
   if (item.scratch) return showScratchStage(current);
-  if (item.part) {
+  if (item.rc) { // the board on its battery box, the ESP32 seated across it; no motors on the board page (user, 2026-11-28)
+    const kit = await stage.loadKit({ board: modelUrl('rc_board'), esp32: modelUrl('esp32') }, [], { board: 'rc_board', espYaw: Math.PI / 2 });
+    if (current !== item) return;
+    const node = kit.base.getObjectByName('rc_board');
+    kitInfo = { esp: kit.esp, modules: kit.modules, group: kit.group };
+    rc.kit = kit.modules; rc.inside = false;
+    setupBase(null); setupTb(null); setupEsp(kit.esp.getObjectByName('esp32'));
+    stage.hitAreas(node, /^rc_board_hdr_/, [2.4, 11, 7.6]); // finger-sized targets over each 3-pin column (before setupSensor claims the node)
+    setupSensor(node, 'rc_board');
+    stage.usbCable(node, rc.usb, 'anchor_rc_board_typec', -Math.PI / 2, [8.2, 2.4]);
+    stage.setCallouts([
+      { root: kit.esp, anchor: 'anchor_esp32_module', title: 'ESP32', body: 'Plugs into the middle' },
+      { root: kit.base, anchor: 'anchor_rc_board_l293d', title: 'L293D', body: 'D19 · D21 left, D23 · D22 right' },
+      { root: kit.base, anchor: 'anchor_rc_board_switch', title: 'Power switch', body: 'Click to switch' },
+      { root: kit.base, anchor: 'anchor_rc_board_typec', title: 'Type-C charging', body: 'Click to plug in' },
+      { root: kit.base, anchor: 'anchor_rc_board_motor_l', title: 'Left Motor', body: 'OUT1 · OUT2' },
+      { root: kit.base, anchor: 'anchor_rc_board_motor_r', title: 'Right Motor', body: 'OUT3 · OUT4' },
+    ]);
+  } else if (item.part) {
     const url = modelUrl(item.id);
     if (!url) return stage.setCallouts([]);
     const root = await stage.load(item.id === 'base' ? await shotModel('base') : url, item.id === 'chassis' ? (r) => stage.mountWheels(r, modelUrl('wheel'), modelUrl('tt_motor')) : null);
@@ -265,9 +318,29 @@ async function route() {
     setupBase(root.getObjectByName('base'));
     setupTb(root.getObjectByName('tb6612'));
     setupSensor(SENSORS[item.id] ? root.getObjectByName(item.id) : null, item.id);
+    if (PART_DECALS[item.id]) stage.decals(root.getObjectByName(item.id), PART_DECALS[item.id]); // ESP32 Board kit modules: board printing only
+  } else if (item.rcLesson) { // ESP32 Board kit lesson: the board on its battery box, modules on the desk in front, one jumper per step
+    const kit = await stage.loadKit({ board: modelUrl('rc_board'), esp32: modelUrl('esp32') }, [], { board: 'rc_board', espYaw: Math.PI / 2 });
+    if (current !== item) return;
+    const mods = await stage.rcBench(kit, item.kit.map((m) => ({ ...m, url: modelUrl(m.model) })));
+    if (current !== item) return;
+    rcNode = kit.base.getObjectByName('rc_board');
+    sensorDecals(rcNode, 'rc_board'); // the printed pin names (D13, GND, …) you wire by
+    mods.forEach((m) => { if (PART_DECALS[m.model]) stage.decals(m.root.getObjectByName(m.model), PART_DECALS[m.model]); });
+    if (import.meta.env.DEV) { window.__stage = stage; window.__rcNode = rcNode; } // dev-only: browser checks
+    kitInfo = { esp: kit.esp, modules: mods, group: kit.group };
+    setupBase(null); setupTb(null); setupEsp(kit.esp.getObjectByName('esp32'));
+    stage.hitAreas(rcNode, /^rc_board_hdr_/, [2.4, 11, 7.6]);
+    const color = { '5v': 0xd63a1f, gnd: 0x1c1c1c }, SIG = [0xe8781c, 0xe9b81c, 0x2e9e4f, 0x1f6fd6];
+    let k = 0;
+    rcWires = mods.flatMap((m) => m.jumpers.map((w) => ({ ...w, mod: m,
+      jumper: stage.jumper(stage.find(m.root, `anchor_${m.model}_${w.pin}`) ?? m.root, stage.rcPins(rcNode, w.col)[w.role], color[w.role] ?? SIG[k++ % SIG.length]) })));
+    whys = []; if (!wireSelf() && !guided()) fillWhys(); assembly = rcAssembly(rcWires); assembly.seek(0);
+    stage.setCallouts(mods.map((m) => ({ root: m.root, anchor: `anchor_${m.model}_${m.jumpers[0].pin}`, title: m.name, body: m.jumpers.filter((w) => w.role === 'sig').map((w) => `${w.label} → ${w.col.toUpperCase()}`).join(' · ') })));
   } else if (item.jr) {
     const kit = await stage.loadKit({ board: modelUrl('jr_board') }, jrWithBattery(item.kit).map((m) => ({ ...m, url: modelUrl(m.id) })), { board: 'jr_board' });
     if (current !== item) return;
+    if (import.meta.env.DEV) window.__kit = kit; // dev-only: browser checks
     kit.modules.forEach((m) => { if (m.tint) { const o = stage.find(m.root, 'led_lens'); o.material = o.material.clone(); o.material.color.set(BODY[m.tint]); } });
     kit.modules.forEach((m) => { if (m.id === 'led') stage.glow(m.root, 'led_lens', false, null, 'anchor_led_led'); }); // start dark, like a real LED that's off
     kit.modules.forEach((m) => { if (SENSORS[m.id]) sensorDecals(m.root.getObjectByName(m.id), m.id, m.tint); });
@@ -431,7 +504,8 @@ async function showBook(n) { // n = 0: the shelf of books, else one book's page
   fillShots(n ? renderBookHub($('#home'), n, p) : renderLauncher($('#home'), { key: 'books', heading: 'Choose your book', items: bookItems(p), back: '#/', backLabel: 'All kits' }));
 }
 // The base board is only ever shown finished, with the ESP32 and TB6612 seated (model 'base' or 'base+').
-const shotModel = (m) => (m === 'base+' || m === 'base' ? mod.assembledBase({ base: modelUrl('base'), esp32: modelUrl('esp32'), tb6612: modelUrl('tb6612') }) : modelUrl(m));
+const shotModel = (m) => (m === 'base+' || m === 'base' ? mod.assembled(modelUrl('base'), [[modelUrl('esp32'), 'anchor_base_esp32_socket'], [modelUrl('tb6612'), 'anchor_base_tb6612_socket']])
+  : m === 'rc_board+' || m === 'rc_board' ? mod.assembled(modelUrl('rc_board'), [[modelUrl('esp32'), 'anchor_rc_board_esp32_socket', Math.PI / 2]]) : modelUrl(m));
 async function fillShots(shots) { // s.size = [w, h, fit] for big renders (launcher backdrop)
   for (const s of shots) { const src = await mod.thumbnail(await shotModel(s.model), ...(s.size || [])).catch(() => null); if (src) s.el.style.backgroundImage = `url(${src})`; }
 }
@@ -447,13 +521,14 @@ async function routeBuild(id) {
   mode = 'build';
   item = { build: true, id: STEPS[idx].id };
   stage.setHoverLift(false); // the build guide animates the parts itself
-  document.querySelectorAll('[data-nav]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.nav === (buildFor ? 'lessons' : 'build'))));
+  document.querySelectorAll('[data-nav]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.nav === (buildFor && buildFor !== 'l3-chassis' ? 'lessons' : 'build'))));
   ['#build-panel', '#build-head', '#build-tools'].forEach((s) => { $(s).hidden = false; });
   $('.info').hidden = true; $('#code-card').hidden = true; $('#schematic').hidden = true;
   const b = await getBuild(project);
   if (mode !== 'build' || (buildMod.PROJECTS[buildFor] || null) !== project) return; // left the guide (or switched project) while it was loading
   const switched = build !== b; build = b;
   build.st.onUpdate = buildTick;
+  build.manual(store.get('buildMode', 'self') === 'self');
   if (import.meta.env.DEV) window.__build = build; // dev-only: lets the browser checks pause the timeline at exact moments
   if (entering || switched) { build.st.step = idx; build.show(); } else build.setStep(idx);
   wasPlaying = build.st.playing; // a new step starts playing: its end will move on
@@ -487,11 +562,12 @@ function renderBuild() {
   if (buildDetail) return renderDetail(buildDetail);
   const need = (s.need || []).map(([n, label, part]) => `<li data-part="${part || ''}"><i class="qty">${n}×</i>${esc(label)}</li>`).join('');
   $('#build-panel').innerHTML = `<header class="bp-head"><i class="num">${String(i + 1).padStart(2, '0')}</i><div><small>${esc(s.kicker)} · Step ${i + 1} of ${STEPS.length}</small><h2>${esc(s.title)}</h2></div></header>
-    ${buildFor ? `<nav class="bp-steps" aria-label="Build steps">${STEPS.map((x, k) => { const ok = checksOf(x).length === x.checks.length; return `<a href="${bHash(x.id)}" class="${k === i ? 'now' : ok ? 'done' : ''}"${k === i ? ' aria-current="step"' : ''}><i>${ok && k !== i ? '✓' : k + 1}</i>${esc(x.label)}</a>`; }).join('')}</nav>` : ''}
+    ${buildFor ? `<nav class="bp-steps" aria-label="Build steps">${STEPS.map((x, k) => { const ok = checksOf(x).length === x.checks.length; return `<a href="${bHash(x.id)}" class="${k === i ? 'now' : ok ? 'done' : ''}"${k === i ? ' aria-current="step"' : ''}><i>${ok && k !== i ? ic('check') : k + 1}</i>${esc(x.label)}</a>`; }).join('')}</nav>` : ''}
     <div class="bp-body"><p>${esc(s.intro)}</p>
+    ${s.subs && !s.drive ? `<div class="hand"><div class="seg"><button data-hand="1" aria-pressed="${build.hand.on}">${ic('hand')}Build it yourself</button><button data-hand="0" aria-pressed="${!build.hand.on}">${ic('play')}Watch it</button></div><p id="hand-msg"></p><button id="hand-hold" hidden>${ic('press')}Hold to tighten</button><small id="hand-time"></small></div>` : ''}
     ${s.id === 'code' ? '<div class="upload"><b>Uploading sketch</b><div class="bar"><i id="upload-fill"></i></div><span id="upload-pct">0%</span></div>' : ''}
     ${s.drive ? `<div class="drive">
-      <div class="dpad"><button data-d="f" aria-label="Forward">▲</button><button data-d="l" aria-label="Left">◀</button><button data-d="s" aria-label="Stop">■</button><button data-d="r" aria-label="Right">▶</button><button data-d="b" aria-label="Back">▼</button></div>
+      <div class="dpad"><button data-d="f" aria-label="Forward">${ic('up')}</button><button data-d="l" aria-label="Left">${ic('left')}</button><button data-d="s" aria-label="Stop">${ic('stop')}</button><button data-d="r" aria-label="Right">${ic('right')}</button><button data-d="b" aria-label="Back">${ic('down')}</button></div>
       <div class="dctl"><label>Speed <input type="range" min="20" max="100" value="${Math.round(build.drv.speed * 100)}" id="drv-speed"></label>
         <div class="seg"><button data-mode="manual" aria-pressed="true">Manual</button><button data-mode="auto">Auto</button></div>
         <button class="chase" id="drv-chase" aria-pressed="false">Chase view (C)</button>
@@ -501,10 +577,13 @@ function renderBuild() {
     <ol class="ticks${s.subs ? ' subs' : ''}">${s.checks.map((c, k) => s.subs?.[k]
       ? `<li data-sub="${k}"><input type="checkbox" data-k="${k}"${ticks.includes(k) ? ' checked' : ''} aria-label="Done"><button class="sub" title="Play this part of the step"><i class="n">${k + 1}</i><span>${esc(c)}</span><svg class="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button></li>`
       : `<li${s.bom?.[k] ? ` data-bom="${k}"` : ''}><label><input type="checkbox" data-k="${k}"${ticks.includes(k) ? ' checked' : ''}><span>${esc(c)}</span>${s.bom?.[k] ? EYE : ''}</label></li>`).join('')}</ol></div>
-    <footer class="bp-foot"><button data-step="-1"${i === 0 ? ' disabled' : ''}>← Back</button><small>← → steps · Space play · E explode</small>${buildFor === 'l3-chassis' && i === STEPS.length - 1 ? `<button class="next" data-finish>Next lesson: ${esc(lessonList()[lessonList().findIndex((l) => l.id === buildFor) + 1]?.cardTitle || 'the book')} →</button>`
+    <footer class="bp-foot"><button data-step="-1"${i === 0 ? ' disabled' : ''}>← Back</button><small>← → steps · Space play · E explode</small>${buildFor === 'l3-chassis' && i === STEPS.length - 1 ? `<button class="next" data-finish>Next lesson: ${esc(lessonsOf()[1]?.cardTitle || 'the book')} →</button>`
       : buildFor && i === STEPS.length - 1 ? '<button class="next" data-ph="drive">Next: drive it in the arena →</button>'
       : `<button class="next" data-step="1"${i === STEPS.length - 1 ? ' disabled' : ''}>${i < STEPS.length - 1 ? `Next: ${esc(STEPS[i + 1].label)} →` : 'Done'}</button>`}</footer>`;
   const bp = $('#build-panel');
+  bp.querySelectorAll('[data-hand]').forEach((b) => b.addEventListener('click', () => { const on = b.dataset.hand === '1'; store.set('buildMode', on ? 'self' : 'watch'); build.manual(on); renderBuild(); }));
+  const hold = bp.querySelector('#hand-hold');
+  if (hold) { hold.addEventListener('pointerdown', (e) => { build.hold(true); hold.setPointerCapture(e.pointerId); }); ['pointerup', 'pointercancel'].forEach((ev) => hold.addEventListener(ev, () => build.hold(false))); }
   bp.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => stepBuild(+b.dataset.step)));
   bp.querySelector('[data-ph]')?.addEventListener('click', () => flowNext('drive'));
   bp.querySelector('[data-finish]')?.addEventListener('click', () => flowNext('lesson'));
@@ -568,7 +647,7 @@ function togglePlay() { const on = build.play(); autoPlay = on; wasPlaying = on;
 function autoNext(st) {
   const S = build.steps, i = st.step, done = wasPlaying && !st.playing;
   wasPlaying = st.playing;
-  if (!autoPlay || autoT || !(done || (i === 0 && !st.playing)) || i >= S.length - 1 || S[i + 1].drive) return; // the parts list plays at once; stop before driving
+  if (!autoPlay || autoT || build.hand.wait || !(done || (i === 0 && !st.playing)) || i >= S.length - 1 || S[i + 1].drive) return; // the parts list plays at once; stop before driving; never while Build it yourself waits for the student
   const go = () => { // a part's page open: wait until it is closed
     if (!autoPlay || mode !== 'build' || build.st.step !== i) { autoT = 0; return; }
     if (buildDetail) { autoT = setTimeout(go, 1500); return; }
@@ -576,8 +655,28 @@ function autoNext(st) {
   };
   autoT = setTimeout(go, i === 0 ? 4000 : 1500); // a moment to read the parts list / see the finished step
 }
+const clock = (x) => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`;
+/** Build it yourself: what to do next, the Tighten button, the clock; the finished build saves its best time */
+function handTick() {
+  const h = build.hand, msg = $('#hand-msg');
+  if (!msg) return;
+  const text = !h.on ? '' : h.wait === 'pick' ? `Next: click the ${build.need() || 'ringed parts'} on the parts mat.` : h.wait === 'tighten' ? `Press and hold to tighten them: ${h.tight.done} of ${h.tight.total} done.` : '';
+  if (msg.textContent !== text) msg.textContent = text;
+  $('#hand-hold').hidden = h.wait !== 'tighten';
+  const key = buildFor || 'robot', best = store.get(`buildBest:${key}`, 0), sec = h.t0 ? Math.round((performance.now() - h.t0) / 1000) : 0;
+  const tt = h.on && h.t0 ? `${clock(sec)}${best ? `, best ${clock(best)}` : ''}` : best && h.on ? `Best ${clock(best)}` : '', ht = $('#hand-time');
+  if (ht.dataset.t !== tt) { ht.dataset.t = tt; ht.innerHTML = (h.on && h.t0 ? ic('timer') : '') + esc(tt); }
+  const last = build.steps.findLastIndex((x) => x.subs && !x.drive), w = build.subTimes();
+  if (h.on && h.t0 && build.st.step === last && w && h.k >= w.length) {
+    const b = bestTime(store, key, sec);
+    h.t0 = 0;
+    stage.showTip(`<b>Built in ${clock(sec)}</b><small>${b === sec ? 'a new best time!' : `your best is ${clock(b)}`}</small>`);
+    sfx.ok();
+  }
+}
 function buildTick(st, drv) {
   autoNext(st);
+  handTick();
   const k = build.subNow();
   if (k !== subShown) { // the line of "Do this" that is playing now
     subShown = k;
@@ -586,7 +685,7 @@ function buildTick(st, drv) {
   const play = $('[data-b="play"]');
   if (play) play.innerHTML = st.playing || autoT ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
   const f = document.getElementById('upload-fill');
-  if (f) { f.style.width = `${Math.round(st.upload * 100)}%`; $('#upload-pct').textContent = st.upload >= 1 ? 'Done ✓' : `${Math.round(st.upload * 100)}%`; }
+  if (f) { f.style.width = `${Math.round(st.upload * 100)}%`; $('#upload-pct').textContent = st.upload >= 1 ? 'Done' : `${Math.round(st.upload * 100)}%`; }
   const t = document.getElementById('drv-tele');
   if (t) { const w = (v) => (v > 0 ? 'forward' : v < 0 ? 'back' : 'stop'); t.textContent = `Left: ${w(drv.L)} · Right: ${w(drv.R)} · Distance ahead: ${drv.dist.toFixed(0)} cm`; }
 }
@@ -602,13 +701,25 @@ function partCallouts(m) {
 
 function onPart(name) {
   if (!name) return;
+  const jst = /^tray_jst(\d)$/.exec(name);
+  if (jst) return pickCable(+jst[1]); // a cable picked off the desk
+  const pin = /^rc_pick_(sig|gnd|5v)$/.exec(name);
+  if (pin) return pickRole(pin[1]); // a pin label over the ESP32 Board column
+  if (wireClick(name)) return;
   if (item?.scratch) return stage.showTip('<b>Cat sprite</b><small>press Run to start its script</small>');
   if (item?.kitbox) { // click: the part's name where you clicked; double-click opens its page
     const p = build?.infoFor(name); kitPick = p?.part || null;
     stage.showTip(p ? `<b>${esc(kitLabel(p))}</b><small>${p.part ? `${BADGE[partLevel(p.part)]} · double-click to open` : 'in the kit'}</small>` : '');
     return;
   }
-  if (mode === 'build') { const p = build.infoFor(name); if (p) focusBuildPart(p); return; }
+  if (mode === 'build') {
+    const p = build.infoFor(name);
+    const r = p && build.hand.wait === 'pick' ? build.pick(p.ids || []) : null;
+    if (r === 'ok') { sfx.move(); stage.showTip(''); return; }
+    if (r === 'wrong') { sfx.locked(); stage.showTip(`<b>Not that one yet</b><small>Next: ${esc(build.need() || 'the ringed parts')}</small>`); return; }
+    if (p) focusBuildPart(p);
+    return;
+  }
   if (espNode && name.startsWith('esp32_') && focusEsp(name.slice(6))) return;
   if (baseNode && name.startsWith('base_') && focusBase(name.slice(5))) return;
   if (tbNode && name.startsWith('tb6612_') && focusTb(name.slice(7))) return;
@@ -662,7 +773,7 @@ function hoverLabel(name) {
 }
 function focusEsp(key) {
   key = key.replace(/^pin_/, '').replace(/_cap$/, '').replace(/_spacer$/, '');
-  key = { pins_left: 'header_l', pins_right: 'header_r', module_shield: 'module', module_pads: 'module', usb_port: 'usb', passive_ends: 'passives' }[key] || key;
+  key = { pins_left: 'header_l', pins_right: 'header_r', module_shield: 'module', module_pads: 'module', usb_port: 'usb', passive_ends: 'passives', resistors: 'passives', cap_tantalum_band: 'cap_tantalum', cap_tantalum_ends: 'cap_tantalum', diode_band: 'diode', diode_ends: 'diode', transistor_1_legs: 'transistor_1', transistor_2: 'transistor_1', transistor_2_legs: 'transistor_1' }[key] || key;
   const get = (n) => espNode.getObjectByName(`esp32_${n}`), anchor = (n) => espNode.getObjectByName(`anchor_esp32_${n}`);
   if (PIN_INFO[key]) {
     const [label, tags, note] = PIN_INFO[key], gpio = PIN_GPIO[key];
@@ -794,18 +905,19 @@ function sensorUpdate() {
   if (SENSORS[sensorId].sonar) return sonarUpdate();
   if (SENSORS[sensorId].servo) return servoUpdate();
   if (SENSORS[sensorId].jr) return jrUpdate();
+  if (SENSORS[sensorId].rc) return rcUpdate();
   const s = SENSORS[sensorId], v = s.read(sense.level, sense), hit = sense.warm && (s.low ? v < sense.thr : v > sense.thr);
   if (s.wet) stage.wet(sensorNode, s.wet[0], sense.level, s.surface ? [...s.wet[1], sense.white] : s.wet[1]);
   stage.glow(sensorNode, `${sensorId}_led_signal`, hit, 0xffc21a, `anchor_${sensorId}_led_signal`, 6);
   const screw = sensorNode.getObjectByName(`${sensorId}_pot_screw`);
   if (screw) screw.rotation.y = -(sense.thr / 5 - 0.5) * 1.5 * Math.PI;   // 270° trimmer travel
-  const box = document.querySelector('.gasbox');
+  const box = document.querySelector('.cmpbox');
   if (!box) return;
   box.querySelector('.ao i').style.width = `${(v / 5) * 100}%`;
   box.querySelector('.ao b').style.left = `${(sense.thr / 5) * 100}%`;
   box.querySelector('[data-k="level"]').value = sense.level;
   box.querySelector('[data-o="level"]').textContent = `${s.unit ? sense.level : Math.round(sense.level)} ${s.unit || '%'}`;
-  const sf = box.querySelector('[data-a="surface"]'); if (sf) sf.textContent = sense.white ? '⬜ White surface' : '⬛ Black surface';
+  const sf = box.querySelector('[data-a="surface"]'); if (sf) sf.innerHTML = `<i class="swatch${sense.white ? ' white' : ''}"></i>${sense.white ? 'White surface' : 'Black surface'}`;
   box.querySelector('[data-o="thr"]').textContent = `${sense.thr.toFixed(1)} V`;
   box.querySelector('.read').innerHTML = sense.warm
     ? `${s.signal} <b>${v.toFixed(2)} V</b> · DO <b class="${hit ? 'hi' : ''}">${hit ? 'LOW' : 'HIGH'}</b> — ${s.say(hit)}`
@@ -814,11 +926,11 @@ function sensorUpdate() {
 function sensorCard() {
   const s = SENSORS[sensorId];
   const [lo, hi, step] = s.range || [0, 100, 1];
-  return `<div class="gasbox"><label>${esc(s.input)} <input type="range" min="${lo}" max="${hi}" step="${step}" value="${sense.level}" data-k="level"><output data-o="level"></output></label>` +
+  return `<div class="gasbox cmpbox"><label>${esc(s.input)} <input type="range" min="${lo}" max="${hi}" step="${step}" value="${sense.level}" data-k="level"><output data-o="level"></output></label>` +
     `<label>R6 threshold <input type="range" min="0.5" max="4.5" step="0.1" value="${sense.thr}" data-k="thr"><output data-o="thr"></output></label>` +
     `<div class="ao" title="${esc(s.signal)} voltage, the marker is the R6 threshold"><i></i><b></b></div><p class="read small"></p>` +
     (s.surface ? '<div class="row-btns"><button type="button" data-a="surface"></button></div><p class="small muted">The card in front of the sensor is the obstacle; its distance is drawn shorter than real.</p>' : '') +
-    (s.clap ? `<div class="row-btns"><button type="button" data-a="clap">👏 Clap</button><button type="button" data-a="mic">${micStream ? 'Stop my microphone' : '🎤 Use my microphone'}</button></div>` : '') + '</div>';
+    (s.clap ? `<div class="row-btns"><button type="button" data-a="clap">${ic('clap')}Clap</button><button type="button" data-a="mic">${micStream ? `${ic('stop')}Stop my microphone` : `${ic('mic')}Use my microphone`}</button></div>` : '') + '</div>';
 }
 function clap() {
   cancelAnimationFrame(clapRaf);
@@ -828,11 +940,11 @@ function clap() {
 }
 function stopMic() { micStream?.getTracks().forEach((t) => t.stop()); micStream = null; }
 async function useMic(btn) {
-  if (micStream) { stopMic(); btn.textContent = '🎤 Use my microphone'; sense.level = 0; return sensorUpdate(); }
+  if (micStream) { stopMic(); btn.innerHTML = `${ic('mic')}Use my microphone`; sense.level = 0; return sensorUpdate(); }
   try {
     micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch { btn.textContent = 'Microphone not allowed'; return; }
-  btn.textContent = 'Stop my microphone';
+  btn.innerHTML = `${ic('stop')}Stop my microphone`;
   const ctx = new AudioContext(), an = ctx.createAnalyser(), buf = new Float32Array(an.fftSize);
   ctx.createMediaStreamSource(micStream).connect(an);
   const loop = () => {
@@ -858,6 +970,7 @@ function focusSensor(name) {
   if (s.sonar) return focusSonar(name, k, info);
   if (s.servo) return focusServo(name, k, info);
   if (s.jr) return focusJr(name, k, info);
+  if (s.rc) return focusRc(name, k, info);
   if (k === 'pot') sense.thr = sense.thr >= 4.5 ? 0.5 : sense.thr + 0.5; // each click turns R6 a step
   const get = (n) => sensorNode.getObjectByName(`${sensorId}_${n}`);
   const target = s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name);
@@ -902,7 +1015,7 @@ function jrCard() {
     ? `<p class="small muted">Switch an input on, like pressing a button module plugged into that IP socket:</p><div class="row-btns">${[1, 2, 3, 4].map((n) => `<button type="button" data-jr="${n}">IP${n}</button>`).join('')}</div>`
     : ins.map((m) => SENSE_UI[m.id]
       ? `<label>${esc(SENSE_UI[m.id][0])} (${m.port.toUpperCase()}) <input type="range" min="0" max="100" value="${jr.level[m.port] ?? 0}" data-lvl="${m.port}"><output data-o="${m.port}"></output></label>`
-      : `<button type="button" class="hold" data-hold="${m.port[2]}">${m.id === 'touch' ? '☝ Touch the pad' : '👇 Press the button'} (${m.port.toUpperCase()}): hold it</button>`).join('') +
+      : `<button type="button" class="hold" data-hold="${m.port[2]}">${m.id === 'touch' ? `${ic('touch')}Touch the pad` : `${ic('press')}Press the button`} (${m.port.toUpperCase()}): hold it</button>`).join('') +
       (item.colours ? `<div class="row-btns">${['red', 'green', 'yellow'].map((c) => `<button type="button" data-tint="${c}">${c[0].toUpperCase() + c.slice(1)} LED</button>`).join('')}</div>` : '');
   return `<div class="gasbox jrbox touchbox"><h3 class="jrh">Try it</h3><div class="row-btns"><button type="button" data-jr="power"></button></div>${ctl}
     <table class="truth jrt"><tr><th></th><th>1</th><th>2</th><th>3</th><th>4</th></tr><tr><td>IP</td>${'<td></td>'.repeat(4)}</tr><tr><td>OP · LED</td>${'<td></td>'.repeat(4)}</tr></table>
@@ -975,6 +1088,81 @@ function focusJr(name, k, info) {
   return true;
 }
 
+// --- Robo Coders ESP32 board: an 18650 in the box, a Type-C charger + 5 V booster and a slide switch on the side, L293D on
+// D19/D21 (left motor) and D23/D22 (right motor). rcBoard / rcBattery (sensors.js) are the logic; the clock runs 120× here ----------
+const rc = { on: false, usb: false, pct: 60, pins: { 19: 0, 21: 0, 22: 0, 23: 0 }, inside: false, kit: [] };
+const RC_X = 120;
+// D19 D21 D23 D22. ponytail: "forward" = IN1 and IN3 HIGH; which way a wheel really turns depends on how the motor leads are soldered (TODO confirm)
+const RC_DRIVE = { Forward: [1, 0, 1, 0], Back: [0, 1, 0, 1], Left: [0, 1, 1, 0], Right: [1, 0, 0, 1], Stop: [0, 0, 0, 0] };
+const RC_TXT = { 1: 'turning forward ⟳', '-1': 'turning backward ⟲', 0: 'free (no power)', brake: 'stopped (fast stop)' };
+const rcTurning = (r) => [r.left, r.right].filter((v) => v === 1 || v === -1).length;
+const hm = (h) => (h >= 1 ? `${Math.floor(h)} h ${Math.round((h % 1) * 60)} min` : `${Math.max(1, Math.round(h * 60))} min`);
+setInterval(() => { // the battery charges and drains while the board page is open
+  if (!item?.rc || !sensorNode) return;
+  const r = rcBoard(rc), before = rc.pct;
+  rc.pct = rcBattery(rc.pct, 0.5 * RC_X, { on: r.rail, usb: rc.usb, motors: rcTurning(r) });
+  if (rc.pct !== before || (before > 0 && rc.pct === 0)) rcUpdate();
+}, 500);
+function rcCard() {
+  return `<div class="gasbox rcbox"><h3 class="jrh">Try it</h3>
+    <div class="row-btns"><button type="button" data-rc="on"></button><button type="button" data-rc="usb"></button><button type="button" data-rc="inside"></button></div>
+    <div class="ao" title="Battery charge"><i></i></div><p class="small rcbat"></p>
+    <p class="small muted">Motor pins: click to set HIGH or LOW, or pick a move.</p>
+    <div class="row-btns">${[19, 21, 23, 22].map((g) => `<button type="button" data-pin="${g}">D${g}</button>`).join('')}</div>
+    <div class="row-btns">${Object.keys(RC_DRIVE).map((k) => `<button type="button" data-drive="${k}">${k}</button>`).join('')}</div>
+    <p class="read small"></p></div>`;
+}
+function rcUpdate() {
+  if (!item?.rc) return;
+  const r = rcBoard(rc), node = sensorNode;
+  if (node) {
+    stage.move(node, 'rc_board_switch_knob', [0, 0, rc.on ? -3.2 : 0]);              // slides along the wall
+    stage.glow(node, 'rc_board_led_chg', r.charging, 0xff2a1a, 'anchor_rc_board_led_chg', 6);
+    stage.glow(node, 'rc_board_led_full', r.full, 0x3a7bff, 'anchor_rc_board_led_full', 6);
+    if (espNode) stage.glow(espNode, 'esp32_led_power', r.rail || usbPlugged, 0xff3020, 'anchor_esp32_led_power', 6);
+    node.traverse((o) => { // See inside: the printed box goes clear and the PCB lid half-clear, so the cells, charger and wires show
+      const a = o.material?.name === 'pla_black' ? 0.16 : o.name === 'rc_board_pcb' ? 0.35 : 0;
+      if (!a) return;
+      if (!o.userData.own) { o.material = o.material.clone(); o.userData.own = true; }
+      Object.assign(o.material, { transparent: rc.inside, opacity: rc.inside ? a : 1, depthWrite: !rc.inside });
+    });
+  }
+  for (const m of rc.kit) { const st = m.port === 'motor_l' ? r.left : r.right; stage.spin(m.root, 'tt_motor_shaft', st === 1 || st === -1 ? st : 0); }
+  const draw = rcDrawMa(rc.pct, r.rail && !rc.usb, rcTurning(r));
+  const status = r.full ? 'Full: the blue LED is on. You can unplug the charger.'
+    : r.charging ? `Charging: the red LED is on. About ${hm(((100 - rc.pct) / 100) * RC_CELL_MAH / 1000)} to full.`
+      : !rc.pct ? 'Battery empty: the booster has switched off. Plug in the Type-C charger.'
+        : r.rail ? `Running on the battery: about ${hm(((rc.pct / 100) * RC_CELL_MAH) / draw)} left at this load.` : 'Switched off: the battery only loses charge when the board is on.';
+  for (const box of document.querySelectorAll('.rcbox')) {
+    const b = (k) => box.querySelector(`[data-rc="${k}"]`);
+    b('on').textContent = rc.on ? 'Switch is ON: switch off' : 'Switch is OFF: switch on'; b('on').setAttribute('aria-pressed', String(rc.on));
+    b('usb').textContent = rc.usb ? 'Unplug the charger' : 'Plug in the Type-C charger'; b('usb').setAttribute('aria-pressed', String(rc.usb));
+    b('inside').textContent = rc.inside ? 'Close the box' : 'See inside the box'; b('inside').setAttribute('aria-pressed', String(rc.inside));
+    box.querySelectorAll('[data-pin]').forEach((p) => { p.setAttribute('aria-pressed', String(!!rc.pins[p.dataset.pin])); p.textContent = `D${p.dataset.pin} ${rc.pins[p.dataset.pin] ? 'HIGH' : 'LOW'}`; });
+    Object.assign(box.querySelector('.ao i').style, { width: `${rc.pct}%`, background: rc.pct < 20 ? '#e0562a' : '#2fb35a' });
+    box.querySelector('.rcbat').innerHTML = `Battery <b>${Math.round(rc.pct)} %</b> · ${cellVolts(rc.pct).toFixed(2)} V · ${esc(status)} <span class="muted">(clock sped up ${RC_X}×)</span>`;
+    box.querySelector('.read').innerHTML = !r.rail ? 'No 5 V: the ESP32 and the L293D are off, so both motors are free.'
+      : `Left motor (D19 · D21): <b>${RC_TXT[r.left]}</b> · Right motor (D23 · D22): <b>${RC_TXT[r.right]}</b>`;
+  }
+}
+function rcSet(o) {
+  const plug = 'usb' in o && o.usb !== rc.usb;
+  Object.assign(rc, o);
+  if (plug && sensorNode) stage.usbCable(sensorNode, rc.usb, 'anchor_rc_board_typec', -Math.PI / 2, [8.2, 2.4]);
+  rcUpdate();
+}
+function rcWire(root = document) {
+  root.querySelectorAll('.rcbox [data-rc]').forEach((b) => b.addEventListener('click', () => rcSet({ [b.dataset.rc]: !rc[b.dataset.rc] })));
+  root.querySelectorAll('.rcbox [data-pin]').forEach((b) => b.addEventListener('click', () => { rc.pins[b.dataset.pin] ^= 1; rcUpdate(); }));
+  root.querySelectorAll('.rcbox [data-drive]').forEach((b) => b.addEventListener('click', () => { [19, 21, 23, 22].forEach((g, i) => { rc.pins[g] = RC_DRIVE[b.dataset.drive][i]; }); rcUpdate(); }));
+}
+function focusRc(name, k, info) { // clicking the switch slides it; clicking the Type-C jack plugs the charger in or out
+  if (k === 'switch') rcSet({ on: !rc.on });
+  if (k === 'typec') rcSet({ usb: !rc.usb });
+  stage.focus(sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_rc_board_${SENSORS.rc_board.anchor[k] || k}`) || undefined, html: `<p>${esc(info[1])}</p>` });
+  return true;
+}
+
 // --- servo page: set the angle (the horn turns), sweep 0 ↔ 180°, and see the 50 Hz pulse that asks for it ----------------------
 const sv = { deg: 90, sweep: 0, dir: 1 };
 function servoUpdate() {
@@ -985,7 +1173,7 @@ function servoUpdate() {
   const ms = servoPulseMs(sv.deg);
   box.querySelector('[data-k="deg"]').value = sv.deg;
   box.querySelector('[data-o="deg"]').textContent = `${sv.deg}°`;
-  box.querySelector('[data-a="sweep"]').textContent = sv.sweep ? '■ Stop sweep' : '↔ Sweep 0–180°';
+  box.querySelector('[data-a="sweep"]').innerHTML = sv.sweep ? `${ic('stop')}Stop sweep` : `${ic('sweep')}Sweep 0–180°`;
   const w = (ms / 20) * 170; // 20 ms period drawn 170 px wide
   box.querySelector('.pw').setAttribute('points', `10,26 10,6 ${10 + w},6 ${10 + w},26 180,26 180,6 ${180 + Math.min(w, 18)},6`);
   box.querySelector('.read').innerHTML = `servo.write(${sv.deg}) → a <b>${ms.toFixed(2)} ms</b> pulse every 20 ms (50 Hz)`;
@@ -1054,7 +1242,7 @@ let lamp = null, line = null; // line: the line-follower tape (line.js)
 const DESK_MOTORS = ['motor_l1', 'motor_l2', 'motor_r1', 'motor_r2'].map((port) => ({ id: 'tt_motor', port })); // circuit step: the 4 motors on the desk
 /** circuit step: each project's parts sit where they will go on the car. Sensors on the front edge (-z), battery at the rear; the motors already sit at their corners */
 const deskSpot = (m) => (m.id === 'tt_motor' ? { z: /1$/.test(m.port) ? -58 : 58 } : { ultrasonic: { edge: 'front', x: 0 }, button: { edge: 'rear', x: 45 }, ir: { edge: 'front', x: m.port === 'd36' ? -24 : 24 }, battery: { edge: 'rear', x: -30 } }[m.id]); // as on the car: motors CN6 / CN7 at the front corners, CN19 / CN8 at the back; battery rear-left, push button rear-right
-function deskFront(kit) { // "▲ Front of the car" on the desk, ahead of the front-most part (measured at rest: the assembly may be flying them in)
+function deskFront(kit) { // the "Front of the car" arrow on the desk, ahead of the front-most part (measured at rest: the assembly may be flying them in)
   let z = 0;
   const reach = (r) => { kit.group.updateMatrixWorld(true); r.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); z = Math.min(z, o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).min.z); } }); };
   reach(kit.base);
@@ -1071,27 +1259,27 @@ const goNext = (nx) => `<button type="button" class="go" data-go="lesson"><span>
 /** the bar on top of the stage in a book: a car lesson's Circuit → Chassis → Drive with Next, or "Lesson n of N" with Next lesson */
 function renderPhases() {
   const nav = $('#phases'), id = mode === 'build' ? buildFor : mode === 'lessons' && item && !item.part ? item.id : item?.kitbox && item.id;
-  const L = lvl ? lessonList() : [], li = L.findIndex((l) => l.id === id), lesson = L[li], nx = L[li + 1];
+  const L = lvl && !listBuild ? lessonList() : [], li = L.findIndex((l) => l.id === id), lesson = L[li], nx = L[li + 1]; // Build pages link back to their lesson instead
   nav.hidden = !lesson;
   if (!lesson) return;
   let html;
   if (lesson.chassis) {
     const now = PHASES.findIndex(([k]) => k === (mode === 'build' ? 'chassis' : item.phase)), fin = phasesDone(id);
     html = PHASES.map(([k, t, sub], i) => `<button type="button" data-ph="${k}" class="${i === now ? 'now' : fin.has(k) ? 'done' : ''}"${i === now ? ' aria-current="step"' : ''}>`
-      + `<i>${i !== now && fin.has(k) ? '✓' : i + 1}</i><span><b>${t}</b><small>${sub}</small></span></button>`).join('')
+      + `<i>${i !== now && fin.has(k) ? ic('check') : i + 1}</i><span><b>${t}</b><small>${sub}</small></span></button>`).join('')
       + (now < 2 ? `<button type="button" class="go" data-go="${PHASES[now + 1][0]}"><span><small>When you're done</small><b>Next: ${PHASES[now + 1][1]}</b></span><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : goNext(nx));
   } else html = `<span class="where"><b>Lesson ${li + 1} of ${L.length}</b><small>${esc(lesson.cardTitle)}</small></span>${goNext(nx)}`;
   nav.innerHTML = html;
 }
 /** Next: finish this step (or lesson) and move on */
 function flowNext(to) {
-  const id = mode === 'build' ? buildFor : item.id, L = lessonList(), li = L.findIndex((l) => l.id === id);
+  const id = mode === 'build' ? buildFor : item.id, L = id === 'l3-chassis' ? lessonsOf() : lessonList(), li = id === 'l3-chassis' ? 0 : L.findIndex((l) => l.id === id); // the chassis Build leads into the first car lesson
   if (to === 'chassis') { markPhase(id, 'circuit'); return goPhase(id, 'chassis'); }
   if (to === 'drive') { markPhase(id, 'chassis'); return goPhase(id, 'drive'); }
   if (L[li]?.chassis) markPhase(id, 'drive');
   if (!done.has(id)) toggleDone(id);
   const nx = L[li + 1];
-  location.hash = nx ? `#/l${lvl}/${nx.chassisBuild ? 'build/parts' : 'lesson'}/${nx.id}` : `#/level/${lvl}`;
+  location.hash = nx ? `#/l${lvl}/${id === 'l3-chassis' ? 'lesson' : kindWord()}/${nx.id}` : `#/level/${lvl}`;
 }
 async function goPhase(id, ph) {
   if (ph === 'chassis') { // jump past the car steps already ticked (in Chassis assembly or another project)
@@ -1234,7 +1422,7 @@ function arenaTick() {
   a.trail?.add(cx, cz);
   const still = !a.motor[0] && !a.motor[1], bus = a.bus && busTick(a, p, s.centre, still);
   drawMap(a.ctx, A, p, a.car, { ray: d, trail: a.trail?.pts, stops: bus?.stops });
-  const arrow = (v) => `<i class="wh">${v > 0 ? '▲' : v < 0 ? '▼' : '■'}</i>`, dot = (on, t) => `<i class="ir${on ? ' on' : ''}">${t}</i>`, who = driveMode();
+  const arrow = (v) => `<i class="wh">${ic(v > 0 ? 'up' : v < 0 ? 'down' : 'stop')}</i>`, dot = (on, t) => `<i class="ir${on ? ' on' : ''}">${t}</i>`, who = driveMode();
   const lineL = A.track && onTape(...s.irL, A.track), lineR = A.track && onTape(...s.irR, A.track);
   const now = performance.now(); if (lineL) a.seenL = now; if (lineR) a.seenR = now; // the eye needs ~¼ s: a sensor flicking on and off 20× a second reads as lit
   const turned = Math.round((-p.th * 180) / Math.PI);
@@ -1391,7 +1579,7 @@ function sonarUpdate() {
   if (!box) return;
   box.querySelector('[data-k="cm"]').value = sonar.cm;
   box.querySelector('[data-o="cm"]').textContent = `${sonar.cm} cm`;
-  box.querySelector('[data-a="auto"]').textContent = sonar.auto ? '■ Stop' : '↻ Ping every ½ s';
+  box.querySelector('[data-a="auto"]').innerHTML = sonar.auto ? `${ic('stop')}Stop` : `${ic('repeat')}Ping every ½ s`;
   const us = sonar.last;
   box.querySelector('.echo').setAttribute('x2', 30 + (us ? Math.min(165, 165 * us / 23300) : 0));
   box.querySelector('.read').innerHTML = us == null ? 'Press Ping to measure.'
@@ -1415,7 +1603,7 @@ function focusSonar(name, k, info) {
   const s = SENSORS.ultrasonic, get = (n) => sensorNode.getObjectByName(`ultrasonic_${n}`);
   stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_ultrasonic_${s.anchor[k] || k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
     `<div class="gasbox sonarbox"><label>Wall distance <input type="range" min="2" max="200" value="${sonar.cm}" data-k="cm"><output data-o="cm"></output></label>` +
-    '<div class="row-btns"><button type="button" data-a="ping">📡 Ping</button><button type="button" data-a="auto"></button></div>' +
+    `<div class="row-btns"><button type="button" data-a="ping">${ic('ping')}Ping</button><button type="button" data-a="auto"></button></div>` +
     '<svg viewBox="0 0 200 44" class="bounce timing" aria-label="TRIG and ECHO timing"><text x="2" y="12">TRIG</text><text x="2" y="36">ECHO</text>' +
     '<polyline points="30,16 34,16 34,6 37,6 37,16 198,16" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="30" y1="30" x2="198" y2="30" stroke="#b9ad99" stroke-width="1.5"/>' +
     '<line class="echo" x1="30" y1="26" x2="30" y2="26" stroke="currentColor" stroke-width="8"/></svg><p class="read small"></p>' +
@@ -1451,7 +1639,7 @@ function btnUpdate() {
 function focusBtn(name, k, info) {
   const s = SENSORS.button, get = (n) => sensorNode.getObjectByName(`button_${n}`);
   stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_button_${s.anchor[k] || k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
-    '<div class="gasbox touchbox btnbox"><button type="button" class="hold" data-a="hold">👇 Press and hold</button><p class="read small"></p>' +
+    `<div class="gasbox touchbox btnbox"><button type="button" class="hold" data-a="hold">${ic('press')}Press and hold</button><p class="read small"></p>` +
     '<svg viewBox="0 0 200 30" class="bounce" aria-label="DO while the contacts settle"><polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" points="0,26 200,26"/></svg>' +
     '<p class="small muted">Contacts bounce for a few milliseconds when they meet or part (drawn above), so code waits ~20 ms (debounce) before trusting a change.</p></div>' : '') });
   const box = document.querySelector('.btnbox');
@@ -1473,14 +1661,14 @@ function dhtUpdate() {
   for (const k of ['t', 'rh']) { box.querySelector(`[data-k="${k}"]`).value = dht[k]; box.querySelector(`[data-o="${k}"]`).textContent = `${Math.round(dht[k])} ${k === 't' ? '°C' : '%'}`; }
   const f = dht11Frame(dht.t, dht.rh), names = ['RH', 'RH .', 'T', 'T .', 'sum'];
   box.querySelector('.frame').innerHTML = f.map((b, i) => `<span><small>${names[i]}</small><code>${b.toString(2).padStart(8, '0')}</code><small>${b}</small></span>`).join('');
-  box.querySelector('.read').innerHTML = `Reads <b>${Math.round(dht.t)} °C</b> and <b>${Math.round(dht.rh)} %RH</b>. Checksum ${f[0]} + ${f[1]} + ${f[2]} + ${f[3]} = ${f[4]} ✓`;
+  box.querySelector('.read').innerHTML = `Reads <b>${Math.round(dht.t)} °C</b> and <b>${Math.round(dht.rh)} %RH</b>. Checksum ${f[0]} + ${f[1]} + ${f[2]} + ${f[3]} = ${f[4]}, so the reading is good.`;
 }
 function focusDht(name, k, info) {
   const s = SENSORS.dht11, get = (n) => sensorNode.getObjectByName(`dht11_${n}`);
   stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_dht11_${s.anchor[k] || k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
     '<div class="gasbox dhtbox"><label>Room <input type="range" min="0" max="50" value="26" data-k="t"><output data-o="t"></output></label>' +
     '<label>Humidity <input type="range" min="20" max="90" value="55" data-k="rh"><output data-o="rh"></output></label>' +
-    '<div class="row-btns"><button type="button" data-a="breath">😮‍💨 Breathe on it</button></div><div class="frame"></div><p class="read small"></p></div>' : '') });
+    `<div class="row-btns"><button type="button" data-a="breath">${ic('breath')}Breathe on it</button></div><div class="frame"></div><p class="read small"></p></div>` : '') });
   const box = document.querySelector('.dhtbox');
   if (box) {
     box.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => { clearInterval(dht.breath); dht[i.dataset.k] = +i.value; dhtUpdate(); }));
@@ -1508,7 +1696,7 @@ function ledUpdate() {
   if (!box) return;
   box.querySelectorAll('[data-tint]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tint === ledm.tint)));
   box.querySelector('[data-a="sw"]').textContent = ledm.on ? 'Switch off (DI LOW)' : 'Switch on (DI HIGH)';
-  box.querySelector('[data-a="blink"]').textContent = ledm.blink ? '■ Stop blinking' : '▶ Blink 1 s';
+  box.querySelector('[data-a="blink"]').innerHTML = ledm.blink ? `${ic('stop')}Stop blinking` : `${ic('play')}Blink 1 s`;
   box.querySelector('[data-o="duty"]').textContent = `${ledm.duty}`;
   const mA = ((3.3 - VF[ledm.tint]) / 1000) * 1000 * (ledm.duty / 255);
   box.querySelector('.read').innerHTML = `DI <b class="${ledm.on ? 'hi' : ''}">${ledm.on ? (ledm.duty < 255 ? `PWM ${Math.round(ledm.duty / 2.55)} %` : 'HIGH') : 'LOW'}</b> — ${ledm.on ? `about ${mA.toFixed(1)} mA through R1` : 'LED off'}`;
@@ -1569,9 +1757,9 @@ function playTune(i = 0) {
 function focusBuzzer(name, k, info) {
   const s = SENSORS.buzzer, get = (n) => sensorNode.getObjectByName(`buzzer_${n}`);
   stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_buzzer_${s.anchor[k] || k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
-    `<div class="gasbox touchbox bzbox"><button type="button" class="hold" data-a="hold">🔊 Press and hold to beep</button>` +
+    `<div class="gasbox touchbox bzbox"><button type="button" class="hold" data-a="hold">${ic('speaker')}Press and hold to beep</button>` +
     `<label>Pitch <input type="range" min="200" max="4000" step="50" value="${bz.hz}" data-k="hz"><output data-o="hz"></output></label>` +
-    '<div class="row-btns"><button type="button" data-a="tune">♪ Play a tune</button></div><p class="read small"></p></div>' : '') });
+    `<div class="row-btns"><button type="button" data-a="tune">${ic('note')}Play a tune</button></div><p class="read small"></p></div>` : '') });
   const box = document.querySelector('.bzbox');
   if (box) {
     const hold = box.querySelector('[data-a="hold"]');
@@ -1593,7 +1781,7 @@ function lightsUpdate() {
   for (const c of Object.keys(tl.on)) stage.glow(sensorNode, `traffic_led_${c}`, !!tl.on[c], TL_COLOR[c], `anchor_traffic_${c}`, 9);
   const box = document.querySelector('.tlbox');
   if (!box) return;
-  box.querySelector('[data-a="cycle"]').textContent = tl.cycle ? '■ Stop cycle' : '▶ Run traffic cycle';
+  box.querySelector('[data-a="cycle"]').innerHTML = tl.cycle ? `${ic('stop')}Stop cycle` : `${ic('play')}Run traffic cycle`;
   box.querySelector('.read').innerHTML = ['red', 'yellow', 'green'].map((c) => `${c[0].toUpperCase()} <b class="${tl.on[c] ? 'hi' : ''}">${tl.on[c] ? 'HIGH' : 'LOW'}</b>`).join(' · ');
 }
 function tlStep() {
@@ -1647,7 +1835,7 @@ function touchUpdate() {
   stage.glow(sensorNode, 'touch_led', !!touchOut, 0xffd21a, 'anchor_touch_led', 6);
   stage.glow(sensorNode, 'touch_pad', touching, 0x6fb6ff, 'anchor_touch_pad', 34);
   ['j1', 'j2'].forEach((j, i) => { const o = sensorNode.getObjectByName(`touch_${j}_solder`); if (o) o.visible = !!(i ? ttp.ahlb : ttp.tog); });
-  const box = document.querySelector('.touchbox');
+  const box = document.querySelector('.ttpbox');
   if (!box) return;
   box.querySelector('[data-j="tog"]').checked = !!ttp.tog;
   box.querySelector('[data-j="ahlb"]').checked = !!ttp.ahlb;
@@ -1659,10 +1847,10 @@ function focusTouch(name, k, info) {
   if (k === 'j1' || k === 'j2') { ttp.q = 0; ttp.last = false; }
   const s = SENSORS.touch, get = (n) => sensorNode.getObjectByName(`touch_${n}`);
   stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_touch_${k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
-    `<div class="gasbox touchbox"><button type="button" class="hold" data-a="hold">✋ Press and hold to touch the pad</button>` +
+    `<div class="gasbox touchbox ttpbox"><button type="button" class="hold" data-a="hold">${ic('touch')}Press and hold to touch the pad</button>` +
     `<label class="chk"><input type="checkbox" data-j="tog"> J1 closed · toggle mode</label><label class="chk"><input type="checkbox" data-j="ahlb"> J2 closed · active LOW</label>` +
     `<p class="read small"></p><p class="small muted">You can also press the pad on the 3D board.</p></div>` : '') });
-  const box = document.querySelector('.touchbox');
+  const box = document.querySelector('.ttpbox');
   if (box) {
     const hold = box.querySelector('[data-a="hold"]');
     hold.addEventListener('pointerdown', (e) => { hold.setPointerCapture(e.pointerId); touchPress(true); });
@@ -1675,26 +1863,365 @@ function focusTouch(name, k, info) {
 
 // --- lesson assembly: modules go in one by one, then the upload procedure, then the program runs ---
 let assembly = null;
+// wiring missions ("Wire it yourself"): each module lands beside the board and waits until the student clicks its port
+let wireKit = null, wirePort = null, whys = []; // kit being wired, the glowing target [board, mesh], why line per wired step
+const wireSelf = () => store.get('wireMode', 'self') === 'self';
+const wireBoard = () => (item.jr ? wireKit?.base.getObjectByName('jr_board') : baseNode);
+const wireKind = () => (item.jr ? 'jr' : 'base');
+function targetGlow(on, color = 0x2fd27a) { if (wirePort) stage.glow(wirePort[0], wirePort[1], on, color, wirePort[1], 20); }
+/** the build is wired and waits for Run: point at the code card */
+function codeWait() {
+  guideTask();
+  const c = $('#code-card'); c.classList.add('pulse'); setTimeout(() => c.classList.remove('pulse'), 1600);
+  c.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+}
+function stepNow(i) {
+  const n = wireKit?.modules.length ?? 0;
+  document.body.classList.toggle('build-code', listBuild && !item.jr && !item.rcLesson && !!assembly && (i < 0 ? assembly.done() : i >= n)); // Build: the code card once it's wired
+  document.querySelectorAll('.steps.live li').forEach((li) => li.classList.toggle('now', +li.dataset.i === i));
+  meter();
+  if (guided()) guideStep(i);
+  if (assembly?.waiting < 0) { targetGlow(false); wirePort = null; dropAway(); }
+  if (framed && (i < 0 || i >= (wireKit?.modules.length ?? 0))) { framed = false; stage.goHome(); } // all wired: back to the whole kit
+}
+function wireWait(i, from = null) {
+  const m = wireKit.modules[i], pre = item.jr ? 'jr_board' : 'base', label = item.jr && m.id !== 'battery' ? jrName(m) : moduleName(m);
+  if (guided()) { // the right cable first (picked off the desk or in the panel), then the port lights up (a servo has its own lead)
+    if (guide.on && !cablePins(m)) guide.cableFor = i;
+    guideTask();
+    if (guide.cableFor !== i) { if (guide.on && !tray && !trayBusy) { tray = stage.cableTray(m); framed = true; } return; }
+  }
+  wirePort = [wireBoard(), `${pre}_${m.port}`];
+  targetGlow(true);
+  stage.showTip(`<b>${esc(label)}</b><small>drag the plug into the glowing port, or click the port</small>`);
+  const start = Object.values(m.wires || {})[0]?.curve.getPoint(0); // where the cable leaves the module
+  dropAway();
+  const onDrop = (p) => {
+    const a = stage.nearestAnchor(wireBoard(), `anchor_${pre}_`, p, 0.02), port = a && portFromNode(a.slice(7));
+    if (!port) { stage.showTip('<b>Drop it on a port</b><small>let go of the plug right over a port on the board</small>'); return wireDragNow?.reset(); }
+    if (!plugIn(i, port)) wireDragNow?.reset();
+  };
+  wireDragNow = (cablePins(m) && stage.looseCable(m, from, onDrop)) || (start && stage.wireDrag(start, stage.find(wireBoard(), `anchor_${pre}_${m.port}_pin1`) || wireBoard(), 0xe8781c, onDrop)) || null;
+}
+let wireDragNow = null; // the loose plug the student drags now
+let tray = null, trayBusy = false, framed = false, picker = null; // the 2/3/4-pin cables on the desk; a pick playing; the camera is in close on a part
+function dropAway() { wireDragNow?.dispose(); wireDragNow = null; tray?.dispose(); tray = null; picker?.dispose(); picker = null; }
+/** a click on the board while a module waits: the right port plugs it in, a wrong one explains why not */
+function wireClick(name) {
+  if (item?.rcLesson) return rcClick(name);
+  const i = assembly?.waiting ?? -1, port = i >= 0 && portFromNode(name);
+  if (!port) return false;
+  plugIn(i, port);
+  return true;
+}
+/** module i into `port` (dragged or clicked): the right port seats the plug, a wrong one flashes and explains. true when it went in */
+function plugIn(i, port) {
+  const m = wireKit.modules[i], hint = guided() && guide.cableFor !== i ? (guide.on ? 'Pick its cable first, on the desk.' : 'Press Start building first.') : portHint(m, port, wireKind());
+  if (hint) {
+    const pre = item.jr ? 'jr_board' : 'base', board = wireBoard();
+    stage.glow(board, `${pre}_${port}`, true, 0xe5483b, `${pre}_${port}`, 20);
+    setTimeout(() => { if (wirePort?.[1] !== `${pre}_${port}`) stage.glow(board, `${pre}_${port}`, false); }, 700);
+    stage.showTip(`<b>Not that port</b><small>${esc(hint)}</small>`);
+    sfx.locked();
+    return false;
+  }
+  targetGlow(false); wirePort = null; stage.showTip('');
+  const d = wireDragNow; wireDragNow = null;
+  whys[i] = whyLine(m, wireKind());
+  const seated = () => {
+    const ok = assembly.place(i, true); // the real cable takes over from the loose one
+    d?.dispose();
+    if (!ok) return;
+    sfx.move();
+    document.querySelector(`.steps.live li[data-i="${i}"]`)?.insertAdjacentHTML('beforeend', `<small class="why">${esc(whys[i])}</small>`);
+  };
+  if (d?.seat) d.seat().then(seated); else seated(); // a loose JST plug presses into the port first
+  return true;
+}
+// ESP32 Board kit: one jumper per step, behind the same face as createAssembly (waiting/place/auto/skip/seek/done)
+let rcNode = null, rcWires = [];
+function rcAssembly(wires) {
+  const st = { step: -2, manual: guided() || wireSelf(), waiting: -1 };
+  let gen = 0; // bumps on seek/skip so a growing wire stops
+  const at = (i) => { st.step = i < wires.length ? i : -1; stepNow(st.step); if (i < wires.length) st.manual ? ((st.waiting = i), rcWait(i)) : grow(i); };
+  function grow(i) {
+    const g = ++gen, t0 = performance.now();
+    st.waiting = -1; targetGlow(false); wirePort = null;
+    const f = (now) => { if (g !== gen) return; const k = Math.min(1, (now - t0) / 450); wires[i].jumper.grow(k); if (k < 1) requestAnimationFrame(f); else at(i + 1); };
+    requestAnimationFrame(f);
+  }
+  return { st, get waiting() { return st.waiting; },
+    place(i, instant) { if (st.waiting !== i) return false; if (instant) { st.waiting = -1; targetGlow(false); wirePort = null; wires[i].jumper.grow(1); at(i + 1); } else grow(i); return true; },
+    auto() { st.manual = false; if (st.waiting >= 0) grow(st.waiting); },
+    skip() { gen++; wires.forEach((w) => w.jumper.grow(1)); st.waiting = -1; targetGlow(false); wirePort = null; st.step = -1; stepNow(-1); },
+    seek(i) { gen++; wires.forEach((w, j) => w.jumper.grow(j < i ? 1 : 0)); at(i); },
+    stop() { gen++; },
+    done: () => st.step === -1 && st.waiting < 0 };
+}
+const RC_ROLE = { sig: 'inner pin', gnd: 'GND, middle pin', '5v': '+5V, outer pin' };
+function rcWait(i) {
+  const w = rcWires[i];
+  const choosing = guided() && guide.cableFor !== i; // guided: say which pin it goes to (a label over the column, or the panel)
+  if (guided()) { guideTask(); if (choosing && !guide.on) return; }
+  stage.highlight(w.mod.root);
+  wirePort = [rcNode, `rc_board_hdr_${w.col}`];
+  targetGlow(true);
+  stage.showTip(choosing ? ''
+    : `<b>${esc(w.mod.name)} ${esc(w.label)}</b><small>drag the wire onto the ${w.role === 'sig' ? esc(w.col.toUpperCase()) : 'glowing'} column, ${RC_ROLE[w.role]}</small>`);
+  dropAway();
+  if (choosing) { picker = stage.pinPicker(rcNode, w.col, w.mod); framed = true; }
+  wireDragNow = stage.wireDrag(stage.find(w.mod.root, `anchor_${w.mod.model}_${w.pin}`) || w.mod.root, stage.rcPins(rcNode, w.col)[w.role], w.role === '5v' ? 0xd63a1f : w.role === 'gnd' ? 0x1c1c1c : 0xe8781c, (p) => {
+    const role = picker?.near();
+    if (role) return pickRole(role); // dropped on a pin label: that's the choice
+    if (guided() && guide.cableFor !== i) { stage.showTip('<b>Drop it on a pin label</b><small>let go over Signal, GND or +5V above the glowing column</small>'); return wireDragNow?.reset(); }
+    const pin = stage.rcNearest(rcNode, p, 0.008); // the column it landed on; the pin itself was chosen first (pins are 2.54 mm apart: too fine to aim)
+    if (!pin) { stage.showTip('<b>Drop it on a column</b><small>let go right over the header pins</small>'); return wireDragNow?.reset(); }
+    if (!rcPlug(i, { col: pin.col, role: guide.cableFor === i ? w.role : pin.role })) wireDragNow?.reset();
+  }, true);
+}
+/** a click on an rc_board column while a wire waits: the pin nearest the click is the one picked */
+function rcClick(name) {
+  const i = assembly?.waiting ?? -1, col = i >= 0 && /^rc_board_hdr_([a-z0-9]+)$/.exec(name)?.[1];
+  if (!col) return false;
+  const w = rcWires[i], pins = stage.rcPins(rcNode, col), at = stage.hitPoint();
+  const role = at ? Object.keys(pins).reduce((a, r) => (pins[r].distanceTo(at) < pins[a].distanceTo(at) ? r : a), 'gnd') : 'sig';
+  rcPlug(i, { role, col });
+  return true;
+}
+/** wire i onto pin { col, role } (dragged or clicked): true when it was the right pin */
+function rcPlug(i, { role, col }) {
+  const w = rcWires[i], hint = guided() && guide.cableFor !== i ? (guide.on ? 'Pick its pin first: click a label over the glowing column.' : 'Press Start building first.') : rcHint(w, { role, col });
+  if (hint) { stage.showTip(`<b>Not that pin</b><small>${esc(hint)}</small>`); sfx.locked(); return false; }
+  whys[i] = rcWhy(w); stage.showTip('');
+  const d = wireDragNow; wireDragNow = null; dropAway();
+  const on = () => {
+    const ok = assembly.place(i, true); d?.dispose();
+    if (!ok) return;
+    sfx.move();
+    document.querySelector(`.steps.live li[data-i="${i}"]`)?.insertAdjacentHTML('beforeend', `<small class="why">${esc(whys[i])}</small>`);
+  };
+  if (d?.seat) d.seat(stage.rcPins(rcNode, col)[role]).then(on); else on(); // the jumper end is pressed onto its pin first
+  return true;
+}
+// --- Lessons ↔ Build: a lesson shows its circuit and sends you to Build; Build has its own panel ---
+const plugLine = (m) => (item.jr ? `${m.id === 'battery' ? moduleName(m) : jrName(m)} into ${JR_PORT[m.port]}` : `${moduleName(m)} into ${portName(m.port)}, ${cablePins(m) ? `${cablePins(m)}-pin cable` : 'its own lead'}`);
+/** Overview of a lesson with parts: what plugs in where, and the way to wire it by hand */
+function circuitBox() {
+  if (item.part || item.scratch || listBuild || !(item.kit?.length || item.chassis)) return '';
+  const mods = item.jr ? jrWithBattery(item.kit) : withBattery(item.kit);
+  return `<div class="circ"><h4>The circuit</h4><ul>${mods.map((m) => `<li>${esc(plugLine(m))}</li>`).join('')}${item.chassis ? '<li>4 BO motors into LEFT MOTOR and RIGHT MOTOR, 2-pin cables</li>' : ''}</ul>` +
+    `<a class="asm-go" href="#/${pfx()}build/${item.id}-build">${ic('hand')}Wire it yourself in Build</a></div>`;
+}
+// --- guided build (every kit), modelled on robotics-lab's missions + assembly and matched to our kits: Start → for each
+// connection make the hands-on choice (which JST cable; for the ESP32 Board kit which pin a jumper goes to) → click the
+// glowing target → finished, with your time and best time ---
+const guided = () => listBuild && !!item && !item.part && (lvl > 0 || kitJr || !!item.rcLesson);
+let guide = {}, guideClock = 0;
+function guideReset() { clearInterval(guideClock); ask(null); guide = { on: false, cableFor: -1, t0: 0, done: false, helped: false, sec: 0, best: 0 }; }
+const COUNT = ['no', 'one', 'two', 'three'];
+/** what a part's cable wires carry: 2 = power; otherwise GND (+ VCC when a pin is left) and the port's signals (Jr. ports: one) */
+const wiresOf = (m) => { const n = cablePins(m) || 3, s = PORTS[m.port] ? Object.keys(PORTS[m.port].pins).length : n - 2; return n === 2 ? '+ and −' : `GND${s < n - 1 ? ', VCC' : ''} and ${COUNT[s]} signal${s === 1 ? '' : 's'}`; };
+const rgyOrder = () => Object.entries(PORTS.rgy.pins).sort((a, b) => b[0] - a[0]).map(([, g]) => `${PORTS.rgy.roles[g]} D${g}`).join(', '); // R, Y, G as on the board
+const OUT_PORTS = ['d13', 'd23', 'd32', 'd33'], IN_ONLY = ['d34', 'd35', 'd36', 'd39'];
+const partName = (m) => (item.jr && m.id !== 'battery' ? jrName(m) : moduleName(m));
+const portLabel = (m) => (item.jr ? JR_PORT[m.port] : portName(m.port));
+/** 2–3 things this build teaches, read off its parts */
+function learnPoints(mods) {
+  if (item.rcLesson) return ['Every module pin gets its own jumper wire, from the pin to the board', 'Each board column has three pins: the signal (inner), GND (middle) and +5V (outer)', 'D19, D21, D22 and D23 also drive the motors, so this project keeps off them'];
+  const sizes = [...new Set(mods.map((m) => cablePins(m)).filter(Boolean))].sort(), cable = `Which JST cable each part takes (${sizes.map((n) => `${n}-pin`).join(', ')}): one wire for every pin on the part`;
+  if (item.jr) return [cable, mods.some((m) => /^op/.test(m.port)) ? 'Inputs go in the bottom row (IP1–IP4), outputs in the top row (OP1–OP4), and IP1 switches OP1' : 'Inputs go in the bottom row: IP1 to IP4',
+    mods.some((m) => m.id === 'tt_motor') ? 'Motors go on LEFT MOTOR (CN2) and RIGHT MOTOR (CN1)' : 'The battery plugs into BAT (CN3), and SW1 switches the board on'];
+  return [
+    cable,
+    mods.some((m) => m.port === 'ultrasonic') && `The ultrasonic sensor needs two signals: TRIG on D${PORTS.ultrasonic.pins[3]}, ECHO on D${PORTS.ultrasonic.pins[2]}`,
+    mods.some((m) => m.port === 'i2c') && `The I2C port carries SDA on D${PORTS.i2c.pins[1]} and SCL on D${PORTS.i2c.pins[2]}`,
+    mods.some((m) => m.port === 'rgy') && `One 4-pin cable carries three signals to the RGY port: ${rgyOrder()}`,
+    mods.some((m) => m.id === 'tt_motor') && 'Motors plug into the LEFT and RIGHT MOTOR ports: the TB6612 driver gives them the current a pin can\'t',
+    mods.some((m) => OUT_PORTS.includes(m.port)) && 'Outputs go on ports that can drive a pin: D13, D23, D32, D33',
+    mods.some((m) => IN_ONLY.includes(m.port)) && 'Inputs can use the input-only ports: D34, D35, D36, D39',
+    'The battery plugs into BAT, and SW1 switches the whole board on',
+  ].filter(Boolean).slice(0, 3);
+}
+/** the parts in the order the scene wires them (a car's circuit has its 4 motors on the desk too) */
+const guideParts = () => (item.rcLesson ? item.kit : item.jr ? jrWithBattery(item.kit) : withBattery(item.chassis ? [...item.kit, ...DESK_MOTORS] : item.kit));
+function renderGuide(el) {
+  const mods = guideParts(), list = lessonList(), next = list[list.findIndex((l) => l.id === item.id) + 1];
+  const intro = item.buildOf ? `Plug ${mods.length} parts into the ${item.jr ? 'Jr. board' : 'base board'}, then switch it on. ${item.jr ? 'The craft and the project are in the lesson.' : 'The program comes in the lesson.'}` : item.lede;
+  const head = `<header class="bh"><h2>${esc(item.heading)}</h2><p>${esc(intro)}</p></header>`;
+  const need = `<h4>You'll need</h4><ul class="bneed">${mods.map((m) => `<li>${esc(item.rcLesson ? `${m.name}: ${m.jumpers.length} jumper wires` : plugLine(m))}</li>`).join('')}</ul>`;
+  const best = store.get(`buildBest:${item.id}`, 0);
+  if (!guide.on) {
+    el.innerHTML = head + `<div class="gcard"><h4>You'll learn</h4><ul>${learnPoints(mods).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` +
+      `<button class="gbtn" data-guide="start">Start building</button>${best ? `<small>Your best: ${clock(best)}</small>` : ''}</div>` + need;
+    return;
+  }
+  if (guide.done) {
+    el.innerHTML = head + doneCard(next) + (item.jr ? jrCard() : '');
+    if (item.jr) { jrWire(el); jrUpdate(); }
+    return;
+  }
+  const lines = item.rcLesson ? rcSteps(item)
+    : item.jr ? [...mods.map((m) => `Plug the ${partName(m)} into ${portLabel(m)}.`), ...jrSteps(item).slice(-JR_PROCEDURE.length)]
+    : [...mods.map((m) => `Connect the ${moduleName(m)} to the ${portName(m.port)} port.`), ...steps({ ...item, setup: false }).slice(-5)]; // the lesson's upload procedure: SW1 off, blocks, upload, SW1 on, run
+  el.innerHTML = head + `<div class="wm" role="img" aria-label="Connections made"></div><div class="gcard" id="gtask" aria-live="polite"></div>` +
+    `<div class="asm-bar"><button data-asm="auto">${ic('play')}Wire it for me</button><button data-asm="skip">Skip to working</button><span class="gclock" id="gclock"></span></div>` +
+    `<h4>Connections</h4><ol class="steps live">${lines.map((x, i) => `<li data-i="${i}"${assembly?.st.step === i ? ' class="now"' : ''}>${esc(x)}${whys[i] ? `<small class="why">${esc(whys[i])}</small>` : ''}</li>`).join('')}</ol>`;
+  meter(); guideTask();
+}
+// --- the finished build: how it went, what it's doing now, every connection you made, one thing to try ---
+const WIRE_HEX = { 2: ['#d63a1f', '#1c1c1c'], 3: ['#1c1c1c', '#d63a1f', '#e8781c'], 4: ['#1c1c1c', '#d63a1f', '#e8781c', '#e9b81c'], servo: ['#5a2a12', '#d02a1a', '#f08a1a'] }; // the kit's cable colours
+/** a cable drawn small: its strands in their real colours between two plugs */
+function cableSvg(colors) {
+  const h = 6 + colors.length * 7, y = (k) => 6.5 + k * 7, wire = (k) => `M12 ${y(k)} C40 ${y(k)} 56 ${y(k) + (k % 2 ? 3 : -3)} 84 ${y(k)}`;
+  return `<svg class="wc" viewBox="0 0 96 ${h}" aria-hidden="true">${colors.map((c, k) => `<path class="ins" d="${wire(k)}"/><path d="${wire(k)}" stroke="${c}"/>`).join('')}` +
+    `<rect x="0.5" y="1" width="12" height="${h - 2}" rx="2.5"/><rect x="83.5" y="1" width="12" height="${h - 2}" rx="2.5"/></svg>`; // insulation outline so black shows on navy
+}
+/** one thing to change and see, read off the program */
+function tryThis() {
+  if (item.jr || !item.blocks) return '';
+  const js = JSON.stringify(item.blocks.loop || []), w = js.match(/\["wait",(\d*\.?\d+)\]/g)?.map((x) => +x.match(/[\d.]+/)[0]).find((t) => t >= 0.5);
+  if (/\["read",34/.test(js)) return 'Press and hold the push button in the 3D view, then let go. The LED follows your finger.';
+  if (w) return `On the code card, change a wait from ${w} to ${w / 2} seconds and press Run. Everything goes twice as fast.`;
+  return '';
+}
+function doneCard(next) {
+  const rows = item.rcLesson
+    ? [...new Set(rcWires.map((w) => w.mod))].map((mod) => { // one row per part: an LED's two legs, a sensor's four pins
+      const ws = rcWires.filter((w) => w.mod === mod), cols = [...new Set(ws.map((w) => w.col.toUpperCase()))], PIN = { sig: 'signal', gnd: 'GND', '5v': '+5V' };
+      const where = ws.map((w) => `${w.label} on ${cols.length > 1 ? `${w.col.toUpperCase()} ` : 'the '}${PIN[w.role]} pin`).join(', ').replace(/^./, (c) => c.toUpperCase());
+      return { part: mod.name, colors: ws.map((w) => (w.role === '5v' ? '#d63a1f' : w.role === 'gnd' ? '#1c1c1c' : '#e8781c')), port: cols.join(', '),
+        pin: cols.length === 1 ? ws.map((w) => PIN[w.role]).join(' + ') : '', why: `${where}. ${ws.filter((w) => w.role === 'sig').map(rcWhy).join(' ')}`.trim() };
+    })
+    : (wireKit?.modules || []).map((m, i) => ({ part: partName(m), colors: m.id === 'servo' ? WIRE_HEX.servo : WIRE_HEX[cablePins(m) || 3], port: portLabel(m), why: whys[i] || whyLine(m, wireKind()) }));
+  const result = guide.helped ? 'Wired with help. Wire it yourself next time to set a best time.'
+    : `Wired by you in <b>${clock(guide.sec)}</b>. ${guide.best === guide.sec ? 'That\'s your best time yet.' : `Your best is <b>${clock(guide.best)}</b>.`}`;
+  const now = item.jr ? '' : running ? `<div class="gnow"><h5>Running now</h5><p>${esc(item.observation || 'Your program is running on the board.')}</p></div>`
+    : '<div class="gnow idle"><p>Press <b>Run</b> on the code card to start the program.</p></div>';
+  const t = tryThis(), title = (x) => esc(x.cardTitle.replace(/ · draft$/, ''));
+  const primary = item.buildOf ? `<a class="asm-go" href="#/${pfx()}lesson/${item.lessonId}">${item.jr ? 'Make the project in the lesson' : 'Code it in the lesson'}</a>`
+    : next ? `<a class="asm-go" href="#/${pfx()}build/${next.id}">Next build: ${title(next)}</a>` : '';
+  const second = item.buildOf && next ? `<a class="bn2" href="#/${pfx()}build/${next.id}">Next build: ${title(next)}</a>` : '';
+  return `<div class="gcard done"><h3 class="gdone">You built it</h3><p class="gres">${result}</p>${now}` +
+    `<h5>Your wiring</h5><ol class="gwire">${rows.map((r) => `<li><span class="gpart">${esc(r.part)}${r.end ? `<small>${esc(r.end)}</small>` : ''}</span>${cableSvg(r.colors)}` +
+      `<span class="gport">${esc(r.port)}${r.pin ? `<small>${esc(r.pin)}</small>` : ''}</span><p>${esc(r.why)}</p></li>`).join('')}</ol>` +
+    (t ? `<div class="gtry"><h5>Try this</h5><p>${esc(t)}</p></div>` : '') +
+    `<div class="bnext">${primary}${second}<button class="bn2" data-guide="again">Build again</button></div></div>`;
+}
+/** the card that says what to do right now */
+/** the question in the middle of the 3D view (the answers are in the scene); null hides it */
+function ask(head, q, how) {
+  const el = $('#ask');
+  if (!head) { el.hidden = true; return; }
+  if (!el.hidden && el.dataset.q === head + q) return; // same question: keep its note
+  el.dataset.q = head + q;
+  el.innerHTML = `<small>${esc(head)}</small><b>${esc(q)}</b><span>${esc(how)}</span><p class="gnote" id="gnote"></p>`;
+  el.hidden = false;
+}
+function guideTask() {
+  const box = $('#gtask');
+  if (!box || !assembly) return ask(null);
+  const i = assembly.waiting;
+  if (item.rcLesson) {
+    const w = rcWires[i], n = rcWires.length, title = w && `<h4>Wire ${i + 1} of ${n}: ${esc(w.mod.name)} ${esc(w.label)}</h4>`;
+    const asking = guide.on && w && i >= 0 && guide.cableFor !== i;
+    ask(asking && `Wire ${i + 1} of ${n} · ${w.mod.name} ${w.label}`, 'Which board pin does it go to?', 'Click Signal, GND or +5V over the glowing column.');
+    box.innerHTML = i < 0 || !w ? '<p>Pushing the wire on…</p>'
+      : guide.cableFor !== i ? `${title}<p>Answer on the 3D view: pick its pin over the glowing column.</p>`
+      : `${title}<p>Now drag the wire's end onto ${w.role === 'sig' ? `the inner pin of the <b>${esc(w.col.toUpperCase())}</b> column` : `the ${RC_ROLE[w.role]} of the glowing column`}.</p>`;
+    return;
+  }
+  const m = wireKit?.modules[i], n = wireKit?.modules.length || 0, title = m && `<h4>Part ${i + 1} of ${n}: ${esc(partName(m))}</h4>`;
+  ask(guide.on && m && i >= 0 && guide.cableFor !== i && `Part ${i + 1} of ${n} · ${partName(m)}`, 'Which cable does it take?', 'Click the right cable on the desk.');
+  box.innerHTML = i === n && n && !item.jr ? '<h4>Upload the code</h4><p>It\'s all wired. Check the blocks on the code card, then press <b>Run</b> to upload them. Watch the serial monitor.</p>'
+    : i < 0 || !m ? `<p>${assembly.st.step >= n ? (assembly.st.go ? 'Uploading and switching on…' : 'Switching the board on…') : 'Plugging it in…'}</p>`
+    : guide.cableFor !== i ? `${title}<p>Answer on the 3D view: pick the cable off the desk.</p>`
+    : `${title}<p>${cablePins(m) ? 'Now drag' : 'It has its own 3-wire lead. Drag'} the plug into the glowing <b>${esc(portLabel(m))}</b> port. You can also click the port.</p>`;
+}
+function pickCable(k) {
+  const i = assembly?.waiting ?? -1, m = wireKit?.modules[i];
+  if (!guide.on || !m || item.rcLesson) return;
+  const need = cablePins(m) || 3;
+  if (trayBusy) return;
+  if (k !== need) { tray?.wrong(k); sfx.locked(); const note = $('#gnote'); if (note) note.textContent = `Not that one. The ${partName(m)} has ${need} pins (${wiresOf(m)}), so it takes a ${need}-pin cable.`; return; }
+  sfx.move(); guide.cableFor = i;
+  if (!tray) return wireWait(i);
+  const t = tray; tray = null; trayBusy = true; guideTask();
+  t.pick(k).then((from) => { trayBusy = false; if (assembly?.waiting === i && guide.cableFor === i) { wireWait(i, from); sfx.move(); } }); // the cable goes into the module, then its other end waits for you
+}
+/** ESP32 Board kit: the student says which pin a jumper goes to before clicking it */
+function pickRole(r) {
+  const i = assembly?.waiting ?? -1, w = rcWires[i];
+  if (!guide.on || !w || !item.rcLesson) return;
+  if (r !== w.role) {
+    picker?.wrong(r); wireDragNow?.reset?.();
+    sfx.locked();
+    const note = $('#gnote');
+    if (note) note.textContent = w.role === '5v' ? `Not that one. ${w.label} is the ${w.mod.name}'s power: it goes to +5V, the outer pin of a column.`
+      : w.role === 'gnd' ? `Not that one. ${w.label} is the way back for the current: it goes to GND, the middle pin of a column.`
+      : `Not that one. ${w.label} carries a signal: it goes to the inner pin of the ${w.col.toUpperCase()} column, the pin the code uses.`;
+    return;
+  }
+  guide.cableFor = i; targetGlow(false);
+  rcPlug(i, { col: w.col, role: r }); // the right pin: the wire's end goes straight onto it
+}
+function guideAct(a) {
+  if (a === 'start') { guide.on = true; guide.t0 = performance.now(); guideClock = setInterval(() => { const c = $('#gclock'); if (c) c.innerHTML = `${ic('timer')}${clock(Math.round((performance.now() - guide.t0) / 1000))}`; }, 1000); }
+  if (a === 'again') { guideReset(); whys = []; if (item.rcLesson) { assembly = rcAssembly(rcWires); assembly.seek(0); } else startAssembly(wireKit); }
+  renderTab();
+  if (a === 'start' && assembly?.waiting >= 0) (item.rcLesson ? rcWait : wireWait)(assembly.waiting);
+}
+/** a step changed: when the last one is done, the build is finished */
+function guideStep(i) {
+  if (i >= 0 || !guide.on || guide.done || !assembly?.done()) return guideTask();
+  clearInterval(guideClock);
+  ask(null); guide.done = true; guide.sec = Math.round((performance.now() - guide.t0) / 1000);
+  guide.best = guide.helped ? 0 : bestTime(store, item.id, guide.sec);
+  if (!done.has(item.id)) toggleDone(item.id);
+  sfx.ok(); renderTab();
+}
+/** one cell per connection: filled once it's plugged in, ringed while it waits for you */
+function meter() {
+  const m = document.querySelector('.wm');
+  if (!m || !assembly) return;
+  const n = item.rcLesson ? rcWires.length : assembly.steps.filter((x) => x.mod).length, step = assembly.st.step;
+  const done = step < 0 ? (assembly.done() ? n : 0) : Math.min(step, n);
+  m.innerHTML = Array.from({ length: n }, (_, k) => `<i class="${k < done ? 'on' : k === done ? 'now' : ''}"></i>`).join('') + `<span>${done} of ${n} connected</span>`;
+}
+/** every step's why line at once ("Wire it for me", "Skip to working") */
+function fillWhys() { if (item.rcLesson) rcWires.forEach((w, i) => { whys[i] ||= rcWhy(w); }); else wireKit?.modules.forEach((m, i) => { whys[i] ||= whyLine(m, wireKind()); }); }
+/** the asm bar: self = wire it yourself (start over, manual), auto = wire it for me (from here, or replay when done), skip */
+function wireMode(a) {
+  if (a !== 'self') guide.helped = true;
+  if (a === 'skip') { assembly.skip(); fillWhys(); startSim(); }
+  else if (a === 'self') { store.set('wireMode', 'self'); whys = []; if (item.rcLesson) { assembly = rcAssembly(rcWires); assembly.seek(0); } else startAssembly(wireKit); }
+  else { store.set('wireMode', 'auto'); fillWhys(); assembly.st.manual = false; targetGlow(false); assembly.done() ? assembly.seek(0) : assembly.auto(); }
+  stage.showTip('');
+  renderTab();
+}
 function setPower(on) { basePower = on; if (baseNode) stage.move(baseNode, 'base_sw1_cap', [0, on ? -1.2 : 0, 0]); powerLed(); }
 function startAssembly(kit) {
+  wireKit = kit; whys = []; targetGlow(false); wirePort = null; guideReset(); dropAway(); trayBusy = false;
+  if (!wireSelf() && !guided()) fillWhys();
   if (item.jr) {
     assembly = createAssembly(kit, {
       procedure: JR_PROCEDURE,
       highlight: (obj) => stage.highlight(obj),
-      onStep: (i) => document.querySelectorAll('.steps.live li').forEach((li) => li.classList.toggle('now', +li.dataset.i === i)),
+      onStep: stepNow, manual: listBuild && (guided() || wireSelf()), onWait: wireWait,
       act(key) { // SW1 stays off while the modules go in, then on
         if (key === 'reset') { jr.power = false; jr.hold = [0, 0, 0, 0]; }
         if (key === 'power-on') jr.power = true;
         jrUpdate();
       },
     });
-    return assembly.seek(0);
+    assembly.seek(0);
+    if (!listBuild) assembly.skip(); // a lesson opens wired and working; wiring is in Build
+    return;
   }
   assembly = createAssembly(kit, {
     highlight: (obj) => stage.highlight(obj),
-    onStep: (i) => document.querySelectorAll('.steps.live li').forEach((li) => li.classList.toggle('now', +li.dataset.i === i)),
+    onStep: stepNow, manual: listBuild && (guided() || wireSelf()), onWait: (i) => (i < kit.modules.length ? wireWait(i) : codeWait()), // Build: wire, then upload the code (Run), then SW1 on
     act(key, instant) {
-      if (key === 'reset') { stopSim(); stage.usbCable(espNode, false); setPower(true); return; }
+      if (key === 'reset') { stopSim(); stage.usbCable(espNode, false); setPower(!item.setup); return; } // a book's Build starts with SW1 off
       if (key === 'power-off') { setPower(false); if (!instant) serialLine('SW1 off: no power while you wire and upload.', 'warn'); }
       if (key === 'blocks' && !instant) { const c = $('#code-card'); c.classList.add('pulse'); setTimeout(() => c.classList.remove('pulse'), 1600); }
       if (key === 'upload') { stage.usbCable(espNode, true); if (!instant) { mon.clear(); uploadLog({}); } }
@@ -1703,6 +2230,7 @@ function startAssembly(kit) {
     },
   });
   assembly.seek(0);
+  if (!listBuild) assembly.skip(); // a lesson opens wired and working; wiring is in Build
 }
 
 function toggleUsb() {
@@ -1742,24 +2270,23 @@ function renderTab() {
     el.querySelector('[data-kitdone]').addEventListener('click', () => { if (!done.has('kit')) toggleDone('kit'); });
     return;
   }
+  if (listBuild && !item.part) return renderGuide(el); // Build: the guided panel, every kit
   if (tab === 'overview') {
     el.innerHTML = `<h2>${esc(item.part ? item.name : item.heading)}</h2><p>${esc(item.part ? info.blurb || '' : item.lede)}</p>` +
-      `<ul class="feat">${(info.features || []).map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` + (kitJr && item.part && JR_NOTE[item.id] && item.id !== 'jr_board' ? `<p class="obs"><b>On the Jr. board</b>${esc(JR_NOTE[item.id])}</p>` : '') + (item.jr ? jrCard() : '') +
-      (item.observation ? `<p class="obs"><b>Observation</b>${esc(item.observation)}</p>` : '');
+      `<ul class="feat">${(info.features || []).map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` + (kitJr && item.part && JR_NOTE[item.id] && item.id !== 'jr_board' ? `<p class="obs"><b>On the Jr. board</b>${esc(JR_NOTE[item.id])}</p>` : '') + (kitRc && item.part && RC_NOTE[item.id] ? `<p class="obs"><b>On the ESP32 board</b>${esc(RC_NOTE[item.id])}</p>` : '') + (item.jr ? jrCard() : '') + (item.rc ? rcCard() : '') +
+      (item.observation ? `<p class="obs"><b>Observation</b>${esc(item.observation)}</p>` : '') + circuitBox() +
+      (item.jr && !item.part && item.craft ? `<h4>Craft first</h4><ol class="steps">${item.craft.map((c) => `<li>${esc(c)}</li>`).join('')}</ol>` : '') + (item.jr && !item.part ? jrCard() : '');
     if (item.jr) { jrWire(el); jrUpdate(); }
+    if (item.rc) { rcWire(el); rcUpdate(); }
   } else if (tab === 'steps') {
     if (item.part) {
       const cable = +item.id.match(/^jst(\d)$/)?.[1]; // a cable is used wherever a module needs that many pins
-      const uses = cable ? (kitJr ? JR_LESSONS.filter((l) => l.kit.some((m) => cablePins(m) === cable)) : bookPool().filter((l) => (l.kit.length || l.chassis ? withBattery(l.kit) : l.kit).some((m) => cablePins(m) === cable)))
+      const uses = kitRc ? [] : cable ? (kitJr ? JR_LESSONS.filter((l) => l.kit.some((m) => cablePins(m) === cable)) : bookPool().filter((l) => (l.kit.length || l.chassis ? withBattery(l.kit) : l.kit).some((m) => cablePins(m) === cable)))
         : kitJr ? JR_LESSONS.filter((l) => item.id === 'jr_board' || jrWithBattery(l.kit).some((m) => m.id === item.id))
         : bookPool().filter((l) => (l.kit.length || l.chassis ? withBattery(l.kit) : l.kit).some((m) => m.id === item.id) || ['base', 'esp32'].includes(item.id) || (l.chassis && ['chassis', 'tt_motor', 'wheel', 'tb6612'].includes(item.id)));
       el.innerHTML = '<h2>Used in</h2>' + (uses.length ? `<div class="chips">${uses.map((l) => `<a href="#/${kitJr ? 'jr/' : `l${l.level || lvl}/`}lesson/${l.id}">${esc(l.level ? `Level ${l.level} · ${l.cardTitle}` : l.cardTitle)}</a>`).join('')}</div>` : '<p class="muted">No lesson uses this part yet.</p>');
-    } else {
-      const live = !item.scratch && (item.jr || item.kit.length || item.chassis);
-      el.innerHTML = (item.craft ? `<h2>Craft first</h2><ol class="steps">${item.craft.map((c) => `<li>${esc(c)}</li>`).join('')}</ol>` : '') + `<h2>${item.jr ? 'Build the circuit' : 'Instructions'}</h2>${live ? '<div class="asm-bar"><button data-asm="replay">▶ Replay assembly</button><button data-asm="skip">Skip to working</button></div>' : ''}` +
-        `<ol class="steps${live ? ' live' : ''}">${(item.jr ? jrSteps(item) : item.scratch ? item.steps : steps(item)).map((s, i) => `<li data-i="${i}"${assembly?.st.step === i ? ' class="now"' : ''}>${esc(s)}</li>`).join('')}</ol>` +
-        `<p class="obs"><b>Observation</b>${esc(item.observation)}</p>` + (item.jr ? jrCard() : ''); // Jr: try it right under the steps
-      if (item.jr) { jrWire(el); jrUpdate(); }
+    } else { // Scratch lessons only: kit lessons show their circuit on Overview, and the wiring itself is in Build
+      el.innerHTML = `<h2>Instructions</h2><ol class="steps">${(item.steps || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` + (item.observation ? `<p class="obs"><b>Observation</b>${esc(item.observation)}</p>` : '');
     }
   } else if (tab === 'pinout' && item.scratch) { // the "Blocks" tab: each block, drawn, and what it does
     el.innerHTML = `<table class="sc-ref"><tr><th>Block</th><th>What it does</th></tr>${item.ref.map(([b, w]) => `<tr><td>${sb(b)}</td><td>${esc(w)}</td></tr>`).join('')}</table>`;
@@ -1875,7 +2402,7 @@ async function startSim(keepSerial) {
   if (item.part || item.jr || running || uploading) return;
   if (item.scratch) return startScratch();
   if (!powered()) { sfx.locked(); mon.status('off'); return serialLine('No power: click the USB port on the board to plug the cable in.', 'warn'); }
-  if (!keepSerial) { // ▶ in the editor: build and flash first, like the real IDE
+  if (!keepSerial) { // Run in the editor: build and flash first, like the real IDE
     const token = uploading = { cancel: false }, current = item;
     mon.clear(); $('#run').classList.add('running');
     const ok = await uploadLog(token);
@@ -1895,6 +2422,7 @@ async function startSim(keepSerial) {
     serial: serialLine,
     step(st) { active?.classList.remove('active'); active = blockMap.get(st); active?.classList.add('active'); markLine(st); },
     pin(g, v) {
+      if (item.rcLesson) kitInfo.modules.forEach((m) => { if (m.glow && m.pins[3] === g) stage.glow(m.root, m.glow, v, 0xff3020, m.glow, 12); }); // the plain LED on its pin
       if (espNode && GPIO_PIN[g]) { stage.glow(espNode, `esp32_pin_${GPIO_PIN[g]}`, v, 0xff8a2a, `anchor_esp32_${GPIO_PIN[g]}`, 5); pinGlow.add(g); }
       if (tbNode && GPIO_TB[g]) { stage.glow(tbNode, `tb6612_pin_${GPIO_TB[g]}`, v, 0xff8a2a, `anchor_tb6612_${GPIO_TB[g]}`, 5); portGlow.add(`tb:${GPIO_TB[g]}`); }
       if (baseNode) Object.entries(PORTS).forEach(([p, d]) => Object.entries(d.pins).forEach(([n, gp]) => {
@@ -1903,6 +2431,7 @@ async function startSim(keepSerial) {
       const chip = $(`.pin[data-g="${g}"]`); if (chip) { chip.classList.toggle('hi', !!v); chip.querySelector('i').textContent = v ? 'HIGH' : 'LOW'; } },
   });
   running = { hw, clear: () => { active?.classList.remove('active'); markLine(null); } };
+  if (listBuild && guide.done) renderTab(); // the finished card says it's running
   if (line) running.tick = setInterval(() => { // the oval curves; the program's steering pulls the car back over the tape
     line.set(lineStep(line.drift, line.a, line.b, 3 * Math.sin(performance.now() / 2500)));
     const inp = $('#params [data-key="drift"]'); if (inp) { inp.value = Math.round(line.drift); inp.nextElementSibling.textContent = Math.round(line.drift); }
@@ -1930,6 +2459,7 @@ function stopSim() {
   portGlow.forEach((k) => (k.startsWith('tb:') ? stage.glow(tbNode, `tb6612_pin_${k.slice(3)}`, false) : stage.glow(baseNode, `base_${k}`, false)));
   portGlow.clear();
   running = null;
+  if (listBuild && guide.done) renderTab();
   mon.status('stopped');
   $('#stage').classList.remove('live');
   if (!item.scratch) renderPins();
@@ -1964,18 +2494,22 @@ function drawSignals(history, now = 0) {
 
 // --- lesson / component strip --------------------------------------------------------------------
 /** component ids in the kids' order: brain, inputs, outputs, power & motion, robot body */
-let kitJr = false, jrBuild = false, lvl = 0, sc = false; // lvl: Tech Explorers book 1–3, 0 = Classic. which kit the page is in: Robo Coders (ESP32) or Jr. Explorer (no code); Jr build guide or lessons. sc: a Scratch Coding lesson
-const NOT_KIT = ['jr_board', 'cat']; // models that are not Robo Coders kit parts
+let kitJr = false, kitRc = false, jrBuild = false, listBuild = false, lvl = 0, sc = false; // lvl: Tech Explorers book 1–3, 0 = Classic. which kit the page is in: Robo Coders (ESP32) or Jr. Explorer (no code); Jr build guide or lessons. sc: a Scratch Coding lesson
+const NOT_KIT = ['jr_board', 'rc_board', 'cat', 'fc51', 'hcsr04', 'dht11_mod', 'oled_mod', 'buzzer_mod', 'leds', 'dc_motor', 'jumper_wires', 'usb_cable']; // other kits' parts stay out of the Robo Coders books // models that are not Robo Coders kit parts
 const KIT_CHAPTER = { id: 'kit', kitbox: true, part: true, cardTitle: 'Explore your kit', name: 'Explore your kit', thumb: 'base', kit: [], blocks: { setup: [], loop: [] } };
-const CHASSIS_CHAPTER = { id: 'l3-chassis', chassisBuild: true, cardTitle: 'Chassis assembly', thumb: 'chassis', kit: [], blocks: { setup: [], loop: [] } }; // book 3: opens the bare-car build
-const lessonList = () => (sc ? SCRATCH_LESSONS : kitJr ? (jrBuild ? JR_BUILD : JR_LESSONS) : lvl ? [KIT_CHAPTER, ...(lvl === 3 ? [CHASSIS_CHAPTER] : []), ...levelLessons(lvl)] : []); // every book starts with Explore your kit
-const bookPool = () => (lvl ? lessonList() : allLessons()); // "Used in": this book, or every book from the kit box
-const pfx = () => (sc ? 'scratch/' : kitJr ? 'jr/' : lvl ? `l${lvl}/` : ''); // route prefix: Jr kit, a book, or Classic
+const lessonsOf = () => (sc ? SCRATCH_LESSONS : kitRc ? [] : kitJr ? JR_LESSONS : lvl ? [KIT_CHAPTER, ...levelLessons(lvl)] : []); // every book starts with Explore your kit
+// Build: the set-up builds, then one wiring build per lesson that uses parts (same record, its own id and progress)
+const CHASSIS_CARD = { id: 'l3-chassis', chassisBuild: true, cardTitle: 'Chassis assembly', thumb: 'chassis', kit: [], blocks: { setup: [], loop: [] } }; // opens the chassis guide
+const asBuild = (l) => ({ ...l, id: `${l.id}-build`, lessonId: l.id, buildOf: true, setup: !l.jr, try: l.jr ? l.try : 'Watch it run, then code it in the lesson.' }); // Build ends at SW1 on; the code is the lesson's job
+const buildsOf = () => [...(kitRc ? RC_BUILD : kitJr ? JR_BUILD : lvl === 3 ? [CHASSIS_CARD] : BOOK_BUILD[lvl] || []), ...lessonsOf().filter((l) => l.kit?.length || l.chassis).map(asBuild)];
+const lessonList = () => (listBuild ? buildsOf() : lessonsOf()); // the list of the section you're in
+const bookPool = () => (lvl ? lessonsOf() : allLessons()); // "Used in": this book, or every book from the kit box
+const pfx = () => (sc ? 'scratch/' : kitRc ? 'rc/' : kitJr ? 'jr/' : lvl ? `l${lvl}/` : ''); // route prefix: Jr kit, a book, or Classic
 const lastKey = () => (sc ? 'lastScratch' : lvl ? `last${lvl}` : 'last');
-const kindWord = () => (jrBuild ? 'build' : 'lesson');
-const groupOf = (id) => { if (!kitJr) return partGroup(id); const i = JR_PART_GROUPS.findIndex(([, ids]) => ids.includes(id)); return i < 0 ? [99, 'Other', 0] : [i, JR_PART_GROUPS[i][0], JR_PART_GROUPS[i][1].indexOf(id)]; };
+const kindWord = () => (listBuild ? 'build' : 'lesson');
+const groupOf = (id) => { if (!kitJr && !kitRc) return partGroup(id); const G = kitRc ? RC_PART_GROUPS : JR_PART_GROUPS, i = G.findIndex(([, ids]) => ids.includes(id)); return i < 0 ? [99, 'Other', 0] : [i, G[i][0], G[i][1].indexOf(id)]; };
 const bookParts = (n) => manifest.map((m) => m.id).filter((id) => !NOT_KIT.includes(id) && (!n || levelParts(n).includes(id))).sort((a, b) => { const [ga, , ia] = partGroup(a), [gb, , ib] = partGroup(b); return ga - gb || ia - ib; });
-const partOrder = () => (kitJr ? JR_PARTS.filter((id) => manifest.some((m) => m.id === id)) : bookParts(lvl));
+const partOrder = () => (kitJr || kitRc ? (kitRc ? RC_PARTS : JR_PARTS).filter((id) => manifest.some((m) => m.id === id)) : bookParts(lvl));
 /** [parts opened, parts in the book's Components row] */
 const partsSeen = (n) => { const all = bookParts(n); return [all.filter((id) => seen.has(id)).length, all.length]; };
 const firstNew = (n) => { const all = bookParts(n); return all.find((id) => !seen.has(id)) || all[0]; };
@@ -2000,7 +2534,7 @@ function renderFilters() {
   if (f.hidden) return;
   const count = (g) => partOrder().filter((id) => g === 'All' || groupOf(id)[1] === g).length;
   if (count(partFilter) === 0) partFilter = 'All'; // a group the other kit doesn't have
-  f.innerHTML = ['All', ...(kitJr ? JR_PART_GROUPS : PART_GROUPS).map(([g]) => g)].map((g) =>
+  f.innerHTML = ['All', ...(kitRc ? RC_PART_GROUPS : kitJr ? JR_PART_GROUPS : PART_GROUPS).map(([g]) => g)].map((g) =>
     `<button type="button" data-f="${esc(g)}" class="g-${g[0].toLowerCase()}" aria-pressed="${g === partFilter}">${esc(g)} <i>${count(g)}</i></button>`).join('');
   f.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => {
     partFilter = b.dataset.f; store.set('partFilter', partFilter);
@@ -2027,7 +2561,7 @@ function renderStrip() {
     ? shownParts().map((id) => manifest.find((m) => m.id === id))
       .map((m) => ({ id: m.id, title: m.name, href: `${pre}part/${m.id}`, model: m.id, group: groupOf(m.id)[1], explored: !!lvl && seen.has(m.id) }))
     : lessonList().map((l, i) => ({ id: l.id, title: l.cardTitle, n: i + 1, href: `${pre}${kindWord()}/${l.id}`, model: l.thumb || (l.jr ? (l.kit.find((m) => m.port.startsWith('op'))?.id || 'jr_board') : l.chassis ? 'chassis' : l.kit[0]?.id || l.model), lesson: true }));
-  $('#strip-title').textContent = mode === 'parts' ? (kitJr || lvl ? 'Components' : 'Kit box') : jrBuild ? 'Build steps' : 'Lessons';
+  $('#strip-title').textContent = mode === 'parts' ? (kitJr || kitRc || lvl ? 'Components' : 'Kit box') : listBuild ? 'Build steps' : 'Lessons';
   $('#prog-label').textContent = mode === 'parts' ? (lvl ? 'Parts explored' : 'Models approved') : jrBuild ? 'Steps done' : 'Lessons done';
   const ol = $('#cards');
   const now = mode === 'build' ? buildFor : item.id; // building a lesson's car: that lesson stays current
