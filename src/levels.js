@@ -1,6 +1,5 @@
 // Tech Explorers books (Robo Coders kit): each level introduces a few components, and its projects use only those.
 // A project with `lesson` reuses a Classic lesson for now; without one it shows "Coming soon" until that level is built.
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 const W = (pin, v) => ['write', pin, v], WAIT = (s) => ['wait', s], OUT = (pin) => ['mode', pin, 'output'];
 const RED = { id: 'led', port: 'd23', tint: 'red' };
@@ -169,45 +168,6 @@ export const allLessons = () => LEVELS.flatMap((l) => levelLessons(l.n).map((x) 
 export const partLevel = (id) => (CORE.includes(id) ? 0 : LEVELS.find((l) => l.parts.includes(id))?.n ?? -1);
 export const BADGE = { 0: 'Every book', 1: 'Level 1', 2: 'Level 2', 3: 'Level 3', '-1': 'Extra' };
 
-const cover = (l, tag = 'div') => `<${tag} class="book b${l.n}"${tag === 'a' ? ` href="#/level/${l.n}" aria-label="Level ${l.n}: ${esc(l.theme)}"` : ' aria-hidden="true"'}>
-  <span class="bk-brand">Robo Coders</span><b class="bk-title">Tech Explorers</b><span class="bk-sub">Coding, AI and robotics</span>
-  <span class="bk-level">Level ${l.n}</span><span class="bk-theme">${esc(l.theme)}</span></${tag}>`;
-
 export const head = (back) => `<header class="hhead hwrap">
   <a class="hmark" href="#/" aria-label="Robo Coders home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 20a22 22 0 0 1 32 0M14 26a13 13 0 0 1 20 0M20 32a5 5 0 0 1 8 0"/><circle cx="24" cy="38" r="3"/></svg><span>Robo Coders</span></a>
   ${back}</header>`;
-
-/** p: { done: Set, name(id) } — the shelf of three books */
-export function renderShelf(el, p) {
-  const count = (l) => { const ready = l.projects.filter((x) => x.lesson); return `${ready.filter((x) => p.done.has(x.lesson)).length} of ${l.projects.length} projects done`; };
-  el.innerHTML = `<div class="hwash">${head('<a class="pill ghost" href="#/">All kits</a>')}
-    <section class="hhero hwrap"><h1>Choose your book</h1>
-      <p class="lede">Each Tech Explorers book adds a few new parts. Its projects use only the parts you have met so far.</p></section>
-    <section class="shelf hwrap" aria-label="Books">${LEVELS.map((l) => `<article class="shelf-item">${cover(l, 'a')}
-      <div><h2><a href="#/level/${l.n}">Level ${l.n}: ${esc(l.theme)}</a></h2><p>${esc(l.blurb)}</p>
-      <p class="new">New parts: ${l.parts.map((id) => esc(p.name(id))).join(', ')}</p><small>${count(l)}</small></div></article>`).join('')}</section></div>`;
-  return [];
-}
-
-/** n: level. p: { done: Set, name(id) } → img placeholders that want a 3D thumbnail: [{ el, model }] */
-export function renderBook(el, n, p) {
-  const l = bookOf(n);
-  const ready = l.projects.filter((x) => x.lesson), finished = ready.filter((x) => p.done.has(x.lesson)).length;
-  const kitDone = p.done.has('kit'), kitHref = `#/l${n}/lesson/kit`;
-  const href = (x) => (x.build ? `#/l${n}/build/parts` : x.lesson ? `#/l${n}/lesson/${x.lesson}` : null);
-  const proj = (x, i) => { const h = href(x), got = x.lesson && p.done.has(x.lesson);
-    return `<li class="proj${h ? '' : ' soon'}"><${h ? `a href="${h}"` : 'div'} class="proj-in">
-      <span class="proj-shot" data-thumb="${x.uses[0]}"></span>
-      <span class="proj-txt"><i class="proj-n">Project ${i + 1}</i><b>${esc(x.title)}</b><small>${x.uses.map((id) => esc(p.name(id))).join(' + ')}</small></span>
-      <span class="proj-st">${got ? 'Done' : h ? (x.build ? 'Build it' : 'Start') : 'Coming soon'}</span></${h ? 'a' : 'div'}></li>`; };
-  el.innerHTML = `<div class="hwash lv${n}">${head('<a class="pill ghost" href="#/levels">All books</a>')}
-    <section class="bhero hwrap">${cover(l)}
-      <div><h1>Level ${n}: ${esc(l.theme)}</h1><p class="lede">${esc(l.blurb)}</p>
-        <dl class="meters"><div><dt>Projects done</dt><dd>${finished} of ${l.projects.length}</dd><span class="m"><i style="width:${(finished / l.projects.length) * 100}%"></i></span></div></dl>
-        <div class="acts">${(() => { if (!kitDone) return `<a class="pill amber big" href="${kitHref}">Start: Explore your kit</a>`; const next = l.projects.find((x) => href(x) && !(x.lesson && p.done.has(x.lesson))); return next ? `<a class="pill amber big" href="${href(next)}">${finished ? 'Continue' : 'Start'}: ${esc(next.title)}</a>` : ''; })()}
-          <a class="pill ghost" href="#/l${n}/part/${l.parts[0]}">Explore the parts</a></div></div></section>
-    <section class="hwrap bsec" aria-labelledby="lv-parts"><h2 id="lv-parts">New parts in this book</h2>
-      <ul class="lv-parts">${l.parts.map((id) => `<li><a href="#/l${n}/part/${id}"><span class="proj-shot" data-thumb="${id}"></span><b>${esc(p.name(id))}</b></a></li>`).join('')}</ul></section>
-    <section class="hwrap bsec" aria-labelledby="lv-proj"><h2 id="lv-proj">Projects</h2><ol class="projs"><li class="proj"><a href="${kitHref}" class="proj-in"><span class="proj-shot" data-thumb="base"></span><span class="proj-txt"><i class="proj-n">Chapter 1 · start here</i><b>Explore your kit</b><small>Every part in your kit box, in 3D</small></span><span class="proj-st">${kitDone ? 'Done' : 'Start'}</span></a></li>${l.projects.map(proj).join('')}</ol></section></div>`;
-  return [...el.querySelectorAll('[data-thumb]')].map((d) => ({ el: d, model: d.dataset.thumb }));
-}
