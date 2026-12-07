@@ -30,14 +30,16 @@ export const PARTS = {
   jr_board: { blurb: 'The Jr. Explorer board needs no code. Plug an input module into an IP port and an output module into the matching OP port: when the input turns on, the output turns on. Two inputs together steer a motor.', features: ['4 inputs, 4 outputs, 4 indicator LEDs', 'Left and right motor connectors (CN2, CN1), forward and backward', 'L293D driver chip, 7805 5 V regulator, DC jack or battery'] },
   rc_board: { blurb: 'The Robo Coders ESP32 board on its battery box. Two 18650 cells live inside; charge them through the Type-C jack on the side and switch the board on next to it. Every ESP32 pin has its own signal, GND and +5V pins, and an L293D drives two motors.', features: ['ESP32 DevKit (30-pin) in the middle, all 30 pins on 3-pin headers', 'L293D: D19 and D21 steer the left motor, D23 and D22 the right motor', 'Two 18650s + Type-C charger and 5 V booster inside the box, power switch beside the jack', 'Modules and motors connect with jumper wires'] },
   // ESP32 Board kit: common market modules with male pins, joined with jumper wires
-  fc51: { blurb: 'Infrared obstacle sensor. Its IR LED shines forward and the receiver sees the light bounce back off anything close: OUT goes LOW and the second LED lights.', features: ['Range about 2 to 30 cm, set with the blue trimmer', 'OUT LOW = something in front', 'Pins: VCC, GND, OUT'] },
+  fc51: { blurb: 'Infrared obstacle sensor. The clear IR LED shines forward; when something is in front, the light bounces back into the black photodiode. The LM393 then pulls OUT LOW and the green LED lights.', features: ['Range about 2 to 30 cm, set with the blue trimmer', 'OUT LOW = something in front, HIGH = clear', 'Sees white things far, black things only up close', 'Runs on 3.3 to 5 V; pins VCC, GND, OUT'] },
   hcsr04: { blurb: 'Measures distance with sound: TRIG sends a 40 kHz ping and ECHO stays HIGH until the echo comes back.', features: ['About 2 cm to 4 m', 'Distance = echo time × speed of sound ÷ 2', 'Pins: VCC, TRIG, ECHO, GND'] },
-  dht11_mod: { blurb: 'Reads air temperature and humidity and sends both over one data wire.', features: ['0 to 50 °C, 20 to 90 % humidity', 'One reading per second at most', 'Pins: VCC, DATA, GND'] },
-  oled_mod: { blurb: 'A small 128 × 64 pixel screen. It talks over I2C, so it needs only two signal wires: SDA (data) and SCL (clock).', features: ['0.96 inch, 128 × 64 pixels', 'Text, numbers and simple drawings', 'Pins: GND, VCC, SCL, SDA'] },
-  buzzer_mod: { blurb: 'An active buzzer: switch its I/O pin and it beeps by itself, no tone code needed.', features: ['One fixed tone', 'On and off from one GPIO', 'Pins: I/O, VCC, GND'] },
-  leds: { blurb: 'Red, yellow and green 5 mm LEDs. Current flows only one way: into the long leg (+, anode) and out of the short leg (−, cathode).', features: ['Long leg = + (anode)', 'Short leg and the flat side of the rim = − (cathode)', 'Lights when its GPIO goes HIGH'] },
+  dht11_mod: { blurb: 'Reads air temperature and humidity through the vents in its blue case, and sends both as 40 bits of data over one wire.', features: ['0 to 50 °C (±2 °C), 20 to 90 % humidity (±5 %)', 'One reading per second at most', '10 kΩ pull-up and a power LED on the board', 'Pins on this board: GND, DATA, VCC'] },
+  oled_mod: { blurb: 'A 0.96 inch, 128 × 64 pixel OLED screen with an SSD1306 driver. Every pixel makes its own light, so there is no backlight. It talks over I2C: just two signal wires, SDA (data) and SCL (clock).', features: ['128 × 64 pixels; text, numbers and simple drawings', 'I2C address 0x3C (0x3D with the address resistor moved)', 'Runs on 3.3 V or 5 V', 'Pins: GND, VCC, SCL, SDA'] },
+  buzzer_mod: { blurb: 'An active buzzer module: the buzzer has its own oscillator, so switching I/P HIGH makes it beep by itself at one fixed tone (about 2.3 kHz).', features: ['One fixed tone: beeps and rhythms, not tunes', 'I/P HIGH = beep, LOW = quiet (S8550 boards are the other way round)', 'Runs on 3.3 to 5 V, louder at 5 V', 'Pins on this board: GND, I/P, VCC'] },
+  leds: { blurb: 'Five 5 mm LEDs: red, green, yellow, blue and white. Current flows only one way: into the long leg (+, anode) and out of the short leg (−, cathode). Always use a resistor in series.', features: ['Long leg = + (anode); short leg and the flat side of the rim = − (cathode)', 'About 2 V for red, yellow and green, about 3 V for blue and white', '220 to 330 Ω in series keeps the current safe (5 to 20 mA)', 'Lights when its GPIO goes HIGH'] },
   dc_motor: { blurb: 'A small, fast DC motor with a propeller: a fan for your projects. It needs more current than a GPIO can give, so it runs from the L293D motor pins.', features: ['130-size toy motor, about 3 to 6 V', 'Swap its two leads to spin the other way', 'Goes on Left Motor or Right Motor'] },
-  jumper_wires: { blurb: 'Female-to-female jumper wires. Every module and the ESP32 board has male pins, so one wire joins any pin to any pin.', features: ['2.54 mm plug on both ends', 'Peel off as many as you need', 'Use colours to keep track of each signal'] },
+  jumper_ff: { blurb: 'Female-to-female jumper wires: a socket at both ends. Every module and the ESP32 board in this kit has male pins, so one of these joins any pin to any pin.', features: ['Socket on both ends: push each onto a male pin', 'The kind this kit uses for every connection', '2.54 mm pitch; peel off as many as you need'] },
+  jumper_mf: { blurb: 'Male-to-female jumper wires: a pin at one end, a socket at the other. Use one to take a module pin to a breadboard, or to reach a female header.', features: ['Pin on one end, socket on the other', 'Module pin → breadboard hole', '2.54 mm pitch; peel off as many as you need'] },
+  jumper_mm: { blurb: 'Male-to-male jumper wires: a pin at both ends. They join breadboard holes and female headers, like the sockets on an Arduino board.', features: ['Pin on both ends', 'Breadboard to breadboard, or into a female header', '2.54 mm pitch; peel off as many as you need'] },
   usb_cable: { blurb: 'Connects the ESP32 to your computer to upload programs and read the serial monitor.', features: ['USB-A to the computer, micro-USB to the ESP32', 'Carries data and 5 V', 'The battery box charges through its own Type-C jack'] },
   tt_motor: { blurb: 'Yellow geared DC motor that turns a wheel. The motor driver sets its direction and speed.', features: ['Gearbox for torque', 'Plugs into a LEFT/RIGHT MOTOR port'] },
 };
@@ -46,7 +48,7 @@ export const PARTS = {
 export const PART_LABELS = {
   module: 'ESP32-WROOM-32 module', module_shield: 'ESP32-WROOM-32 module', antenna: 'PCB antenna', usb: 'USB port',
   btn_boot: 'BOOT button', btn_en: 'EN (reset) button', usb_uart: 'USB-to-serial chip', regulator: '3.3 V regulator',
-  led_gpio2: 'Blue LED (GPIO 2)', plug_a: 'JST-XH plug', plug_b: 'JST-XH plug', wires: 'Wires', led_power: 'Power LED', plug: '2-pin JST-XH plug', cells: '2 cells', body: 'Circuit board', pcb: 'Circuit board',
+  led_gpio2: 'Blue LED (GPIO 2)', plug_a: 'JST-XH plug', plug_b: 'JST-XH plug', wires: 'Wires', female_end: 'Female end: a socket', male_end: 'Male end: a pin', female_a: 'Female end (socket)', female_b: 'Female end (socket)', male_a: 'Male end (pin)', male_b: 'Male end (pin)', female_a_sockets: 'Female end (socket)', female_b_sockets: 'Female end (socket)', male_a_pins: 'Male end (pin)', male_b_pins: 'Male end (pin)', wire: 'Wire', led_power: 'Power LED', plug: '2-pin JST-XH plug', cells: '2 cells', body: 'Circuit board', pcb: 'Circuit board',
 };
 
 // Base-board ports → GPIO, by connector pin (pin 3 = signal on 3-pin ports, from the schematic).
@@ -61,12 +63,14 @@ export const PORTS = {
 export const PORT_LABEL = { bat: 'BAT', rgy: 'RGY', ultrasonic: 'ULTRASONIC', i2c: 'I2C', servo: 'SERVO', motor_l1: 'LEFT MOTOR (CN6)', motor_l2: 'LEFT MOTOR (CN19)', motor_r1: 'RIGHT MOTOR (CN7)', motor_r2: 'RIGHT MOTOR (CN8)' };
 // Components strip order for kids: what thinks, what senses (inputs), what acts (outputs), what powers and moves, the robot body.
 // Robo Coders ESP32 board kit (rc_board): the board page and the parts it uses, until it gets lessons
-export const RC_PART_GROUPS = [['Brain', ['rc_board', 'esp32']], ['Cables', ['jumper_wires', 'usb_cable']], ['Input', ['fc51', 'hcsr04', 'dht11_mod']],
+export const RC_PART_GROUPS = [['Brain', ['rc_board', 'esp32']], ['Cables', ['jumper_ff', 'jumper_mf', 'jumper_mm', 'usb_cable']], ['Input', ['fc51', 'hcsr04', 'dht11_mod']],
   ['Output', ['leds', 'buzzer_mod', 'oled_mod', 'servo']], ['Power & motion', ['tt_motor', 'wheel', 'dc_motor']], ['Robot body', ['chassis']]];
 // how each part joins the ESP32 board (its pin columns: signal inner, GND middle, +5V outer)
 export const RC_NOTE = {
   esp32: 'Sits in the sockets in the middle of the board, USB over the left edge. Each of its pins also comes out on a 3-pin column.',
-  jumper_wires: 'Every connection in this kit: a module pin to the matching pin on the board.',
+  jumper_ff: 'Every connection in this kit: a module pin to the matching pin on the board.',
+  jumper_mf: 'Not needed for the board itself: use one to take a module pin to a breadboard.',
+  jumper_mm: 'Not needed for the board itself: for breadboards and female headers.',
   usb_cable: 'Micro-USB into the ESP32 to upload. Then unplug it and slide the switch on to run from the battery.',
   fc51: 'Three jumper wires: VCC → +5V (outer pin), GND → GND (middle pin), OUT → a signal pin (inner pin).',
   hcsr04: 'Four jumper wires: VCC → +5V, GND → GND, TRIG and ECHO → two signal pins.',
@@ -286,7 +290,7 @@ export const RC_BUILD = [ // the ESP32 Board kit's Build: wire one project at a 
     kit: [{ id: 'ultrasonic', model: 'hcsr04', name: 'HC-SR04', pins: { 3: 27, 2: 26 },
       jumpers: [RW('vcc', 'VCC', '5v', 'd27'), RW('gnd', 'GND', 'gnd', 'd27'), RW('trig', 'TRIG', 'sig', 'd27', 'out'), RW('echo', 'ECHO', 'sig', 'd26', 'in')] },
     { id: 'buzzer', model: 'buzzer_mod', name: 'Buzzer', pins: { 3: 25 },
-      jumpers: [RW('vcc', 'VCC', '5v', 'd25'), RW('gnd', 'GND', 'gnd', 'd25'), RW('io', 'I/O', 'sig', 'd25', 'out')] }],
+      jumpers: [RW('vcc', 'VCC', '5v', 'd25'), RW('gnd', 'GND', 'gnd', 'd25'), RW('io', 'I/P', 'sig', 'd25', 'out')] }],
     blocks: { setup: [['mode', 27, 'output'], ['mode', 26, 'input'], ['mode', 25, 'output']],
       loop: [['distance', 27, 26], ['setDist', 'distance', 27, 26], ['if', ['var', 'distance', '<', 20], [RC_W(25, 1), RC_WAIT(0.1), RC_W(25, 0), RC_WAIT(0.1)], [RC_W(25, 0), RC_WAIT(0.3)]]] } },
   { id: 'rc-weather', rcLesson: true, draft: true, cardTitle: 'Weather screen · draft', thumb: 'dht11_mod', heading: 'Weather screen',

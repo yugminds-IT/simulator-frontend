@@ -1,9 +1,9 @@
-// Scratch Coding module: no kit needed. Lesson 1 "Meet Scratch": what Scratch is, the editor, block shapes, the 9 block
-// categories, a drag-and-snap playground with a robot sprite, and a quiz. Renders into #home like the book pages.
+// Scratch Coding module: no kit needed. The shared parts of the book's chapters (scratch-ch1…5.js): Scratch-style blocks,
+// the block interpreter, the drag-and-snap editor, the 2D stage, and the module page (#/scratch) that lists the chapters.
 import { head } from './levels.js';
+import { LIB, playSound, stopAll } from './scratch-sound.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-export const LESSON_ID = 'scratch-intro';
 
 // Scratch 3 category colours: c = block, e = edge. Blocks for show: [category, shape, text, inner blocks (C shapes)]
 // shape: hat | s (stack) | c | cc (forever: a C with a flat bottom) | cap | bool | rep (reporter)
@@ -34,7 +34,7 @@ export const kv = (cat) => `--c:${K[cat].c};--e:${K[cat].e}`;
 export const FLAG = '<svg class="flag" viewBox="0 0 24 24" role="img" aria-label="green flag"><path d="M6 21V4" stroke="#45993d" stroke-width="2.2" stroke-linecap="round"/><path d="M6 4.5c3.5-2 6.5 2 11 0v9c-4.5 2-7.5-2-11 0z" fill="#4cbf56" stroke="#45993d" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 export const STOP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z" fill="#ec5959" stroke="#b84848" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 // an original robot sprite (facing right, like every Scratch costume at direction 90)
-const ROBOT = `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0a1f4d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+export const ROBOT = `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0a1f4d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
   <path d="M30 11V5"/><circle cx="30" cy="4.5" r="3.2" fill="#fbbf24"/><rect x="10" y="11" width="40" height="26" rx="8" fill="#2563eb"/>
   <path d="M44 45h11"/><rect x="16" y="38" width="28" height="16" rx="4" fill="#fbbf24"/><circle cx="22" cy="58" r="4" fill="#0a1f4d"/><circle cx="38" cy="58" r="4" fill="#0a1f4d"/></g>
   <rect x="24" y="16" width="22" height="15" rx="5" fill="#e3ecfd"/><circle cx="31" cy="23.5" r="2.6" fill="#0a1f4d"/><circle cx="40" cy="23.5" r="2.6" fill="#0a1f4d"/><circle cx="15" cy="24" r="2.4" fill="#fbbf24"/></svg>`;
@@ -51,30 +51,6 @@ export const sb = ([cat, shape, text, inner = []]) => (shape === 'c' || shape ==
 export const scratchArt = () => `<div class="sc-art">${sb(['events', 'hat', 'when ⚑ clicked'])}${sb(['control', 'c', 'repeat (10)', [['motion', 's', 'move (10) steps'], ['motion', 's', 'turn ↻ (15) degrees']]])}${sb(['looks', 's', 'say (Hello!) for (2) seconds'])}</div>
   <span class="sc-bot">${ROBOT}<span class="sc-bubble">Hello!</span></span>`;
 
-const SHAPES = [
-  ['Hat', 'Starts a script. The round top means nothing can snap above it.', ['events', 'hat', 'when ⚑ clicked']],
-  ['Stack', 'Does one thing. A notch on top and a bump below let it snap into a stack.', ['motion', 's', 'move (10) steps']],
-  ['C block', 'Wraps around other blocks to repeat them, or to run them only sometimes.', ['control', 'c', 'repeat (10)', [['motion', 's', 'move (10) steps']]]],
-  ['Boolean', 'Pointy ends. Answers yes or no (true or false). Fits in hexagon holes.', ['sensing', 'bool', 'touching [edge] ?']],
-  ['Reporter', 'Round ends. Holds a value, like a number or a word. Fits in round holes.', ['motion', 'rep', 'x position']],
-  ['Cap', 'Ends a script. The flat bottom means nothing can snap below it.', ['control', 'cap', 'stop [all]']],
-];
-const AREAS = [ // the editor tour, numbered like the mock
-  ['Block categories', 'Nine colours. Click one to jump to its blocks.'],
-  ['Block palette', 'Every block in that category. Drag one into the code area.'],
-  ['Code area', 'Snap blocks together here. A stack of blocks is called a script.'],
-  ['Stage', 'Your sprites act here. The green flag starts your scripts; the red stop sign stops them.'],
-  ['Sprite list', 'Every sprite in your project. Click one to see and change its scripts.'],
-  ['Tabs', 'Code for blocks, Costumes for how a sprite looks, Sounds for what it can play.'],
-];
-const QUIZ = [
-  { q: 'Which block starts a script when you click the green flag?', opts: [['events', 'hat', 'when ⚑ clicked'], ['motion', 's', 'move (10) steps'], ['control', 'cap', 'stop [all]']], a: 0, why: 'Hat blocks have a round top: they start scripts.' },
-  { q: 'Which category is “say Hello! for 2 seconds” in?', opts: ['Motion', 'Looks', 'Sound'], a: 1, why: 'Looks blocks change how a sprite looks, speech bubbles too.' },
-  { q: 'A block with pointy ends, like “touching edge?”, gives you…', opts: ['a number or a word', 'a yes or no answer', 'a new sprite'], a: 1, why: 'Boolean blocks answer true or false.' },
-  { q: 'Which block makes the blocks inside it run 10 times?', opts: [['control', 'c', 'repeat (10)'], ['events', 'hat', 'when this sprite clicked'], ['operators', 'rep', 'pick random (1) to (10)']], a: 0, why: 'Repeat is a C block from Control: it wraps around other blocks.' },
-];
-const STEPS = ['What is Scratch?', 'The Scratch screen', 'Block shapes', 'Block categories', 'Try it', 'Quiz'];
-
 // --- playground: blocks, interpreter ---------------------------------------------------------------
 // parts: text, or the index of an input in args. c: a C block (has a body)
 const OPS = {
@@ -82,49 +58,76 @@ const OPS = {
   turnR: { cat: 'motion', parts: ['turn ↻', 0, 'degrees'], args: [15] },
   turnL: { cat: 'motion', parts: ['turn ↺', 0, 'degrees'], args: [15] },
   goto: { cat: 'motion', parts: ['go to x:', 0, 'y:', 1], args: [0, 0] },
+  gotoRand: { cat: 'motion', parts: ['go to random position'], args: [] },
+  gotoMouse: { cat: 'motion', parts: ['go to mouse-pointer'], args: [] },
+  glide: { cat: 'motion', parts: ['glide', 0, 'secs to x:', 1, 'y:', 2], args: [1, 0, 0] },
+  changeX: { cat: 'motion', parts: ['change x by', 0], args: [10] },
+  setX: { cat: 'motion', parts: ['set x to', 0], args: [0] },
+  changeY: { cat: 'motion', parts: ['change y by', 0], args: [10] },
+  setY: { cat: 'motion', parts: ['set y to', 0], args: [0] },
+  towards: { cat: 'motion', parts: ['point towards mouse-pointer'], args: [] },
+  style: { cat: 'motion', parts: ['set rotation style', 0], args: ['left-right'], menu: { 0: ['left-right', "don't rotate", 'all around'] } },
   point: { cat: 'motion', parts: ['point in direction', 0], args: [90] },
   bounce: { cat: 'motion', parts: ['if on edge, bounce'], args: [] },
   say: { cat: 'looks', parts: ['say', 0, 'for', 1, 'seconds'], args: ['Hello!', 2] },
   size: { cat: 'looks', parts: ['change size by', 0], args: [10] },
   color: { cat: 'looks', parts: ['change color effect by', 0], args: [25] },
   pop: { cat: 'sound', parts: ['play sound pop'], args: [] },
+  // Looks (chapter 4). A menu is a list, or the name of a list the editor is given (costume, backdrop, sound)
+  sayNow: { cat: 'looks', parts: ['say', 0], args: ['Hello!'] },
+  thinkFor: { cat: 'looks', parts: ['think', 0, 'for', 1, 'seconds'], args: ['Hmm…', 2] },
+  think: { cat: 'looks', parts: ['think', 0], args: ['Hmm…'] },
+  costume: { cat: 'looks', parts: ['switch costume to', 0], args: [''], menu: { 0: 'costume' } },
+  nextCostume: { cat: 'looks', parts: ['next costume'], args: [] },
+  backdrop: { cat: 'looks', parts: ['switch backdrop to', 0], args: [''], menu: { 0: 'backdrop' } },
+  nextBackdrop: { cat: 'looks', parts: ['next backdrop'], args: [] },
+  setSize: { cat: 'looks', parts: ['set size to', 0, '%'], args: [100] },
+  changeFx: { cat: 'looks', parts: ['change', 0, 'effect by', 1], args: ['color', 25], menu: { 0: ['color', 'brightness', 'ghost'] } },
+  setFx: { cat: 'looks', parts: ['set', 0, 'effect to', 1], args: ['ghost', 50], menu: { 0: ['color', 'brightness', 'ghost'] } },
+  clearFx: { cat: 'looks', parts: ['clear graphic effects'], args: [] },
+  show: { cat: 'looks', parts: ['show'], args: [] },
+  hide: { cat: 'looks', parts: ['hide'], args: [] },
+  // Sound (chapter 5)
+  playUntil: { cat: 'sound', parts: ['play sound', 0, 'until done'], args: ['Pop'], menu: { 0: 'sound' } },
+  startSound: { cat: 'sound', parts: ['start sound', 0], args: ['Pop'], menu: { 0: 'sound' } },
+  stopSounds: { cat: 'sound', parts: ['stop all sounds'], args: [] },
+  changeVol: { cat: 'sound', parts: ['change volume by', 0], args: [-10] },
+  setVol: { cat: 'sound', parts: ['set volume to', 0, '%'], args: [100] },
+  changePitch: { cat: 'sound', parts: ['change pitch effect by', 0], args: [10] },
+  setPitch: { cat: 'sound', parts: ['set pitch effect to', 0], args: [100] },
+  clearSoundFx: { cat: 'sound', parts: ['clear sound effects'], args: [] },
+  // Events (chapters 6 and 7). hat: a script's first block; the project starts its body when the event happens
+  whenFlag: { cat: 'events', hat: 'flag', parts: ['when ⚑ clicked'], args: [] },
+  whenKey: { cat: 'events', hat: 'key', parts: ['when', 0, 'key pressed'], args: ['space'], menu: { 0: ['space', 'up arrow', 'down arrow', 'left arrow', 'right arrow', 'a', 'b', 'c'] } },
+  whenClicked: { cat: 'events', hat: 'click', parts: ['when this sprite clicked'], args: [] },
+  whenReceive: { cat: 'events', hat: 'receive', parts: ['when I receive', 0], args: [''], menu: { 0: 'message' } },
+  whenBackdrop: { cat: 'events', hat: 'backdrop', parts: ['when backdrop switches to', 0], args: [''], menu: { 0: 'backdrop' } },
+  whenLoud: { cat: 'events', hat: 'loud', parts: ['when loudness >', 0], args: [10] },
+  broadcast: { cat: 'events', parts: ['broadcast', 0], args: [''], menu: { 0: 'message' } },
+  broadcastWait: { cat: 'events', parts: ['broadcast', 0, 'and wait'], args: [''], menu: { 0: 'message' } },
+  // Layers and checking values (chapters 8 and 9). ⟨…⟩ in a part draws a reporter inside the block
+  goLayer: { cat: 'looks', parts: ['go to', 0, 'layer'], args: ['front'], menu: { 0: ['front', 'back'] } },
+  goLayers: { cat: 'looks', parts: ['go', 0, 1, 'layers'], args: ['forward', 1], menu: { 0: ['forward', 'backward'] } },
+  sayXFor: { cat: 'looks', parts: ['say', '⟨x position⟩', 'for', 0, 'seconds'], args: [2] },
   wait: { cat: 'control', parts: ['wait', 0, 'seconds'], args: [1] },
   repeat: { cat: 'control', parts: ['repeat', 0], args: [10], c: true },
 };
-// --- 3D lessons: the robotics workspace (3D stage, tabs, block editor, strip) with the cat sprite ---------
-// Record: { id, scratch, cardTitle, thumb, heading, lede, features, steps, observation, ref: [[block, what]] (Blocks tab),
-//           specs (Sprite tab), palette: block ops, blocks: the starting script }
 export const B = (op, ...args) => ({ op, args }), REPEAT = (n, body) => ({ op: 'repeat', args: [n], body });
-export const SCRATCH_LESSONS = [
-  { id: 'sc-hello-spin', scratch: true, cardTitle: 'Say hello and spin', thumb: 'cat', blurb: 'the cat says hello and spins all the way round',
-    heading: 'Say hello and spin', lede: 'Your first 3D Scratch script. Press Run: the cat says Hello!, spins all the way round, then says Whee! Change the numbers, drag in more blocks and run it again.',
-    features: ['"when green flag clicked" starts the script when you press Run', '"say Hello! for 2 seconds" shows a speech bubble, then waits', '"repeat 24" runs the turn block 24 times: 24 × 15° = 360°, one full spin', '"turn ↻ 15 degrees" turns the cat clockwise, seen from above'],
-    steps: ['Press Run and watch the cat: hello, a full spin, then Whee!', 'Click "Hello!" in the say block and type your own name, then run it again', 'Change repeat 24 to 48. How many times does the cat spin now?', 'Drag "turn ↺" from the palette into the repeat, and drag "turn ↻" out. Which way does it spin?', 'Try turn 90 with repeat 4: the cat turns in four big jumps', 'End with "point in direction 90" so the cat always faces right again'],
-    observation: 'The cat shows "Hello!" for 2 seconds, then turns 15° twenty-four times, one full turn, and ends facing the way it started before it says "Whee!".',
-    ref: [[['events', 'hat', 'when ⚑ clicked'], 'Starts the script when you press Run'], [['looks', 's', 'say (Hello!) for (2) seconds'], 'A speech bubble for that long, then the next block'],
-      [['control', 'c', 'repeat (24)'], 'Runs the blocks inside it 24 times'], [['motion', 's', 'turn ↻ (15) degrees'], 'Turns clockwise (↺ turns the other way)'],
-      [['motion', 's', 'point in direction (90)'], '90 = right, 0 = up, -90 = left, 180 = down'], [['control', 's', 'wait (1) seconds'], 'Pauses the script']],
-    specs: [['Sprite', 'Cat'], ['Starts at', 'x 0, y 0: the middle of the stage'], ['Direction', '90: facing right'], ['Stage', '480 × 360 steps, x −240 to 240, y −180 to 180'], ['One full turn', '360°']],
-    palette: ['say', 'turnR', 'turnL', 'point', 'wait', 'repeat'],
-    blocks: [B('say', 'Hello!', 2), REPEAT(24, [B('turnR', 15)]), B('say', 'Whee!', 1)] },
-];
-export const CH1_ID = 'scratch-ch1';
-/** every Scratch lesson in order: [{ id, href, title }] (module page, home card, next-lesson links, XP) */
-export const scratchList = () => [{ id: CH1_ID, href: '#/scratch/ch1', title: 'Introduction to Block-Based Coding' }, { id: LESSON_ID, href: '#/scratch/intro', title: 'Meet Scratch' },
-  ...SCRATCH_LESSONS.map((l) => ({ id: l.id, href: `#/scratch/lesson/${l.id}`, title: l.cardTitle }))];
+export const CH1_ID = 'scratch-ch1', CH2_ID = 'scratch-ch2', CH3_ID = 'scratch-ch3', CH4_ID = 'scratch-ch4', CH5_ID = 'scratch-ch5', CH6_ID = 'scratch-ch6', CH7_ID = 'scratch-ch7', CH8_ID = 'scratch-ch8', CH9_ID = 'scratch-ch9';
+/** every Scratch lesson, the book's chapters in order: [{ id, href, title }] (module page, home card, next-lesson links, XP) */
+export const scratchList = () => [{ id: CH1_ID, href: '#/scratch/ch1', title: 'Introduction to Block-Based Coding' }, { id: CH2_ID, href: '#/scratch/ch2', title: 'Understanding Sprites and Backgrounds' },
+  { id: CH3_ID, href: '#/scratch/ch3', title: 'Motion Blocks' }, { id: CH4_ID, href: '#/scratch/ch4', title: 'Looks Blocks' }, { id: CH5_ID, href: '#/scratch/ch5', title: 'Sound Blocks' },
+  { id: CH6_ID, href: '#/scratch/ch6', title: 'Event Blocks' }, { id: CH7_ID, href: '#/scratch/ch7', title: 'Keyboard-Controlled Movement' },
+  { id: CH8_ID, href: '#/scratch/ch8', title: 'Layering, Coordination and Costume Design' }, { id: CH9_ID, href: '#/scratch/ch9', title: 'Review and Debugging Basics' }];
 export const scratchIds = scratchList().map((x) => x.id);
-
-const GOALS = [
-  ['Run a script with a move block', (b) => b.op === 'move'],
-  ['Put blocks inside a repeat (try move and turn)', (b) => b.op === 'repeat' && b.body.length > 0],
-  ['Make the robot say something', (b) => b.op === 'say'],
-];
 
 const W = 240, H = 180, STOP = Symbol('stop'); // stage: 480 × 360, (0, 0) in the middle, like Scratch
 const rad = (d) => (d * Math.PI) / 180, r6 = (v) => Math.round(v * 1e6) / 1e6 + 0; // + 0 turns -0 into 0
 const clamp = (v, m) => Math.max(-m, Math.min(m, v));
 const wrap = (d) => { const w = (((d + 180) % 360) + 360) % 360 - 180; return w === -180 ? 180 : w; }; // Scratch directions: (-180, 180]
-export const newSprite = () => ({ x: 0, y: 0, dir: 90, size: 100, color: 0, say: '' });
+export const newSprite = () => ({ x: 0, y: 0, dir: 90, size: 100, color: 0, say: '', style: 'all around', think: false, hidden: false, bright: 0, ghost: 0,
+  costume: 0, costumes: ['costume1'], backdrop: 0, backdrops: ['backdrop1'], volume: 100, pitch: 0 });
+const pick = (names, v) => { const i = names.indexOf(String(v)); return i >= 0 ? i : Number.isInteger(+v) && +v >= 1 ? (+v - 1) % names.length : -1; }; // a name, or a number from 1
 
 function bounce(s) {
   const r = s.size * 0.3; // the robot is 60 of 480 stage units wide at 100 %
@@ -134,7 +137,7 @@ function bounce(s) {
   if (hit) s.dir = wrap(r6((Math.atan2(dx, dy) * 180) / Math.PI));
 }
 
-/** Run blocks [{ op, args, body? }] on sprite s. ctx: { sleep(ms), frame(), stopped(), step?(block), sound?() }. Each repeat lap waits a frame, like Scratch. */
+/** Run blocks [{ op, args, body? }] on sprite s. ctx: { sleep(ms), frame(), stopped(), step?(block), sound?(), mouse?() → { x, y } }. Each repeat lap waits a frame, like Scratch. */
 export async function runScript(script, s, ctx) {
   const exec = async (list) => {
     for (const b of list) {
@@ -146,12 +149,52 @@ export async function runScript(script, s, ctx) {
         case 'turnR': s.dir = wrap(s.dir + n(0)); break;
         case 'turnL': s.dir = wrap(s.dir - n(0)); break;
         case 'goto': s.x = clamp(n(0), W); s.y = clamp(n(1), H); break;
+        case 'gotoRand': s.x = Math.round((Math.random() * 2 - 1) * W); s.y = Math.round((Math.random() * 2 - 1) * H); break;
+        case 'gotoMouse': { const m = ctx.mouse?.(); if (m) { s.x = clamp(Math.round(m.x), W); s.y = clamp(Math.round(m.y), H); } break; }
+        case 'changeX': s.x = clamp(r6(s.x + n(0)), W); break;
+        case 'setX': s.x = clamp(n(0), W); break;
+        case 'changeY': s.y = clamp(r6(s.y + n(0)), H); break;
+        case 'setY': s.y = clamp(n(0), H); break;
+        case 'glide': { // a straight line, a little further each frame (30 a second), ending exactly on the target
+          const x0 = s.x, y0 = s.y, x1 = clamp(n(1), W), y1 = clamp(n(2), H), k = Math.max(1, Math.round(n(0) * 30));
+          for (let i = 1; i <= k; i++) { await ctx.frame(); if (ctx.stopped()) throw STOP; s.x = r6(x0 + ((x1 - x0) * i) / k); s.y = r6(y0 + ((y1 - y0) * i) / k); }
+          break;
+        }
+        case 'towards': { const m = ctx.mouse?.(); if (m && (m.x !== s.x || m.y !== s.y)) s.dir = wrap(Math.round((Math.atan2(m.x - s.x, m.y - s.y) * 180) / Math.PI)); break; }
+        case 'style': s.style = String(b.args[0]); break;
         case 'point': s.dir = wrap(n(0)); break;
         case 'bounce': bounce(s); break;
-        case 'say': s.say = String(b.args[0]); await ctx.sleep(n(1) * 1000); s.say = ''; break;
+        case 'say': s.say = String(b.args[0]); s.think = false; await ctx.sleep(n(1) * 1000); s.say = ''; break;
+        case 'sayNow': s.say = String(b.args[0]); s.think = false; break;
+        case 'think': s.say = String(b.args[0]); s.think = true; break;
+        case 'thinkFor': s.say = String(b.args[0]); s.think = true; await ctx.sleep(n(1) * 1000); s.say = ''; break;
+        case 'costume': { const i = pick(s.costumes, b.args[0]); if (i >= 0) s.costume = i; break; }
+        case 'nextCostume': s.costume = (s.costume + 1) % s.costumes.length; break;
+        case 'backdrop': if (ctx.backdrop) { ctx.backdrop(String(b.args[0])); break; } { const i = pick(s.backdrops, b.args[0]); if (i >= 0) s.backdrop = i; } break; // a project's stage owns the backdrop
+        case 'nextBackdrop': if (ctx.backdrop) ctx.backdrop(null); else s.backdrop = (s.backdrop + 1) % s.backdrops.length; break;
+        case 'broadcast': ctx.broadcast?.(String(b.args[0])); break;
+        case 'goLayer': ctx.layer?.(String(b.args[0])); break;
+        case 'goLayers': ctx.layer?.(String(b.args[0]), Math.round(n(1))); break;
+        case 'sayXFor': s.say = String(Math.round(s.x)); s.think = false; await ctx.sleep(n(0) * 1000); s.say = ''; break;
+        case 'broadcastWait': await ctx.broadcast?.(String(b.args[0]), true); break;
+        case 'setSize': s.size = Math.min(500, Math.max(5, n(0))); break;
+        case 'changeFx': case 'setFx': { // colour wraps round; brightness −100–100; ghost 0–100
+          const k = { color: 'color', brightness: 'bright', ghost: 'ghost' }[b.args[0]], v = (b.op === 'setFx' ? 0 : s[k]) + n(1);
+          if (k) s[k] = k === 'ghost' ? Math.max(0, Math.min(100, v)) : k === 'bright' ? Math.max(-100, Math.min(100, v)) : v;
+          break;
+        }
+        case 'clearFx': s.color = s.bright = s.ghost = 0; break;
+        case 'show': s.hidden = false; break;
+        case 'hide': s.hidden = true; break;
+        case 'playUntil': await ctx.sleep(ctx.sound?.(String(b.args[0]), s) || 0); break;
+        case 'startSound': ctx.sound?.(String(b.args[0]), s); break;
+        case 'stopSounds': ctx.stopSounds?.(); break;
+        case 'changeVol': case 'setVol': s.volume = Math.max(0, Math.min(100, (b.op === 'setVol' ? 0 : s.volume) + n(0))); break;
+        case 'changePitch': case 'setPitch': s.pitch = Math.max(-360, Math.min(360, (b.op === 'setPitch' ? 0 : s.pitch) + n(0))); break;
+        case 'clearSoundFx': s.pitch = 0; break;
         case 'size': s.size = Math.min(500, Math.max(5, s.size + n(0))); break;
         case 'color': s.color += n(0); break;
-        case 'pop': ctx.sound?.(); break;
+        case 'pop': ctx.sound?.('Pop', s); break;
         case 'wait': await ctx.sleep(n(0) * 1000); break;
         case 'repeat': for (let i = 0; i < Math.round(n(0)); i++) { await exec(b.body); await ctx.frame(); } break;
       }
@@ -160,45 +203,46 @@ export async function runScript(script, s, ctx) {
   try { await exec(script); } catch (e) { if (e !== STOP) throw e; }
 }
 
-let audio = null;
-function pop() { // a short falling blip
-  try {
-    audio ||= new AudioContext();
-    const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.setValueAtTime(700, t); o.frequency.exponentialRampToValueAtTime(180, t + 0.12);
-    g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.16);
-  } catch { /* no audio: stay quiet */ }
-}
-
 const label = (op) => OPS[op].parts.map((x) => (typeof x === 'string' ? x : '…')).join(' ');
 /** a block's row: inputs from b (in the script) or the defaults as plain ovals (in the palette) */
-const row = (op, b) => OPS[op].parts.map((x) => (typeof x === 'string' ? `<span>${icons(x)}</span>`
+const menuOf = (op, x, menus) => { const m = OPS[op].menu?.[x]; return typeof m === 'string' ? menus[m] || [] : m; };
+const row = (op, b, menus = {}) => OPS[op].parts.map((x) => (typeof x === 'string' ? `<span>${icons(x).replace(/⟨([^⟩]*)⟩/g, '<i class="rp">$1</i>')}</span>`
+  : menuOf(op, x, menus) ? (b ? `<select data-i="${x}" aria-label="${label(op)}">${menuOf(op, x, menus).map((o) => `<option${o === b.args[x] ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<i class="dd">${esc(OPS[op].args[x] || menuOf(op, x, menus)[0] || '')} ▾</i>`)
   : b ? `<input data-i="${x}" value="${esc(b.args[x])}" size="${Math.max(2, String(b.args[x]).length)}" aria-label="${label(op)}">` : `<i class="in">${esc(OPS[op].args[x])}</i>`)).join('');
 
+/** the scripts of a program (a list of hat blocks, each with a body) that an event starts.
+ *  event: flag | key (arg: the key) | click | receive (arg: the message) | backdrop (arg: its name) | loud (arg: the loudness now) */
+export const scriptsFor = (prog, event, arg) => prog.filter((b) => OPS[b.op]?.hat === event
+  && (event === 'loud' ? Number(arg) > Number(b.args[0]) : ['key', 'receive', 'backdrop'].includes(event) ? String(b.args[0]) === String(arg) : true));
+
 /** Drag-and-snap block editor. Puts a palette and a code area ("when ⚑ clicked" + the script) at the start of root.
- *  main: the script, edited in place. ops: the palette's blocks. onChange(): after every edit. Returns { elOf(block) }. */
-export function mountEditor(root, main, { ops = Object.keys(OPS), onChange = () => {} } = {}) {
-  root.insertAdjacentHTML('afterbegin', `<div class="sc-pal" aria-label="Block palette"></div><div class="sc-code" tabindex="-1" aria-label="Your script">${sb(['events', 'hat', 'when ⚑ clicked'])}<div class="sc-script stk" data-l="0"></div><p class="sc-tip">Drag blocks here</p></div>`);
+ *  main: the script, edited in place. ops: the palette's blocks. menus: { costume, backdrop, sound, message: [names] } for those dropdowns.
+ *  hats: the code area holds whole scripts, each under its own event hat block (main is then a list of hats with bodies).
+ *  onChange(): after every edit. Returns { elOf(block) }. */
+export function mountEditor(root, main, { ops = Object.keys(OPS), onChange = () => {}, menus = {}, hats = false } = {}) {
+  root.insertAdjacentHTML('afterbegin', `<div class="sc-pal" aria-label="Block palette"></div><div class="sc-code${hats ? ' hats' : ''}" tabindex="-1" aria-label="Your scripts">${hats ? '' : sb(['events', 'hat', 'when ⚑ clicked'])}<div class="sc-script stk" data-l="0"></div><p class="sc-tip">${hats ? 'Drag a yellow event block here, then snap blocks under it' : 'Drag blocks here'}</p></div>`);
   const pal = root.querySelector('.sc-pal'), code = root.querySelector('.sc-code'), script = code.querySelector('.sc-script'), tip = code.querySelector('.sc-tip');
   let refs = [], lists = [], drag = null;
 
   pal.innerHTML = CATS.filter((k) => ops.some((op) => OPS[op].cat === k.id)).map((k) => `<h3><i style="${kv(k.id)}"></i>${k.name}</h3>` +
     ops.filter((op) => OPS[op].cat === k.id).map((op) => { const o = OPS[op], at = `style="${kv(o.cat)}" data-op="${op}" tabindex="0" role="button" aria-label="Add ${label(op)}"`;
-      return o.c ? `<div class="sb c" ${at}><div class="sb-top">${row(op)}</div><div class="sb-in"></div><div class="sb-bot"></div></div>` : `<div class="sb s" ${at}>${row(op)}</div>`; }).join('')).join('');
+      return o.c ? `<div class="sb c" ${at}><div class="sb-top">${row(op, null, menus)}</div><div class="sb-in"></div><div class="sb-bot"></div></div>` : `<div class="sb ${o.hat ? 'hat' : 's'}" ${at}>${row(op, null, menus)}</div>`; }).join('')).join('');
 
   const render = () => {
     refs = []; lists = [main];
     const stack = (list) => list.map((b) => {
       const o = OPS[b.op], at = `style="${kv(o.cat)}" data-r="${refs.push({ b, list }) - 1}" tabindex="0" role="group" aria-label="${label(b.op)} (Delete removes it)"`;
-      return o.c ? `<div class="sb c" ${at}><div class="sb-top">${row(b.op, b)}</div><div class="sb-in stk" data-l="${lists.push(b.body) - 1}">${stack(b.body)}</div><div class="sb-bot"></div></div>`
-        : `<div class="sb s" ${at}>${row(b.op, b)}</div>`;
+      return o.hat ? `<div class="sc-hs" data-r="${refs.length - 1}" tabindex="0" role="group" aria-label="${label(b.op)} script (Delete removes it)"><div class="sb hat" style="${kv(o.cat)}">${row(b.op, b, menus)}</div><div class="sc-hb stk" data-l="${lists.push(b.body) - 1}">${stack(b.body)}</div></div>`
+        : o.c ? `<div class="sb c" ${at}><div class="sb-top">${row(b.op, b, menus)}</div><div class="sb-in stk" data-l="${lists.push(b.body) - 1}">${stack(b.body)}</div><div class="sb-bot"></div></div>`
+        : `<div class="sb s" ${at}>${row(b.op, b, menus)}</div>`;
     }).join('');
     script.innerHTML = stack(main);
     tip.hidden = main.length > 0;
   };
   const edited = () => { render(); onChange(); };
-  const newBlock = (op) => ({ op, args: [...OPS[op].args], ...(OPS[op].c && { body: [] }) });
+  const newBlock = (op) => ({ op, args: OPS[op].args.map((a, i) => a || menuOf(op, i, menus)?.[0] || a), ...((OPS[op].c || OPS[op].hat) && { body: [] }) });
+  // a tap adds to the end; with hats, a stack block goes under the last script's hat
+  const add = (b) => { const last = main.at(-1); (hats && !OPS[b.op].hat && last && OPS[last.op].hat ? last.body : main).push(b); };
   const remove = (r) => r.list.splice(r.list.indexOf(r.b), 1);
 
   // drag and snap: a ghost follows the pointer; a grey gap shows where the block will snap. Off the code area = delete.
@@ -206,9 +250,10 @@ export function mountEditor(root, main, { ops = Object.keys(OPS), onChange = () 
   const aim = (gx, gy, px, py) => {
     drag.gap.remove();
     let best = null, bd = 56;
+    const isHat = OPS[drag.el.dataset.op || refs[drag.el.dataset.r]?.b.op]?.hat;
     for (const st of code.querySelectorAll('.stk')) {
-      if (drag.el.contains(st)) continue; // never into itself
-      const kids = [...st.children].filter((k) => k.matches('.sb') && k !== drag.el), sr = st.getBoundingClientRect();
+      if (drag.el.contains(st) || (isHat && st !== script)) continue; // never into itself; event hats only start scripts
+      const kids = [...st.children].filter((k) => k.matches('.sb, .sc-hs') && k !== drag.el), sr = st.getBoundingClientRect();
       for (let i = 0; i <= kids.length; i++) {
         const y = i < kids.length ? kids[i].getBoundingClientRect().top : kids.length ? kids.at(-1).getBoundingClientRect().bottom : sr.top;
         const d = Math.hypot(gx - sr.left, gy - y);
@@ -217,7 +262,7 @@ export function mountEditor(root, main, { ops = Object.keys(OPS), onChange = () 
     }
     const cr = code.getBoundingClientRect();
     if (!best && px > cr.left && px < cr.right && py > cr.top && py < cr.bottom) { // anywhere on the code area: the end of the script
-      const kids = [...script.children].filter((k) => k !== drag.el);
+      const kids = [...script.children].filter((k) => k.matches('.sb, .sc-hs') && k !== drag.el);
       best = { st: script, i: kids.length, kids };
     }
     drag.to = best;
@@ -225,7 +270,7 @@ export function mountEditor(root, main, { ops = Object.keys(OPS), onChange = () 
   };
   const endDrag = () => { drag.ghost?.remove(); drag.gap?.remove(); drag.el.classList.remove('sc-hide'); drag = null; };
   root.addEventListener('pointerdown', (e) => {
-    const el = e.button === 0 && !e.target.closest('input') && e.target.closest('.sc-pal [data-op], .sc-code [data-r]');
+    const el = e.button === 0 && !e.target.closest('input, select') && e.target.closest('.sc-pal [data-op], .sc-code [data-r]');
     if (!el) return;
     const r = el.getBoundingClientRect();
     drag = { el, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height };
@@ -247,7 +292,7 @@ export function mountEditor(root, main, { ops = Object.keys(OPS), onChange = () 
     if (drag?.id !== e.pointerId) return;
     const { el, ghost, to } = drag, from = el.dataset.r ? refs[el.dataset.r] : null;
     endDrag();
-    if (!ghost) { if (!from) { main.push(newBlock(el.dataset.op)); edited(); } return; } // a tap on the palette adds to the end
+    if (!ghost) { if (!from) { add(newBlock(el.dataset.op)); edited(); } return; } // a tap on the palette adds to the end
     const b = from ? from.b : newBlock(el.dataset.op);
     if (from) remove(from);
     if (to) lists[to.st.dataset.l].splice(to.i, 0, b);
@@ -256,12 +301,12 @@ export function mountEditor(root, main, { ops = Object.keys(OPS), onChange = () 
   root.addEventListener('pointercancel', () => drag && endDrag());
   root.addEventListener('keydown', (e) => {
     const t = e.target;
-    if (t.matches('.sc-pal [data-op]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); main.push(newBlock(t.dataset.op)); edited(); }
+    if (t.matches('.sc-pal [data-op]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); add(newBlock(t.dataset.op)); edited(); }
     if (t.matches('.sc-code [data-r]') && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); remove(refs[t.dataset.r]); edited(); code.focus(); }
   });
   script.addEventListener('input', (e) => {
     const t = e.target, r = refs[t.closest('[data-r]').dataset.r];
-    r.b.args[+t.dataset.i] = t.value; t.size = Math.max(2, t.value.length);
+    r.b.args[+t.dataset.i] = t.value; if (t.tagName === 'INPUT') t.size = Math.max(2, t.value.length);
     onChange();
   });
   render();
@@ -276,16 +321,26 @@ export function runner() {
 }
 
 /** A 2D Scratch stage: el holds .sc-sprite and .sc-say; pos (optional) shows x, y and direction.
+ *  opts: { costumes: [[name, svg]], backdrops: [[name, svg]] (drawn in el's .sc-bd), sound(name, sprite) → ms (default: the sound library) }
  *  → { s (the sprite), draw(), go(script, step?) runs a script (a new run stops the last one), stop(), reset() } */
-export function stageView(el, pos) {
-  const s = newSprite(), sp = el.querySelector('.sc-sprite'), bub = el.querySelector('.sc-say');
-  let run = null;
+export function stageView(el, pos, opts = {}) {
+  const fresh = () => ({ ...newSprite(), ...(opts.costumes && { costumes: opts.costumes.map(([n]) => n) }), ...(opts.backdrops && { backdrops: opts.backdrops.map(([n]) => n) }) });
+  const s = fresh(), sp = el.querySelector('.sc-sprite'), bub = el.querySelector('.sc-say'), bd = el.querySelector('.sc-bd');
+  const sound = opts.sound || ((name, sp) => playSound({ notes: LIB[name] || LIB.Pop }, sp));
+  let shown = { costume: -1, backdrop: -1 };
+  let run = null, mouse = { x: 0, y: 0 };
+  el.addEventListener('pointermove', (e) => { const r = el.getBoundingClientRect(); mouse = { x: Math.round(((e.clientX - r.left) / r.width) * 2 * W - W), y: Math.round(H - ((e.clientY - r.top) / r.height) * 2 * H) }; });
   const draw = () => {
     sp.style.left = bub.style.left = `${((s.x + W) / (2 * W)) * 100}%`;
     sp.style.top = bub.style.top = `${((H - s.y) / (2 * H)) * 100}%`;
-    sp.style.transform = `translate(-50%, -50%) rotate(${s.dir - 90}deg) scale(${s.size / 100})`;
-    sp.style.filter = s.color ? `hue-rotate(${s.color * 1.8}deg)` : ''; // Scratch: colour effect 200 = once round the colour wheel
-    bub.hidden = !s.say; bub.textContent = s.say;
+    const turn = s.style === 'left-right' ? (s.dir < 0 ? 'scaleX(-1)' : '') : s.style === "don't rotate" ? '' : `rotate(${s.dir - 90}deg)`;
+    sp.style.transform = `translate(-50%, -50%) ${turn} scale(${s.size / 100})`;
+    // Scratch: colour effect 200 = once round the colour wheel; brightness ±100; ghost 100 = invisible
+    sp.style.filter = `${s.color ? `hue-rotate(${s.color * 1.8}deg) ` : ''}${s.bright ? `brightness(${100 + s.bright}%)` : ''}`;
+    sp.style.opacity = 1 - s.ghost / 100; sp.style.visibility = s.hidden ? 'hidden' : '';
+    if (opts.costumes && shown.costume !== s.costume) sp.innerHTML = opts.costumes[shown.costume = s.costume][1];
+    if (opts.backdrops && bd && shown.backdrop !== s.backdrop) bd.innerHTML = opts.backdrops[shown.backdrop = s.backdrop][1];
+    bub.hidden = !s.say || s.hidden; bub.textContent = s.say; bub.classList.toggle('think', s.think);
     if (pos) pos.innerHTML = `x: <b>${Math.round(s.x)}</b> y: <b>${Math.round(s.y)}</b> direction: <b>${Math.round(s.dir)}</b>`;
   };
   const stop = () => { if (run) run.stop = true; };
@@ -294,39 +349,31 @@ export function stageView(el, pos) {
     const me = run = runner();
     const loop = () => { draw(); if (run === me) requestAnimationFrame(loop); };
     loop();
-    await runScript(script, s, { stopped: () => me.stop, sleep: me.wait, frame: () => me.wait(1000 / 30), sound: pop, step });
+    await runScript(script, s, { stopped: () => me.stop, sleep: me.wait, frame: () => me.wait(1000 / 30), sound, stopSounds: stopAll, step, mouse: () => mouse });
     if (run === me) run = null;
     draw();
   };
   addEventListener('hashchange', stop, { once: true }); // leaving the page stops the sprite
   draw();
-  return { s, draw, go, stop, reset: () => { stop(); Object.assign(s, newSprite()); draw(); } };
-}
-
-function playground(root, onRun) {
-  const main = [], { elOf } = mountEditor(root, main), view = stageView(root.querySelector('.sc-stage'), root.querySelector('.sc-pos'));
-  const has = (list, f) => list.some((b) => f(b) || (b.body && has(b.body, f)));
-  let lit = null;
-  root.querySelector('.sc-go').onclick = async () => {
-    onRun(GOALS.map(([, f]) => has(main, f)));
-    await view.go(main, (b) => { lit?.classList.remove('run'); lit = elOf(b); lit?.classList.add('run'); });
-    lit?.classList.remove('run');
-  };
-  root.querySelector('.sc-stop').onclick = view.stop;
-  root.querySelector('.sc-home').onclick = view.reset;
-  if (import.meta.env?.DEV) window.__scratch = { main, s: view.s }; // dev-only: browser checks
+  return { s, draw, go, stop: () => { stop(); stopAll(); }, reset: () => { stop(); stopAll(); Object.assign(s, fresh()); draw(); } };
 }
 
 // --- pages ---------------------------------------------------------------------------------------------
-/** #/scratch: the module page. p: { done: Set } → img placeholders that want a 3D thumbnail: [{ el, model }] */
+/** #/scratch: the module page. p: { done: Set } */
 export function renderScratchHome(el, p) {
-  const art = { [CH1_ID]: [['events', 'hat', 'when ⚑ clicked'], ['motion', 's', 'move (10) steps']], [LESSON_ID]: [['events', 'hat', 'when ⚑ clicked'], ['looks', 's', 'say (Hi!)']] };
+  const art = { [CH1_ID]: [['events', 'hat', 'when ⚑ clicked'], ['motion', 's', 'move (10) steps']], [CH2_ID]: [['looks', 's', 'switch costume to [costume2]'], ['looks', 's', 'switch backdrop to [beach]']], [CH3_ID]: [['motion', 's', 'glide (1) secs to x: (120) y: (0)'], ['motion', 's', 'if on edge, bounce']], [CH4_ID]: [['looks', 's', 'say (Hello!) for (2) seconds'], ['looks', 's', 'next costume']], [CH5_ID]: [['sound', 's', 'start sound [Pop]'], ['sound', 's', 'change volume by (-10)']], [CH6_ID]: [['events', 'hat', 'when [space] key pressed'], ['events', 's', 'broadcast [dance]']], [CH7_ID]: [['events', 'hat', 'when [up arrow] key pressed'], ['motion', 's', 'point in direction (0)']], [CH8_ID]: [['looks', 's', 'go to [front] layer'], ['looks', 's', 'switch costume to [cake-b]']], [CH9_ID]: [['events', 'hat', 'when ⚑ clicked'], ['motion', 's', 'go to x: (0) y: (0)']] };
   const sub = { [CH1_ID]: 'What coding is, blocks vs text, RoboCoders Studio, the block palette and saving projects',
-    [LESSON_ID]: 'The Scratch screen, the 6 block shapes, the 9 block colours and your first script' };
-  const list = scratchList().map((x) => { const l = SCRATCH_LESSONS.find((y) => y.id === x.id);
-    return { ...x, sub: l ? `In 3D: ${l.blurb}` : sub[x.id], art: l ? `<span class="proj-shot" data-thumb="${l.thumb}"></span>` : `<span class="sc-thumb">${art[x.id].map(sb).join('')}</span>` }; });
+    [CH2_ID]: 'Sprites, costumes and sounds, backdrops from the library, and placing, sizing and turning sprites',
+    [CH3_ID]: 'Move, glide, turn and bounce with Motion blocks, then make the Earth go round the Sun',
+    [CH4_ID]: 'Say and think, backdrops, show and hide, size and layers, costumes and effects',
+    [CH5_ID]: 'Play, stop and change sounds, the sound library, recording, and a talking character project',
+    [CH6_ID]: 'Start scripts with the green flag, keys, clicks, messages, loud sounds and backdrop changes',
+    [CH7_ID]: 'Fly with the arrow keys, jump on a key press, and tell the Frog Prince story',
+    [CH8_ID]: 'Layers, drawing your own costumes, frame-by-frame animation, and Birthday Wishes',
+    [CH9_ID]: 'Find and fix common bugs, read code carefully, test step by step, and debug with say' };
+  const list = scratchList().map((x) => ({ ...x, sub: sub[x.id], art: `<span class="sc-thumb">${art[x.id].map(sb).join('')}</span>` }));
   const got = list.filter((x) => p.done.has(x.id)).length, next = list.find((x) => !p.done.has(x.id));
-  el.innerHTML = `<div class="hwash sc-page">${head('<a class="pill ghost" href="#/">All kits</a>')}
+  el.innerHTML = `<div class="hwash sc-page">${head('<a class="pill ghost" href="#/coding">All books</a>')}
     <section class="bhero hwrap sc-hero"><div class="kc-art sc-art-wrap">${scratchArt()}</div>
       <div><h1>Scratch Coding</h1><p class="lede">Learn to code with colourful blocks that snap together. No kit needed: everything runs right here in your browser.</p>
         <dl class="meters"><div><dt>Lessons done</dt><dd>${got} of ${list.length}</dd><span class="m"><i style="width:${(got / list.length) * 100}%"></i></span></div></dl>
@@ -336,115 +383,4 @@ export function renderScratchHome(el, p) {
         <span class="proj-txt"><i class="proj-n">Lesson ${i + 1}</i><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span>
         <span class="proj-st">${p.done.has(x.id) ? 'Done' : 'Start'}</span></a></li>`).join('')}</ol>
       <p class="sc-more">More lessons are on the way.</p></section></div>`;
-  return [...el.querySelectorAll('[data-thumb]')].map((d) => ({ el: d, model: d.dataset.thumb }));
-}
-
-/** A step-by-step lesson page: title, step pills with a progress bar, one step at a time with Back/Next, and a last quiz step
- *  whose "Finish lesson" calls p.finish(cfg.id). cfg: { id, title, names, steps (html per step), quiz: [{ q, opts, a, why }], done }.
- *  The open step is remembered per lesson. Returns { $, $$ } scoped to the page, for the lesson's own activities. */
-export function stepLesson(el, p, cfg) {
-  const names = [...cfg.names, 'Quiz'], list = scratchList(), at = list.findIndex((x) => x.id === cfg.id), next = list[at + 1];
-  const quiz = `<h2>Quick quiz</h2><p class="sc-lede">${cfg.quiz.length} questions. Get them all right to finish the lesson and earn 100 XP.</p>
-    ${cfg.quiz.map((x, qi) => `<fieldset class="sc-q" data-q="${qi}"><legend>${qi + 1}. ${esc(x.q)}</legend><div class="sc-opts">${x.opts.map((o, oi) => `<button type="button" data-o="${oi}">${typeof o === 'string' ? esc(o) : sb(o)}</button>`).join('')}</div><p class="sc-fb" aria-live="polite"></p></fieldset>`).join('')}
-    <div class="sc-finish"><button type="button" class="pill amber big" disabled>Finish lesson</button></div>
-    <div class="sc-done" hidden><b>Lesson complete!</b><p>You earned 100 XP. ${esc(cfg.done)}</p>
-      <div class="acts"><a class="pill amber" href="${next ? next.href : '#/'}">${next ? `Next: ${esc(next.title)}` : 'Back to home'}</a><a class="pill ghost" href="#/scratch">Scratch lessons</a></div></div>`;
-  el.innerHTML = `<div class="hwash sc-page">${head('<a class="pill ghost" href="#/scratch">Scratch lessons</a>')}
-    <section class="hwrap sc-lesson" aria-labelledby="sc-h"><p class="sc-kick">Scratch Coding · Lesson ${at + 1}</p><h1 id="sc-h">${esc(cfg.title)}</h1>
-      <nav class="sc-steps" aria-label="Lesson steps"><ol>${names.map((t, i) => `<li><button type="button" data-go="${i}"><b>${i + 1}</b><span>${esc(t)}</span></button></li>`).join('')}</ol><span class="sc-prog"><i></i></span></nav>
-      ${[...cfg.steps, quiz].map((h, i) => `<article class="sc-step" aria-label="${esc(names[i])}">${h}</article>`).join('')}
-      <footer class="sc-nav"><button type="button" class="pill ghost" data-d="-1">Back</button><span class="sc-count"></span><button type="button" class="pill amber" data-d="1">Next</button></footer></section></div>`;
-  const $ = (s) => el.querySelector(s), $$ = (s) => [...el.querySelectorAll(s)], key = `step:${cfg.id}`;
-
-  let cur = 0;
-  const show = (i, scroll = true) => {
-    cur = Math.max(0, Math.min(names.length - 1, i)); p.store.set(key, cur);
-    $$('.sc-step').forEach((s, k) => { s.hidden = k !== cur; });
-    $$('[data-go]').forEach((b, k) => { b.classList.toggle('seen', k < cur); k === cur ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
-    $('.sc-prog i').style.width = `${(cur / (names.length - 1)) * 100}%`;
-    $('[data-d="-1"]').disabled = cur === 0;
-    $('[data-d="1"]').hidden = cur === names.length - 1;
-    $('[data-d="1"]').textContent = cur === names.length - 2 ? 'Next: the quiz' : 'Next';
-    $('.sc-count').textContent = `Step ${cur + 1} of ${names.length}`;
-    if (scroll) $('.sc-steps').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  };
-  $('.sc-lesson').addEventListener('click', (e) => {
-    const go = e.target.closest('[data-go]'), d = e.target.closest('[data-d]');
-    if (go) show(+go.dataset.go); else if (d) show(cur + +d.dataset.d);
-  });
-
-  const fin = $('.sc-finish button');
-  $$('.sc-q').forEach((f) => f.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-o]'), x = cfg.quiz[f.dataset.q];
-    if (!b || f.classList.contains('done')) return;
-    const right = +b.dataset.o === x.a;
-    b.classList.add(right ? 'right' : 'wrong'); b.disabled = true;
-    f.querySelector('.sc-fb').textContent = right ? `Yes! ${x.why}` : 'Not quite. Try another one.';
-    if (right) { f.classList.add('done'); f.querySelectorAll('button').forEach((o) => { o.disabled = true; }); }
-    fin.disabled = $$('.sc-q.done').length < cfg.quiz.length;
-  }));
-  fin.addEventListener('click', () => { p.finish(cfg.id); $('.sc-finish').hidden = true; $('.sc-done').hidden = false; $('.sc-done').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
-
-  show(p.store.get(key, 0), false);
-  return { $, $$ };
-}
-
-/** #/scratch/intro: Meet Scratch. p: { done: Set, store, finish(id) } */
-export function renderScratchLesson(el, p) {
-  const steps = [
-    `<div class="sc-two"><div><h2 id="sc-t0">What is Scratch?</h2>
-      <p class="sc-lede">Scratch is a free coding language where you build programs by snapping blocks together, like puzzle pieces. There is nothing to type, so there are no spelling mistakes.</p>
-      <ul class="sc-facts"><li><b>Made for young coders</b>The Lifelong Kindergarten group at the MIT Media Lab made Scratch. It is free for everyone.</li>
-        <li><b>Sprites on a stage</b>The characters in a project are called sprites. They move, talk and play sounds on the stage.</li>
-        <li><b>Scripts of blocks</b>A stack of blocks is a script. Click the green flag and your scripts run from top to bottom.</li></ul>
-      <p class="sc-note">Use Scratch online at <a href="https://scratch.mit.edu" target="_blank" rel="noopener">scratch.mit.edu</a> or in the Scratch app. The blocks you use with the Robo Coders kit work the same way.</p></div>
-      <figure class="sc-fig"><div class="sc-hello"><div>${sb(['events', 'hat', 'when ⚑ clicked'])}${sb(['motion', 's', 'move (10) steps'])}${sb(['looks', 's', 'say (Hello!)'])}</div>
-        <div class="sc-mini-stage">${ROBOT}<span class="sc-bubble">Hello!</span></div></div>
-        <figcaption>A script (left) tells a sprite what to do on the stage (right).</figcaption></figure></div>`,
-    `<h2 id="sc-t1">The Scratch screen</h2><p class="sc-lede">Scratch has five main areas. Click a number to find each one.</p>
-      <div class="sc-edwrap"><div class="sc-ed">
-        <div class="ed-bar"><b>Scratch</b><span>File</span><span>Edit</span><span>Tutorials</span></div>
-        <div class="ed-tabs" data-a="6"><span class="on">Code</span><span>Costumes</span><span>Sounds</span><b class="ed-n">6</b></div>
-        <div class="ed-cats" data-a="1">${CATS.map((k) => `<i style="${kv(k.id)}"></i>`).join('')}<b class="ed-n">1</b></div>
-        <div class="ed-pal" data-a="2">${sb(['motion', 's', 'move (10) steps'])}${sb(['motion', 's', 'turn ↻ (15) degrees'])}${sb(['motion', 's', 'go to x: (0) y: (0)'])}<b class="ed-n">2</b></div>
-        <div class="ed-code" data-a="3">${sb(['events', 'hat', 'when ⚑ clicked'])}${sb(['control', 'c', 'repeat (10)', [['motion', 's', 'move (10) steps'], ['motion', 's', 'turn ↻ (15) degrees']]])}<b class="ed-n">3</b></div>
-        <div class="ed-ctrl" data-a="4">${FLAG}${STOP_ICON}</div>
-        <div class="ed-stage" data-a="4">${ROBOT}<b class="ed-n">4</b></div>
-        <div class="ed-sprites" data-a="5"><span class="on">${ROBOT}</span><span class="add">+</span><b class="ed-n">5</b></div></div>
-        <ol class="sc-legend">${AREAS.map(([n, w], i) => `<li><button type="button" data-a="${i + 1}"><b>${i + 1}</b><span><strong>${n}</strong>${w}</span></button></li>`).join('')}</ol></div>`,
-    `<h2 id="sc-t2">Block shapes</h2><p class="sc-lede">A block's shape tells you where it fits, just like a puzzle piece.</p>
-      <ul class="sc-shapes">${SHAPES.map(([n, w, b]) => `<li><div class="sc-shape">${sb(b)}</div><b>${n}</b><p>${w}</p></li>`).join('')}</ul>`,
-    `<h2 id="sc-t3">Block categories</h2><p class="sc-lede">Blocks are sorted into 9 categories. Each has its own colour, so you can tell what a block does at a glance.</p>
-      <div class="sc-cats" role="tablist" aria-label="Block categories">${CATS.map((k, i) => `<button type="button" role="tab" data-cat="${i}" style="${kv(k.id)}" aria-selected="false"><i></i>${k.name}</button>`).join('')}</div>
-      <div class="sc-cat" role="tabpanel"></div>
-      <p class="sc-note">Want more? The Add Extension button, bottom left in Scratch, adds extra categories, like Pen for drawing and Music for instruments.</p>`,
-    `<h2 id="sc-t4">Try it: make the robot move</h2><p class="sc-lede">Drag blocks from the palette and snap them under <b>when green flag clicked</b>, then press the green flag. Tap a block to add it to the end. Drag a block off the script to remove it.</p>
-      <ul class="sc-goals">${GOALS.map(([t]) => `<li>${t}</li>`).join('')}</ul>
-      <div class="sc-play">
-        <div class="sc-stagebox"><div class="sc-sbar"><button type="button" class="sc-go" title="Green flag: run the script">${FLAG}</button><button type="button" class="sc-stop" title="Stop" aria-label="Stop">${STOP_ICON}</button>
-          <button type="button" class="sc-home" title="Put the robot back in the middle" aria-label="Put the robot back in the middle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5"/></svg></button></div>
-          <div class="sc-stage"><div class="sc-sprite">${ROBOT}</div><div class="sc-say" hidden></div></div><p class="sc-pos"></p></div></div>
-      <p class="sc-yay" hidden>All three done. Great coding! Next up: the quiz.</p>`
-  ];
-  const { $, $$ } = stepLesson(el, p, { id: LESSON_ID, title: 'Meet Scratch', names: STEPS.slice(0, -1), steps, quiz: QUIZ,
-    done: 'You know the Scratch screen, the block shapes and all 9 block colours.' });
-
-  // the editor tour: a legend number and its area light up together
-  const tour = $('.sc-edwrap'), hi = (a) => tour.querySelectorAll('[data-a]').forEach((x) => x.classList.toggle('hi', x.dataset.a === a));
-  ['click', 'mouseover', 'focusin'].forEach((ev) => tour.addEventListener(ev, (e) => { const a = e.target.closest('[data-a]'); if (a) hi(a.dataset.a); }));
-  hi('1');
-
-  const pick = (i) => {
-    const k = CATS[i];
-    $$('[data-cat]').forEach((b) => b.setAttribute('aria-selected', String(+b.dataset.cat === i)));
-    $('.sc-cat').innerHTML = `<div><h3><i style="${kv(k.id)}"></i>${k.name}</h3><p>${k.what}</p></div><div class="sc-blocks">${k.blocks.map(sb).join('')}</div>`;
-  };
-  $('.sc-cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (b) pick(+b.dataset.cat); });
-  pick(0);
-
-  const goals = $$('.sc-goals li');
-  playground($('.sc-play'), (got) => {
-    got.forEach((g, i) => { if (g) goals[i].classList.add('got'); });
-    $('.sc-yay').hidden = !goals.every((g) => g.classList.contains('got'));
-  });
 }

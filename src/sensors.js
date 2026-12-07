@@ -193,15 +193,54 @@ const RC_SILK = 'rgba(110,215,125,.3)'; // traces under the green solder mask
 const rcCols = (row, x0) => row.map((l, i) => [l, x0 + i * 2.54, -29.24 + i * 2.54]); // [label, header x, ESP32 pad x]
 
 // Printing on the market modules of the ESP32 Board kit (pin names beside each pin, as on the boards). No Try-it yet.
+/** HC-SR04 transducer top: black woven steel grille over the dark piezo cone, inside the aluminium lip (geometry). */
+const grille = (x) => ({
+  at: [x, 1.0, 2.5 + 1.6 + 12.05], size: [16, 16], px: 64, // just above the lip's top face
+  draw(g, w) {
+    const mm = w / 16, c = w / 2;
+    g.save(); g.beginPath(); g.arc(c, c, 6.5 * mm, 0, 7); g.clip(); // the silver lip shows round it
+    const cone = g.createRadialGradient(c, c, 0, c, c, 6.5 * mm);
+    cone.addColorStop(0, '#4a4d54'); cone.addColorStop(0.55, '#24262b'); cone.addColorStop(0.62, '#141518'); cone.addColorStop(1, '#0b0c0e');
+    g.fillStyle = cone; g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(165,170,180,.42)'; g.lineWidth = 0.1 * mm;
+    for (let k = 0; k <= 16 / 0.42; k++) { const p = k * 0.42 * mm; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, w); g.moveTo(0, p); g.lineTo(w, p); g.stroke(); }
+    g.restore();
+  },
+});
 export const PART_DECALS = {
-  hcsr04: [decal(0, 0, 45, 20, ({ text }) => {
-    text('HC-SR04', 0, -3.2, 2.2, 0, 700); text('T', -13, -8.6, 1.4, 0, 700); text('R', 13, -8.6, 1.4, 0, 700);
-    ['Vcc', 'Trig', 'Echo', 'Gnd'].forEach((t, i) => text(t, (i - 1.5) * 2.54, -8.9, 0.85, 0, 600));
-  }, 2.5 + 1.605)],
-  fc51: [decal(0, 0, 30.4, 20.2, ({ text }) => ['VCC', 'GND', 'OUT'].forEach((t, i) => text(t, 12.4, 2.99 - i * 2.54, 1.0, 0, 600, 'right')))],
-  dht11_mod: [decal(0, 0, 26, 17, ({ text }) => ['VCC', 'DATA', 'GND'].forEach((t, i) => text(t, 9.9, 2.54 - i * 2.54, 0.9, 0, 600, 'right')))],
-  buzzer_mod: [decal(0, 0, 24, 14, ({ text }) => ['I/O', 'VCC', 'GND'].forEach((t, i) => text(t, 8.9, 2.54 - i * 2.54, 0.9, 0, 600, 'right')))],
-  oled_mod: [decal(-0.3, 0, 27.8, 27.3, ({ text }) => ['SDA', 'SCL', 'VCC', 'GND'].forEach((t, i) => text(t, 10.35, (i - 1.5) * 2.54, 0.9, -Math.PI / 2, 700)), 1.205)],
+  hcsr04: [decal(0, 0, 45, 20, ({ line, ring, text }) => { // front silkscreen, from the kit photo (user, 2026-12-06)
+    text('HC-SR04', 0, 7.6, 2.0, 0, 500);
+    [3.4, 2.5, 1.6, 0.7, -0.2].forEach((y) => line([[-5.3, y], [5.3, y]], 0.32));   // traces between the cans
+    ['Vcc', 'Trig', 'Echo', 'Gnd'].forEach((t, i) => text(t, (i - 1.5) * 2.54, -7.2, 1.3, -Math.PI / 2, 500, 'left'));
+    text('T', -17.8, -8.1, 1.9, 0, 500); text('R', 17.8, -8.1, 1.9, 0, 500);
+    [[-18.6, 4.2], [18.6, 4.2], [0, 5.0], [-6.2, -6.6], [6.2, -6.6], [-16.0, -8.6], [16.0, -8.6]].forEach(([x, y]) => ring(x, y, 0.22, 0.16)); // vias
+  }, 2.5 + 1.605), ...[-13, 13].map(grille)],
+  fc51: [decal(0, 0, 31.3, 14.2, ({ line, ring, text, rect }) => { // MH-B silkscreen, from a top photo of the module
+    text('MH-B', 10.4, 6.0, 1.0, 0, 700); text('OUT  GND  VCC', 11.0, 0, 0.85, -Math.PI / 2, 700);
+    text('PWR', 8.2, 6.3, 0.7, 0, 600); text('OBS', 8.2, -6.2, 0.7, 0, 600);
+    rect(-10.9, 7.0, 4.6, 6.3); rect(-10.9, 0.3, 4.6, 6.3); rect(1.6, 6.9, 5.2, 5.2); rect(-3.3, -1.2, 5.4, 4.4);  // receiver, IR LED, trimmer, LM393 outlines
+    ring(8.6, 0, 2.1, 0.2);
+    line([[-8.6, 4.6], [-6.0, 5.2]]); line([[-8.6, -1.7], [-6.0, -0.6]]); line([[-6.0, 2.4], [-3.0, 1.4], [1.2, 0.4]]); line([[3.6, -1.0], [6.0, -3.0], [8.2, -4.4]]);
+    line([[1.9, -3.4], [3.6, -1.0]]); line([[8.2, 4.5], [11.0, 2.54], [12.2, 2.54]]); line([[8.2, -4.4], [11.0, -2.54], [12.2, -2.54]]);
+  })],
+  buzzer_mod: [decal(0, 0, 32, 13, ({ text, line, ring }) => { // silkscreen from the kit photo (user, 2026-12-06)
+    [['GND', 2.54], ['I/P', 0], ['VCC', -2.54]].forEach(([t, y]) => text(t, -12.9, y, 1.25, 0, 700, 'left'));
+    text('Made in INDIA', -4.2, -5.0, 1.2, 0, 600); text('BUZZER', 1.7, 0.3, 0.95, -Math.PI / 2, 600);
+    ring(9.6, 0, 6.35, 0.2); text('+', 9.6, 5.3, 1.1, 0, 700);
+    line([[-12.0, -2.54], [-7.5, -1.2], [3.6, -1.2], [6.4, -2.6]]); line([[-12.0, 2.54], [-8.0, 4.6], [6.0, 4.6]]);
+  })],
+  dht11_mod: [decal(0, 0, 31, 14, ({ line, ring, text, rect }) => { // silkscreen from the kit photo (user, 2026-12-06)
+    text('VCC  DATA  GND', -11.5, -0.4, 0.78, -Math.PI / 2, 700);
+    rect(-2.6, 6.3, 16.1, 12.6); text('U1', 0.4, 6.75, 0.8, 0, 600);                       // DHT11 outline
+    ring(-9.6, 4.2, 2.2, 0.2); text('PWR', -9.6, 1.4, 0.75, 0, 600);                       // LED outline
+    rect(-10.7, -4.2, 2.6, 1.8); rect(-6.5, -4.3, 2.6, 1.8); text('R2', -9.4, -3.3, 0.7, 0, 600); text('R1', -5.2, -3.4, 0.7, 0, 600);
+    line([[-12.35, 2.54], [-11.0, 5.6], [10.0, 6.4]]); line([[-12.35, -2.54], [-10.4, -5.1]]); line([[-8.4, -5.1], [-6.2, -5.2]]); line([[-4.2, -5.2], [12.0, -5.6], [14.3, -3.81]]);
+    line([[-12.35, 0], [-7.0, -1.4], [9.0, -1.4], [14.3, -1.27]]); line([[-12.35, 2.54], [-11.4, 4.2], [-9.6, 4.2]]);
+  }), ...[['102', -9.4, -5.1], ['103', -5.2, -5.2]].map(([t, x, y]) => decal(x, y, 2.0, 1.25, ({ text }) => text(t, 0, 0, 0.75, 0, 600, 'center', '#d9d9d9'), 1.605 + 0.52))], // resistor codes: 1 kΩ, 10 kΩ
+  oled_mod: [decal(0, 0, 27.8, 27.3, ({ text }) => { // front silkscreen as on the kit photos: pin names under the pads, 1 and 4 at the ends
+    ['SDA', 'SCL', 'VCC', 'GND'].forEach((t, i) => text(t, 10.2, (i - 1.5) * 2.54, 0.95, -Math.PI / 2, 700));
+    text('1', 12.3, 6.5, 1.3, -Math.PI / 2, 700); text('4', 12.3, -6.5, 1.3, -Math.PI / 2, 700);
+  }, 1.205)],
 };
 
 export const SENSORS = {
@@ -241,6 +280,28 @@ export const SENSORS = {
       ...COMMON('sound'),
     },
     decals: adBoard('MIC SENSOR'),
+  },
+  fc51: { // market FC-51 / MH-B: same IR-reflection physics as `ir` (no card drawn), its own parts and silkscreen
+    input: 'Obstacle distance', unit: 'cm', range: [1, 30, 0.5], start: 30, signal: 'Photodiode', out: 'OUT', warm: 0, low: true, surface: true,
+    read: (d, st) => irVolts(d, st.white),
+    say: (hit) => (hit ? 'obstacle detected, the obstacle LED is on' : 'nothing in front'),
+    glow: [['ir_led', 0x8a5cff, 'ir_led', 8]], leds: [0xff3b30, 0x34d058], // power LED red, obstacle LED green
+    focus: { ir_led: ['ir_led', 'ir_led_frame'], receiver: ['receiver', 'receiver_frame'] }, anchor: {},
+    alias: { ir_led_legs: 'ir_led', ir_led_frame: 'ir_led', ir_led_die: 'ir_led', receiver_legs: 'receiver', receiver_frame: 'receiver', receiver_die: 'receiver', header_pin_1: 'vcc', header_pin_2: 'gnd', header_pin_3: 'out', hole_1: 'hole', hole_1_bore: 'hole', pcb: 'hole' },
+    part: {
+      ir_led: ['IR LED · emitter (clear)', 'A 940 nm infrared LED, bent flat so it shines straight ahead. It is on the whole time the module has power. Your eyes cannot see it, but a phone camera shows a faint purple glow, drawn here the same way.'],
+      receiver: ['IR photodiode · receiver (black)', 'The black epoxy blocks visible light and lets infrared through. When the emitter\'s light bounces off something in front, the photodiode conducts and its voltage falls. White things reflect a lot of IR, black things very little, so a black object is only seen up close. Strong sunlight can fool it.'],
+      pot: ['Distance trimmer (10 kΩ)', 'Sets the trip level of the comparator. Turn it clockwise to see farther (up to about 30 cm on white), anticlockwise for closer (about 2 cm). Click it here to turn it a step.'],
+      lm393: ['LM393 comparator', 'Compares the photodiode voltage with the trimmer voltage, using one of its two comparators. When the reflection is strong enough, it pulls OUT LOW and lights the obstacle LED.'],
+      led_power: ['Power LED (red)', 'On whenever VCC has 3.3 to 5 V.'],
+      led_signal: ['Obstacle LED (green)', 'Lights when OUT goes LOW, that is when something is in front.'],
+      header: ['3-pin header (right-angle)', 'VCC, GND and OUT from top to bottom, as printed on the board. Female jumper wires push onto the pins.'],
+      vcc: ['VCC', 'Supply: 3.3 to 5 V.'],
+      gnd: ['GND', 'Ground.'],
+      out: ['OUT', 'Digital output with a 10 kΩ pull-up: HIGH when nothing is in front, LOW when an obstacle is seen. Read it with digitalRead().'],
+      hole: ['M3 mounting hole', 'A 3 mm hole to screw the module to the robot, facing forward.'],
+    },
+    decals: PART_DECALS.fc51,
   },
   ir: {
     input: 'Obstacle distance', unit: 'cm', range: [1, 20, 0.5], start: 20, signal: 'CGQ1', warm: 0, low: true, surface: true,
@@ -360,6 +421,25 @@ export const SENSORS = {
       text('ROBOCODERS | YUGMINDS PRIVATE LIMITED', 36.0, -0.4, 1.45, -Math.PI / 2, 800);
     })],
   },
+  hcsr04: { // bare HC-SR04 lying cans-up: the book's sonar physics
+    sonar: true,
+    focus: { pcb: ['pcb'], transmitter: ['transmitter', 'transmitter_mesh', 'transmitter_rim', 'transmitter_base'], receiver: ['receiver', 'receiver_mesh', 'receiver_rim', 'receiver_base'], header: ['header', 'header_pins', 'header_joints'] }, anchor: {},
+    key: (k) => { const b = k.replace(/_(legs|mesh|rim|base|pins|joints)$/, ''); return /^smd_\d+$/.test(b) ? 'pcb' : b; },
+    part: {
+      pcb: ['HC-SR04 module', 'Ultrasonic range finder, 2 cm to 4 m, about 3 mm accuracy, in a 15° cone. A 10 µs pulse on TRIG makes it send eight 40 kHz clicks; ECHO then stays HIGH until the echo comes back. Distance = time × 0.0343 cm/µs ÷ 2.'],
+      transmitter: ['T · transmitter', 'A piezo disc and a small cone in an aluminium can, behind a black woven grille. It clicks eight times at 40 kHz, far too high for people to hear (we hear up to about 20 kHz).'],
+      receiver: ['R · receiver', 'The same kind of can, tuned to 40 kHz. It turns the faint echo into a tiny voltage for the amplifier on the back. Soft things like cloth or foam soak up the sound, so they are hard to see.'],
+      crystal: ['4 MHz crystal (back)', 'The clock of the little processor, so it can time the echo to the microsecond. Some HC-SR04 versions have it on the front between the cans.'],
+      mcu: ['Control chip (back)', 'The 8-pin processor. On a TRIG pulse it sends the 40 kHz burst, raises ECHO, and drops ECHO again when the receiver hears the echo (or after about 38 ms if nothing comes back).'],
+      max232: ['MAX232 driver (back)', 'Pumps the 5 V supply up to about ±10 V and drives the transmitter from both ends, so it clicks loudly enough to reach 4 m.'],
+      lm324: ['LM324 amplifier (back)', 'Four op-amps that boost the receiver\'s tiny signal so the processor can notice the echo.'],
+      header: ['4-pin header', 'Right-angle pins out of the bottom edge: VCC, TRIG, ECHO, GND, left to right as printed on the front.'],
+      vcc: ['VCC', '5 V supply, about 15 mA.'], gnd: ['GND', 'Ground.'],
+      trig: ['TRIG', 'A 10 µs HIGH pulse starts one measurement. Wait about 60 ms between pings so old echoes die away.'],
+      echo: ['ECHO', 'HIGH for as long as the sound took to go and come back, at 5 V. On a 3.3 V ESP32 pin use a divider to bring it down to 3.3 V.'],
+    },
+    decals: PART_DECALS.hcsr04,
+  },
   ultrasonic: {
     sonar: true,
     wet: ['obstacle', [-24.6, 0, true, 0.25, 3]], // card x = -24.6 - 3 - 0.25 mm per cm
@@ -405,6 +485,61 @@ export const SENSORS = {
       [['VCC', 2.64], ['GND', 0.13], ['DO', -2.38]].forEach(([t, y]) => text(t, 7.5, y + 0.9, 0.6, 0, 600, 'right'));
       rect(8.1, 5.4, 5.2, 10.8); text('U13', 12.7, 0, 1.0, -Math.PI / 2, 600);
     })],
+  },
+  dht11_mod: { // kit DHT11 module: the book DHT11's protocol simulation, its own parts and silkscreen
+    dht: true, leds: [0xff3b30],
+    focus: { sensor: ['sensor', 'grille', 'sensor_legs'], header: ['header', 'header_pin_1', 'header_pin_2', 'header_pin_3'] }, anchor: {},
+    key: (k) => ({ grille: 'sensor', sensor_legs: 'sensor', r_1_ends: 'r_1', r_2_ends: 'r_2', led_power_legs: 'led_power', header_pin_1: 'gnd', header_pin_2: 'data', header_pin_3: 'vcc', hole_1: 'hole', hole_1_bore: 'hole', pcb: 'hole' })[k] || k,
+    part: {
+      sensor: ['DHT11 sensor', 'Inside the blue case: a humidity-sensing film whose resistance drops as it soaks up water from the air, a tiny NTC thermistor for temperature, and a little chip that turns both into numbers. Range 0 to 50 °C (±2 °C) and 20 to 90 %RH (±5 %), in whole steps, one reading a second at most. The vents on top let the air in.'],
+      r_1: ['R1 · 10 kΩ pull-up (103)', 'Holds DATA HIGH while nobody is talking. The ESP32 and the DHT11 only ever pull it LOW, so they never fight. "103" means 10 × 10³ Ω.'],
+      r_2: ['R2 · 1 kΩ (102)', 'Limits the current through the power LED to a few milliamps. "102" means 10 × 10² Ω.'],
+      led_power: ['Power LED (red, 3 mm)', 'On whenever VCC has power.'],
+      header: ['3-pin header (right-angle)', 'GND, DATA and VCC from top to bottom, as printed on this board. Other DHT11 boards use a different order, so always read the silkscreen before wiring.'],
+      vcc: ['VCC', '3.3 to 5 V supply, about 1 mA while it measures.'], gnd: ['GND', 'Ground.'],
+      data: ['DATA', 'One wire, both ways. The ESP32 pulls it LOW for 18 ms to ask; the DHT11 answers LOW 80 µs, HIGH 80 µs, then sends 40 bits. Each bit starts LOW for 50 µs; a short HIGH (26–28 µs) is a 0, a long HIGH (70 µs) is a 1.'],
+      hole: ['M3 mounting hole', 'A 3 mm hole to screw the module where the air moves freely, away from the warm ESP32.'],
+    },
+    decals: PART_DECALS.dht11_mod,
+  },
+  leds: { // five loose 5 mm LEDs on a 3.3 V GPIO through a series resistor
+    leds: true, decals: [],
+    focus: {}, anchor: {},
+    key: (k) => k.replace(/_(legs|frame|die|anode|cathode)$/, ''),
+    part: Object.fromEntries([['red', 'Red'], ['green', 'Green'], ['yellow', 'Yellow'], ['blue', 'Blue'], ['white', 'White']].map(([c, n]) => [c, [`${n} LED`,
+      `A 5 mm LED. Current flows only one way: into the long leg (+, anode) and out of the short leg (−, cathode, the flat side of the rim). Inside, the small post is the anode and the big cup is the cathode, holding the tiny chip that glows. Always put a resistor in series, or it takes too much current and burns out.`]])),
+  },
+  buzzer_mod: { // active buzzer: its own oscillator, one fixed tone
+    buzz: true, active: true, hz: 2300,
+    focus: { buzzer: ['body', 'seam', 'opening', 'mark'], header: ['header', 'header_pin_1', 'header_pin_2', 'header_pin_3'] }, anchor: {},
+    key: (k) => ({ body: 'buzzer', seam: 'buzzer', opening: 'buzzer', mark: 'buzzer', transistor_legs: 'transistor', r_1_ends: 'r_1', header_pin_1: 'gnd', header_pin_2: 'io', header_pin_3: 'vcc', hole_1: 'hole', hole_1_bore: 'hole', pcb: 'hole' })[k] || k,
+    part: {
+      buzzer: ['12 mm active buzzer', 'Sealed can with its own oscillator inside, so it only needs power to sound: one fixed tone of about 2.3 kHz at about 85 dB. That is why it can beep but cannot play a tune (a passive buzzer can). The + on top marks the positive leg; the sticker on new ones is peeled off before use.'],
+      transistor: ['Driver transistor (back)', 'Switches the buzzer\'s 20 to 30 mA so the GPIO only gives a tiny base current. On this board I/P HIGH makes it beep. Boards with an S8550 (PNP) transistor do the opposite and beep when I/P is LOW, so test yours.'],
+      r_1: ['Base resistor (back)', 'About 1 kΩ between I/P and the transistor, so the GPIO current stays small.'],
+      header: ['3-pin header (right-angle)', 'GND, I/P and VCC from top to bottom, as printed on the board.'],
+      gnd: ['GND', 'Ground.'], vcc: ['VCC', '3.3 to 5 V supply for the buzzer. Louder at 5 V.'],
+      io: ['I/P', 'Input from a GPIO: HIGH = beep, LOW = quiet. Switch it on and off in a pattern to beep a rhythm.'],
+      hole: ['M3 mounting hole', 'A 3 mm hole to screw the module down.'],
+    },
+    decals: PART_DECALS.buzzer_mod,
+  },
+  oled_mod: { // kit 0.96" I2C OLED: write on it like the book's OLED
+    screen: true,
+    focus: { glass: ['glass', 'screen', 'tape'], header: ['header', 'header_pins', 'header_pads'], back: ['q1', 'd1'] }, anchor: { glass: 'screen' },
+    key: (k) => ({ screen: 'glass', tape: 'tape', flex_pads: 'flex', module_pads: 'module', module_holes: 'module', header_pins: 'header', header_pads: 'header', q1: 'back', d1: 'back' })[k] || (/^smd_\d+$/.test(k) ? 'back' : /^r_[45]$/.test(k) ? 'address' : /^r_\d+$/.test(k) ? 'back' : k),
+    part: {
+      glass: ['0.96" OLED panel (SSD1306)', '128 × 64 pixels on glass, with the SSD1306 driver chip built into the panel. Each pixel is a tiny organic LED that makes its own light, so there is no backlight and black is truly off: the glass looks dark until you draw on it. Type below to write on it.'],
+      tape: ['Black tape', 'Covers the end of the glass where the driver chip and its wiring sit. Do not peel it.'],
+      flex: ['Flex cable', 'The thin orange ribbon that joins the glass to the board. It folds round the bottom edge to 30 pads on the back. Bending it sharply or pulling the glass breaks the display.'],
+      module: ['Module board', '27.8 × 27.3 mm, with four Ø2 mm holes for M2 screws.'],
+      back: ['Parts on the back', 'A 3.3 V regulator (Q1) so the module runs on 3.3 V or 5 V, the charge-pump capacitors (C1 to C8) that make the higher voltage the OLED needs, and the I2C pull-up resistors.'],
+      address: ['Address pads (R3 / R4)', 'Where one resistor sits sets the I2C address: 0x3C (the usual one, 0x78 in some books) or 0x3D. Moving it lets two displays share the same two wires.'],
+      header: ['4-pin header', 'GND, VCC, SCL, SDA, numbered 1 to 4 on the board. Some makers swap GND and VCC: read the silkscreen before wiring.'],
+      gnd: ['GND', 'Ground.'], vcc: ['VCC', '3.3 V or 5 V (the regulator on the back makes 3.3 V). About 10 to 20 mA, more with lots of pixels lit.'],
+      scl: ['SCL', 'I2C clock from the ESP32.'], sda: ['SDA', 'I2C data, both ways. The ESP32 sends the address 0x3C, then the pixels.'],
+    },
+    decals: PART_DECALS.oled_mod,
   },
   dht11: {
     dht: true,

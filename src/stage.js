@@ -169,13 +169,14 @@ export function createStage(el) {
   controls.enableDamping = true;
   controls.screenSpacePanning = true;
 
-  let content = null, home = null, callouts = [], showTags = true, hl = null, wires = [], pills = false, pillPref = false, focused = null, hovered = null;
+  let content = null, home = null, callouts = [], showTags = true, hl = null, wires = [], pills = false, pillPref = false, focused = null;
   const card = el.querySelector('#focus');
   const fx = new Map(); // key -> (t) => void, per-frame effects
   const state = new WeakMap(); // node -> saved material/position/halo
 
   function resize() {
     const { clientWidth: w, clientHeight: h } = el;
+    if (!w || !h) return; // hidden (a launcher page is showing): 0 / 0 would make the camera aspect NaN and every callout line NaN
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -480,7 +481,7 @@ export function createStage(el) {
   const setCalloutText = (anchor, text) => { const c = callouts.find((x) => x.anchor === anchor); if (c) c.tag.querySelector('span').textContent = text; };
 
   function layoutTags() {
-    if (!content || !callouts.length) return;
+    if (!content || !callouts.length || !el.clientWidth || !el.clientHeight) return; // nothing to lay out while the 3D view is hidden
     tagLayer.classList.toggle('pills', pills);
     if (pills) return;
     callouts.forEach((c) => { c.tag.style.left = ''; });
@@ -505,6 +506,7 @@ export function createStage(el) {
 
   let layoutKey = '', layoutFor = null;
   function drawLeaders() {
+    if (!el.clientWidth || !el.clientHeight) return; // hidden 3D view: no lines to draw
     const rect = el.getBoundingClientRect();
     let html = '';
     if (pills && callouts.some((c) => c.zone)) { // mat labels keep their size relative to the mat: smaller (to 70%) when the mat is drawn smaller
@@ -623,83 +625,9 @@ export function createStage(el) {
   });
   function showTip(html) { tip.innerHTML = html; tip.hidden = !html; }
 
-  let hoverLabel = () => null, hoverEvt = null;
+  let hoverEvt = null; // the pointer over the canvas: the cable tray and the pin picker light what is under it
   canvas.addEventListener('pointermove', (e) => { hoverEvt = e; });
-  canvas.addEventListener('pointerleave', () => { hoverEvt = null; setHover(null); });
-  // hover lift: the part under the pointer eases up off its board, then settles back (additive, so other moves still work)
-  let hoverLift = true;
-  const lifts = new Map(); // part -> { v: full lift in parent space, cur, target }
-  function liftPart(o) { // the hovered piece plus its siblings of the same component (base_d34 + base_d34_pin_1..3)
-    if (!hoverLift || !o?.parent) return [];
-    if (o.material?.visible === false) o = o.parent; // a finger-sized hit box: lift the pin it belongs to
-    if (o.userData.noLift) return []; // the cable tray and the loose plug move themselves
-    if (o.parent.userData.oled || /^oled_/.test(o.name)) return []; // the OLED's live picture is a separate layer: lifting its glass would cover the text
-    // the whole component: same-name siblings, plus every sibling with the same hover label (WROOM can + module + pads)
-    const root = o.name.replace(/_pin_\d+$/, ''), tag = hoverLabel(o.name);
-    const parts = o.parent.children.filter((c) => c.isMesh && (c.name === root || c.name.startsWith(`${root}_`) || (tag && hoverLabel(c.name) === tag)));
-    if (!parts.includes(o)) parts.push(o);
-    if (parts.some((c) => state.get(c)?.y !== undefined)) return []; // press() owns these parts' height (buttons, switch caps)
-    const box = new THREE.Box3(); parts.forEach((c) => box.expandByObject(c));
-    const size = box.getSize(new THREE.Vector3());
-    if (Math.max(size.x, size.z) > 40 * MM) return []; // boards and plates stay put
-    // printed text sitting on the part (decals are children of the module root, not of the mesh): lift it too
-    const p = new THREE.Vector3(), top = box.clone().expandByScalar(0.6 * MM);
-    // a part made of scattered pieces (all the resistors) has a box over other chips' printing: only lift a print whose own
-    // surface is this part, i.e. a short ray from just in front of the print back along its normal hits one of `parts`
-    const n = new THREE.Vector3();
-    return parts.concat((o.parent.userData.decalMeshes || []).filter((d) => {
-      if (!top.containsPoint(d.getWorldPosition(p))) return false;
-      n.set(0, 0, 1).transformDirection(d.matrixWorld);                     // the print faces +Z in its own frame
-      printRay.set(p.clone().addScaledVector(n, 0.3 * MM), n.clone().negate()); printRay.far = 1.0 * MM;
-      return printRay.intersectObjects(parts, false).length > 0;
-    }));
-  }
-  const printRay = new THREE.Raycaster();
-  function lift(parts, up) {
-    for (const o of parts) {
-      let l = lifts.get(o);
-      if (!l) {
-        // away from the board: up, or down for a part on the underside (IR's LM393), which would otherwise sink into the PCB
-        const under = new THREE.Box3().setFromObject(o).max.y <= o.parent.getWorldPosition(new THREE.Vector3()).y + 0.1 * MM;
-        const w = o.getWorldPosition(new THREE.Vector3()), a = o.parent.worldToLocal(w.clone()), b = o.parent.worldToLocal(w.add(new THREE.Vector3(0, (under ? -2.5 : 2.5) * MM, 0)));
-        l = { v: b.sub(a), cur: 0, target: 0 }; lifts.set(o, l);
-      }
-      l.target = up ? 1 : 0;
-    }
-  }
-  let liftT = performance.now();
-  function liftTick() {
-    const now = performance.now(), k = 1 - Math.exp(-(now - liftT) / 70); liftT = now; // time-based: same speed at any frame rate (~0.25 s)
-    lifts.forEach((l, o) => {
-      const next = Math.abs(l.target - l.cur) < 0.01 ? l.target : l.cur + (l.target - l.cur) * k;
-      o.position.addScaledVector(l.v, next - l.cur); l.cur = next;
-      if (!l.target && !l.cur) lifts.delete(o);
-    });
-  }
-  function setHover(o, e) {
-    if (hovered !== o) {
-      lift(liftPart(hovered), false); lift(liftPart(o), true);
-      if (hovered) { hovered.material.emissive.copy(hovered.userData.em); hovered.material.emissiveIntensity = hovered.userData.ei; }
-      hovered = o;
-      if (o) {
-        if (!o.userData.ownMat) { o.material = o.material.clone(); o.userData.ownMat = true; }
-        o.userData.em = o.material.emissive.clone(); o.userData.ei = o.material.emissiveIntensity;
-        if (o.userData.ei < 0.5) { o.material.emissive.set(0xf59e0b); o.material.emissiveIntensity = 0.35; }
-      }
-      canvas.style.cursor = o ? 'pointer' : '';
-    }
-    if (o && e) {
-      const r = canvas.getBoundingClientRect();
-      tip.innerHTML = hoverLabel(o.name); tip.hidden = false;
-      tip.style.left = `${e.clientX - r.left + 14}px`; tip.style.top = `${e.clientY - r.top + 14}px`;
-    } else if (!o) tip.hidden = true;
-  }
-  function hoverTick() {
-    if (!hoverEvt || down || dragging) return;
-    const hit = hitAt(hoverEvt), o = hit?.object;
-    setHover(o && hoverLabel(o.name) ? o : null, hoverEvt);
-    hoverEvt = null;
-  }
+  canvas.addEventListener('pointerleave', () => { hoverEvt = null; });
 
   // focus: info card + flat orange ring around the part + camera fly-in; other callouts become pills
   const rings = [0xf59e0b, 0xfcd34d].map((c, i) => {
@@ -812,8 +740,8 @@ export function createStage(el) {
 
   // 0.96" OLED: a live 128 x 64 SSD1306 picture on the active area (anchor_oled_screen). The module is turned so its header is on
   // the right: text runs along -Y (Blender) with its top toward +X. text '' = blank (off).
-  function oled(root, text, invert = false) {
-    const a = find(root, 'anchor_oled_screen'), node = a?.parent;
+  function oled(root, text, invert = false, anchor = 'anchor_oled_screen') {
+    const a = find(root, anchor), node = a?.parent;
     if (!node) return;
     let s = node.userData.oled;
     if (!s) {
@@ -867,7 +795,7 @@ export function createStage(el) {
     const handle = new THREE.Mesh(unitBox, dupont ? new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.55, emissive: 0xffb020, emissiveIntensity: 0.35 }) : new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.5, emissive: 0xffb020, emissiveIntensity: 0.4 }));
     if (dupont) { handle.scale.set(2.5 * MM, 14 * MM, 2.5 * MM); const hit = new THREE.Mesh(unitBox, hitMat); hit.scale.set(5, 1, 5); handle.add(hit); } // a 2.5 mm housing is too thin to grab: a finger-sized box around it
     else handle.scale.set(9 * MM, 7 * MM, 9 * MM);
-    handle.name = 'wire_end'; handle.castShadow = true; handle.userData.noLift = true;
+    handle.name = 'wire_end'; handle.castShadow = true;
     let tube = null;
     const place = (q) => {
       handle.position.copy(q);
@@ -937,7 +865,7 @@ export function createStage(el) {
     const items = sizes.map((n, k) => {
       const g = makeJst(n, len), hit = new THREE.Mesh(unitBox, hitMat), tag = pill(`${n}-pin`);
       hit.scale.set(len * MM, 9 * MM, 11 * MM); hit.position.y = 3 * MM; tag.position.set(0, 11 * MM, 0);
-      g.add(hit, tag); g.name = `tray_jst${n}`; g.userData.noLift = true;
+      g.add(hit, tag); g.name = `tray_jst${n}`;
       const home = new THREE.Vector3(cx, b.min.y, b.max.z + (9 + k * 12.5) * MM); // packed close: the view above the question card is wide but short
       g.position.copy(home).add(new THREE.Vector3(side * 50 * MM, 0, 40 * MM)); // slides in from the front and the side
       g.visible = false; parent.add(g);
@@ -1002,7 +930,7 @@ export function createStage(el) {
     for (const [role, pin] of Object.entries(pins)) {
       const at = pins.gnd.clone().addScaledVector(out, (12 + K[role] * step) * MM).addScaledVector(Y, 10 * MM);
       const tag = pill(labels[role]), face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tag.material.map, transparent: true, depthTest: false }));
-      face.scale.set(22 * MM, 9.6 * MM, 1); face.position.copy(at); face.renderOrder = 3; face.name = `rc_pick_${role}`; face.userData.noLift = true;
+      face.scale.set(22 * MM, 9.6 * MM, 1); face.position.copy(at); face.renderOrder = 3; face.name = `rc_pick_${role}`;
       const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([at.clone().addScaledVector(Y, -4.8 * MM), pin.clone().addScaledVector(Y, 1 * MM)]), new THREE.LineBasicMaterial({ color: 0x0b1b3a, transparent: true, opacity: 0.7 }));
       line.raycast = () => {};
       g.add(face, line);
@@ -1050,7 +978,7 @@ export function createStage(el) {
       p.matrixWorld.decompose(q.position, q.quaternion, q.scale); q.position.sub(c);
       q.castShadow = true; q.raycast = () => {}; g.add(q);
     }
-    g.position.copy(c); g.userData = { home: c, size: box.getSize(new THREE.Vector3()), noLift: true };
+    g.position.copy(c); g.userData = { home: c, size: box.getSize(new THREE.Vector3()) };
     return g;
   }
   /**
@@ -1380,8 +1308,6 @@ export function createStage(el) {
     requestAnimationFrame(loop);
     const t = performance.now() / 1000;
     fx.forEach((f) => f(t));
-    hoverTick();
-    liftTick();
     controls.update();
     renderer.render(scene, camera);
     if (showTags) drawLeaders();
@@ -1392,7 +1318,7 @@ export function createStage(el) {
     cableTray, looseCable, pinPicker, goHome: () => home && fly(home.target, home.pos, 800 * RM), focus, decals, usbCable, hitAreas, move, layoutTags, wet, oled, refit: (fit) => frame(fit), setHome: (t, p) => { home = { target: new THREE.Vector3(...t), pos: new THREE.Vector3(...p) }; controls.minDistance = Math.min(controls.minDistance, home.pos.distanceTo(home.target) * 0.3); view('reset'); }, // a home view of the caller's choosing (the drive arena: close on the car)
     // raw access for the build guide
     show: (obj, fit = 1.1) => setContent(obj, fit), tick: (k, f) => fx.set(k, f), untick: (k) => fx.delete(k), look: (t, p, ms) => fly(t, p, ms),
-    setPills: (on) => { pills = on || pillPref; tagLayer.classList.toggle('pills', pills); if (!pills) layoutTags(); }, camera, controls, setHoverLabel: (f) => { hoverLabel = f; }, setHoverLift: (on) => { hoverLift = on; if (!on) lifts.forEach((l) => { l.target = 0; }); }, scene, setDrag: (f) => { dragFn = f; }, get ray() { return ray.ray; } };
+    setPills: (on) => { pills = on || pillPref; tagLayer.classList.toggle('pills', pills); if (!pills) layoutTags(); }, camera, controls, scene, setDrag: (f) => { dragFn = f; }, get ray() { return ray.ray; } };
 }
 
 // Small offscreen renderer for lesson/component card images (shares the model cache).

@@ -33,11 +33,14 @@ PALETTE = {
     'chip': ((0.03, 0.03, 0.03, 1), 0, 0.45),
     'smd_tan': ((0.55, 0.38, 0.2, 1), 0, 0.6),
     'screen': ((0.004, 0.004, 0.006, 1), 0, 0.6),
+    'oled_glass': ((0.012, 0.016, 0.03, 1), 0, 0.06),    # OLED glass, dark when the pixels are off
+    'fpc': ((0.85, 0.42, 0.06, 1), 0, 0.45),             # orange polyimide flex cable
     'glass': ((0.6, 0.6, 0.6, 1), 0, 0.1),
     'led_red': ((0.8, 0.02, 0.02, 1), 0, 0.25),
     'led_yellow': ((0.9, 0.7, 0.02, 1), 0, 0.25),
     'led_green': ((0.05, 0.7, 0.08, 1), 0, 0.25),
     'led_blue': ((0.02, 0.15, 0.9, 1), 0, 0.25),
+    'led_white': ((0.88, 0.9, 0.93, 1), 0, 0.3),       # diffused white epoxy
     'led_clear': ((0.8, 0.8, 0.85, 1), 0, 0.1),
     'acrylic': ((0.85, 0.92, 0.98, 1), 0, 0.05),
     'acrylic_edge': ((0.9, 0.96, 1.0, 1), 0, 0.12),
@@ -739,11 +742,11 @@ def touch():
                 todo=['LED1 colour not given in the schematic; yellow assumed from the render', 'pad area 19.2x16.3 mm from the silkscreen outline'])
 
 
-def ir(model_id='ir', pins=False):
-    """Robo Coders IR obstacle sensor (`pins`: the market FC-51 style module, 3 male pins instead of the XH): the A-D board with IR1 (5 mm IR LED, top) and CGQ1 (5 mm phototransistor, below it)
+def ir(model_id='ir'):
+    """Robo Coders IR obstacle sensor: the A-D board with IR1 (5 mm IR LED, top) and CGQ1 (5 mm phototransistor, below it)
     soldered on their footprints at the left edge and bent 90° to look forward (-X). Positions from the board's EasyEDA top view."""
     new(model_id)
-    ad_board(h1=False, pins=pins)
+    ad_board(h1=False)
     x0, zc = -15.4, T + 3.0                          # bent 90° forward: back of the flange just past the left edge, looking -X
     for nm, y, m in (('ir_led', 4.7, 'led_clear'), ('receiver', -2.4, 'led_smoke')):   # IR1 clear epoxy, CGQ1 dark IR-filter epoxy
         led5_lens(nm, (x0, y, zc), m, axis='-X')
@@ -753,20 +756,63 @@ def ir(model_id='ir', pins=False):
         part(f'{nm}_legs', legs, 'metal', (0, y, 0), key='ir_legs')
         anchor(nm, (x0 - 8.6, y, zc))
     save()
-    if pins:
-        return dict(name='IR obstacle sensor (FC-51)', interface='digital (OUT LOW when it sees something)', dimensions_mm=extent('photo', 'market FC-51 style module: the A-D board shape with 3 male pins'),
-                    pins={'anchor_fc51_vcc': 'VCC: +5V', 'anchor_fc51_gnd': 'GND', 'anchor_fc51_out': 'OUT: LOW when an obstacle is near'},
-                    todo=['board shape reused from the Robo Coders IR board; real FC-51 is about 31 x 14 mm: confirm with the kit part', 'pin order VCC, GND, OUT typical'])
     return dict(name='IR obstacle sensor', interface='digital threshold (DO)',
                 dimensions_mm=dict(w=round(17.2 + 23.9, 2), d=AD_D, h=round(T + 6.05 + 1.5, 2), source='photo', ref=AD_REF + '; IR1/CGQ1 footprints from the IR SENSOR layout'),
                 todo=['5 mm IR LED and phototransistor sizes typical; bent 90° forward (user, 2026-11-21), leg length to the bend assumed',
                       'underside parts placed from the schematic only (no bottom view)'])
 
+def fc51():
+    """Market FC-51 / MH-B IR obstacle module (31.3 x 14.2 mm, sellers' size). Layout from a top photo (user, 2026-12-06):
+    5 mm IR LED (clear, emitter) and 5 mm photodiode (black, receiver) at the left, bent flat to look forward (-X);
+    blue trimmer top middle, LM393 (SOIC-8, on top) below it, M3 hole, power + obstacle LEDs, right-angle 3-pin header
+    on the right: VCC (top), GND, OUT. Board centre = origin; +X = header end."""
+    new('fc51')
+    W, D = 31.3, 14.2
+    pcb(W, D, 'pcb_blue', r=1.0, holes=[(8.6, 0.0)])
+    anchor('hole', (8.6, 0.0, T + 0.1))
+    x0, zc, xp = -10.2, T + 2.95, -8.6               # flange back, lens axis height (body rests over the board), leg pads
+    for nm, y, m in (('receiver', 3.3, 'led_smoke'), ('ir_led', -3.0, 'led_clear')):
+        led5_lens(nm, (x0, y, zc), m, axis='-X')
+        legs = []
+        for dy in (-1.27, 1.27):                     # up from the pad, then bent 90° into the back of the part
+            legs += [box((xp, dy, (T + zc) / 2), (0.45, 0.45, zc - T)), box(((xp + x0) / 2, dy, zc), (x0 - xp + 0.45, 0.45, 0.45))]
+        legs += [cyl((xp, dy, T + 0.03), 0.75, 0.06, 12) for dy in (-1.27, 1.27)]   # solder pads
+        part(f'{nm}_legs', legs, 'metal', (0, y, 0), key='fc51_legs')
+        anchor(nm, (x0 - 8.6, y, zc))
+    rx, ry = 4.2, 4.3                                # distance trimmer (10 kΩ), white rotor with a cross slot
+    part('pot', [box((0, 0, T + 1.4), (4.8, 4.8, 2.8))], 'plastic_blue', (rx, ry, 0))
+    part('pot_screw', [cyl((0, 0, T + 2.95), 1.5, 0.3, 16), box((0, 0, T + 3.15), (2.3, 0.45, 0.2)), box((0, 0, T + 3.15), (0.45, 2.3, 0.2))], 'plastic_white', (rx, ry, 0))
+    anchor('pot', (rx, ry, T + 3.3))
+    lx, ly = -0.6, -3.4                              # LM393, SOIC-8, legs on the long sides
+    part('lm393', [box((0, 0, T + 0.85), (4.9, 3.9, 1.5))], 'chip', (lx, ly, 0))
+    part('lm393_legs', [box(((i - 1.5) * 1.27, sy * 2.45, T + 0.35), (0.42, 1.1, 0.2)) for sy in (-1, 1) for i in range(4)], 'metal', (lx, ly, 0))
+    anchor('lm393', (lx, ly, T + 1.6))
+    for nm, y in (('led_power', 4.5), ('led_signal', -4.4)):   # 0805 SMD LEDs
+        part(nm, [box((0, 0, T + 0.4), (1.3, 1.9, 0.8))], 'led_clear', (8.2, y, 0), key='fc51_led')
+        part(f'{nm}_ends', [box((0, sy * 0.85, T + 0.35), (1.3, 0.35, 0.7)) for sy in (-1, 1)], 'metal', (8.2, y, 0), key='fc51_led_ends')
+        anchor(nm, (8.2, y, T + 0.8))
+    for i, (x, y, m) in enumerate(((-6.0, 5.2, 'chip'), (-6.0, 2.4, 'chip'), (-6.0, -0.6, 'chip'), (-6.0, -3.6, 'chip'), (3.6, -1.0, 'chip'), (1.2, 0.4, 'smd_tan'))):
+        part(f'smd_{i + 1}', [box((0, 0, T + 0.25), (0.8, 1.6, 0.5))], m, (x, y, 0), key=f'fc51_smd_{m}')
+        part(f'smd_{i + 1}_ends', [box((0, sy * 0.65, T + 0.25), (0.82, 0.3, 0.52)) for sy in (-1, 1)], 'metal', (x, y, 0), key='fc51_smd_ends')
+    hx = 13.6                                        # right-angle male header: plastic flat on the board, pins out of the +X edge
+    part('header', [box((hx, 0, T + 1.27), (2.5, 3 * P, 2.54))], 'plastic_black')
+    for i, nm in enumerate(('vcc', 'gnd', 'out')):
+        y = P - i * P
+        part(f'header_pin_{i + 1}', [box((hx + 2.6, 0, T + 1.27), (8.2, 0.64, 0.64)), box((hx - 1.4, 0, (T + 1.27 - 2.5) / 2), (0.64, 0.64, T + 1.27 + 2.5))], 'gold', (0, y, 0), key='fc51_pin')
+        anchor(nm, (hx + 6.7, y, T + 1.27), pin=True)
+    anchor('header', (hx, 0, T + 2.6))
+    save()
+    return dict(name='IR obstacle sensor (FC-51)', interface='digital (OUT LOW when it sees something)',
+                dimensions_mm=extent('photo', 'market FC-51 / MH-B module: board 31.3 x 14.2 mm (sellers), layout from a top photo'),
+                pins={'anchor_fc51_vcc': 'VCC: 3.3 to 5 V', 'anchor_fc51_gnd': 'GND', 'anchor_fc51_out': 'OUT: LOW when an obstacle is near'},
+                todo=['part positions scaled from one top photo (±0.5 mm); confirm with the kit part', 'trimmer size and SMD values typical, not measured'])
+
+
 AD_REF = 'Robo Coders A-D sensor board (YUGMINDS layout) top view + schematic (user, 2026-11-21): XH pitch 2.54 mm = 56.25 px -> 22.1 px/mm, ±0.5 mm'
 AD_W, AD_D = 30.4, 20.2
 
 
-def ad_board(h1=True, pins=False):
+def ad_board(h1=True):
     """Robo Coders A-D comparator board (mic / soil / rain): LM393, R6 trimmer, LEDs S/P, 3-pin XH (VCC, GND, DO) on the right,
     2-pin H1 on the left (right-angle female header, opening -X; the mic board solders its capsule onto the H1 pads instead).
     Returns the H1 opening (x, y, z)."""
@@ -784,10 +830,7 @@ def ad_board(h1=True, pins=False):
         part(nm, [box((0, 0, T + 0.55), (2.0, 1.6, 1.1))], 'led_clear', (11.7, y, 0), key='led1206')
         part(f'{nm}_ends', [box((sx * 1.3, 0, T + 0.5), (0.6, 1.6, 1.0)) for sx in (-1, 1)], 'metal', (11.7, y, 0), key='led1206_ends')
         anchor(nm, (11.7, y, T + 1.1))
-    if pins:   # market IR module: 3 straight male pins (VCC, GND, OUT) instead of the XH
-        male_up('header', ['vcc', 'gnd', 'out'], 14.0, 0.45 + P)
-    else:
-        xh('xh', ['pin3', 'pin2', 'pin1'], (13.7, 0.45, 0), rotz=90, side=True)
+    xh('xh', ['pin3', 'pin2', 'pin1'], (13.7, 0.45, 0), rotz=90, side=True)
     part('lm393', [box((0, 0, -0.75), (4.9, 3.9, 1.5))], 'chip', (2, -3, 0))
     part('lm393_legs', [box((sx * 2.9, (i - 1.5) * 1.27, -0.4), (1.0, 0.4, 0.2)) for sx in (-1, 1) for i in range(4)], 'metal', (2, -3, 0))
     anchor('lm393', (2, -3, -1.5))
@@ -1539,95 +1582,185 @@ MARKET = 'common market part, typical sizes (no kit drawing yet)'
 
 
 def hcsr04():
-    """Bare HC-SR04 (45 x 20 mm, Ø16 x 12 mm transducers 26 mm apart, datasheet) lying cans-up; right-angle 4-pin header
-    under the bottom edge, pins pointing -Y: VCC, TRIG, ECHO, GND left to right. Crystal between the cans, chips underneath."""
+    """Bare HC-SR04 (45 x 20 mm board, Ø16 mm transducers 26 mm apart, ~15 mm tall: datasheet) lying cans-up, as in the
+    kit photo (user, 2026-12-06): front has only the two 40 kHz transducers (aluminium can, rolled lip, black woven grille: the
+    grille weave is a decal) and the silkscreen. Back: 4 MHz crystal, LM324 (receive amplifier), the 8-pin MCU and MAX232
+    (transmit driver), left to right seen from the back, plus small R/C parts. Right-angle 4-pin header on the back, long tinned
+    pins out of the bottom edge (-Y): VCC, TRIG, ECHO, GND."""
     new('hcsr04')
     zp = 2.5                                         # PCB underside: the header plastic sits under it
     part('pcb', [slab((0, 0, zp + T / 2), plate_outline(45, 20, 1.0), [circle(sx * 20.5, sy * 7.5, 1.0, 12) for sx in (-1, 1) for sy in (-1, 1)], depth=T)], 'pcb_blue')
     zt = zp + T
     for nm, x in (('transmitter', -13.0), ('receiver', 13.0)):
-        part(nm, [cyl((0, 0, zt + 6), 8.0, 12, 24)], 'metal', (x, 1.0, 0), key='can')
-        part(f'{nm}_mesh', [cyl((0, 0, zt + 12.02), 6.6, 0.06, 24)], 'mesh_dark', (x, 1.0, 0), key='mesh')
+        at = (x, 1.0, 0)
+        part(f'{nm}_base', [cyl((0, 0, zt + 0.6), 8.0, 1.2, 32)], 'plastic_black', at, key='us_base')
+        part(nm, [cyl((0, 0, zt + 6.6), 8.0, 10.8, 32)], 'steel', at, key='can')
+        part(f'{nm}_rim', [cyl((0, 0, zt + 11.75), 8.0, 0.5, 32, 'Z', 7.2)], 'steel', at, key='us_rim')   # rolled lip at the open end
+        part(f'{nm}_mesh', [cyl((0, 0, zt + 11.85), 7.1, 0.06, 32)], 'mesh_dark', at, key='mesh')
         anchor(nm, (x, 1.0, zt + 12))
-    part('crystal', [rrect((0, 6.3, zt + 1.75), (11.0, 4.5, 3.5), 2.0)], 'metal')
-    part('chips', [box((x, 1.0, zp - 0.75), (5.0, 4.0, 1.5)) for x in (-10, 0, 10)], 'chip')
-    part('header', [box((0, -8.75, zp - 1.25), (4 * P, 2.5, 2.5))], 'plastic_black')
+    part('crystal', [rrect((0, 5.5, zp - 1.75), (11.0, 4.5, 3.5), 2.0)], 'metal')   # HC-49S on the back
+    anchor('crystal', (0, 5.5, zp - 3.5))
+    ics = (('mcu', -2.0, -1.5, 8, 4.9), ('max232', -11.5, -1.0, 16, 9.9), ('lm324', 11.0, -1.0, 14, 8.65))   # SOIC bodies on the back
+    for nm, x, y, n, L in ics:
+        part(nm, [box((0, 0, zp - 0.75), (L, 3.9, 1.5))], 'chip', (x, y, 0))
+        part(f'{nm}_legs', [box(((k - (n / 2 - 1) / 2) * 1.27, sy * 2.45, zp - 0.3), (0.42, 1.1, 0.2)) for sy in (-1, 1) for k in range(n // 2)], 'metal', (x, y, 0))
+        anchor(nm, (x, y, zp - 1.5))
+    for k, (x, y, m) in enumerate(((-18.0, 3.0, 'chip'), (-18.0, -3.0, 'smd_tan'), (-8.0, 5.5, 'chip'), (8.0, 5.5, 'chip'), (-8.0, -5.5, 'smd_tan'),
+                                   (5.5, 2.0, 'chip'), (5.5, -2.0, 'chip'), (18.0, 3.0, 'smd_tan'), (18.0, -3.0, 'chip'), (-6.5, -5.5, 'smd_tan'))):
+        part(f'smd_{k + 1}', [box((0, 0, zp - 0.25), (2.0, 1.25, 0.5))], m, (x, y, 0), key=f'us_smd_{m}')
+    part('header', [box((0, -11.25, zp - 1.25), (4 * P, 2.5, 2.5))], 'plastic_black')   # the block sits just past the bottom edge, as on the real board
+    part('header_pins', [box(((i - 1.5) * P, -13.6, zp - 1.25), (0.64, 12.2, 0.64)) for i in range(4)] +
+                        [box(((i - 1.5) * P, -8.75, (zp - 1.25 + zt + 0.8) / 2), (0.64, 0.64, zt + 0.8 - zp + 1.25)) for i in range(4)], 'metal')   # tinned pins
+    part('header_joints', [cyl(((i - 1.5) * P, -8.75, zt + 0.25), 0.85, 0.5, 12, 'Z', 0.4) for i in range(4)], 'metal')   # solder cones on the front
+    anchor('header', (0, -8.75, zt + 0.8))
     names = ['vcc', 'trig', 'echo', 'gnd']
-    part('header_pins', [box(((i - 1.5) * P, -11.75, zp - 1.25), (0.64, 8.5, 0.64)) for i in range(4)], 'gold')
     for i, nm in enumerate(names):
-        anchor(nm, ((i - 1.5) * P, -16.0, zp - 1.25), pin=True)
+        anchor(nm, ((i - 1.5) * P, -19.0, zp - 1.25), pin=True)
     save()
-    return dict(name='Ultrasonic sensor (HC-SR04)', interface='digital (trigger / echo)', dimensions_mm=extent('datasheet', 'HC-SR04 45 x 20 mm, Ø16 x 12 transducers (datasheet); ' + MARKET),
+    return dict(name='Ultrasonic sensor (HC-SR04)', interface='digital (trigger / echo)', dimensions_mm=extent('datasheet', 'HC-SR04 45 x 20 mm, Ø16 transducers, ~15 mm tall (datasheet); ' + MARKET),
                 pins={'anchor_hcsr04_vcc': 'VCC: +5V', 'anchor_hcsr04_trig': 'TRIG: a 10 µs HIGH pulse starts a ping', 'anchor_hcsr04_echo': 'ECHO: HIGH for as long as the echo takes (5 V)', 'anchor_hcsr04_gnd': 'GND'},
-                todo=['back-side chips and crystal placed as on common boards', 'pins out of the bottom edge (right-angle header) as on most HC-SR04'])
+                todo=['back-side chips (LM324, 8-pin MCU, MAX232) and crystal placed as on common clones; newer boards use one RCWL chip',
+                      'pins out of the bottom edge (right-angle header) as on most HC-SR04'])
 
 
 def dht11_mod():
-    """DHT11 on a small market board (26 x 17 mm assumed): sensor flat at the left end, 10 kΩ DATA pull-up and a power LED,
-    3 male pins VCC, DATA, GND at the right end."""
+    """DHT11 module as in the kit photo (user, 2026-12-06), board 31 x 14 mm (ProtoSupplies): the light-blue DHT11 (15.5 x 12 x
+    5.5 mm, Aosong) lies flat, vents up, its 4 legs out of the far end and bent down into pads at the +X edge; M3 hole, red 3 mm
+    power LED in the corner by the header, 1 kΩ (LED) and 10 kΩ (DATA pull-up) 0805 resistors, right-angle 3-pin header at the
+    -X edge: GND (+Y), DATA, VCC (-Y), as printed on the board."""
     new('dht11_mod')
-    W, D = 26.0, 17.0
-    pcb(W, D, 'pcb_blue', holes=[(-W / 2 + 1.8, sy * (D / 2 - 1.8)) for sy in (-1, 1)], r=1.0)
-    dht11_sensor(-5.0, T + 0.6)
-    smd('r_1', (5.4, 3.2, 0), (2.0, 1.25, 0.55), 'chip', rotz=90)
-    smd('led_power', (5.4, -3.6, 0), (2.0, 1.25, 0.7), 'led_red', rotz=90)
-    anchor('led_power', (5.4, -3.6, T + 0.7))
-    male_up('header', ['vcc', 'data', 'gnd'], W / 2 - 1.6, P)
+    W, D = 31.0, 14.0
+    pcb(W, D, 'pcb_blue', r=1.0, holes=[(-5.6, 0.3)])
+    anchor('hole', (-5.6, 0.3, T + 0.1))
+    x0, x1, z0 = -2.3, 13.2, T + 1.0                 # DHT11 body: 15.5 long (x), 12 wide (y), 5.5 tall, held 1 mm up by its legs
+    sx = (x0 + x1) / 2
+    part('sensor', [box((sx, 0, z0 + 2.75), (x1 - x0, 12, 5.5))], 'plastic_lightblue')
+    part('grille', [box((x0 + 1.9 + 2.55 * i, -4.35 + 2.9 * j, z0 + 5.45), (1.7, 1.9, 0.16)) for i in range(5) for j in range(4)], 'pcb_blue')   # 5 x 4 vents, dark inside
+    legs = []
+    for y in (-3.81, -1.27, 1.27, 3.81):            # out of the end at the bottom, then down into the pads
+        legs += [box(((x1 + 14.3) / 2, y, z0 + 0.4), (14.3 - x1 + 0.25, 0.5, 0.25)), box((14.3, y, (T + z0 + 0.4) / 2), (0.5, 0.25, z0 + 0.4 - T + 0.2))]
+        legs.append(cyl((14.3, y, T + 0.03), 0.75, 0.06, 12))
+    part('sensor_legs', legs, 'metal')
+    anchor('sensor', (sx, 0, z0 + 5.5))
+    lx, ly = -9.6, 4.2                               # red 3 mm power LED, standing
+    prof = [(0, 0), (1.9, 0), (1.9, 0.8), (1.5, 0.8), *[(1.5 * math.cos(math.radians(a)), 3.8 + 1.5 * math.sin(math.radians(a))) for a in range(0, 91, 15)][:-1], (0.01, 5.3)]
+    part('led_power', [lathe((0, 0, T + 0.4), prof, 24, 'Z', smooth=True)], 'led_red', (lx, ly, 0))
+    part('led_power_legs', [box((0, sy * 1.27, T + 0.2), (0.45, 0.45, 0.4)) for sy in (-1, 1)], 'metal', (lx, ly, 0))
+    anchor('led_power', (lx, ly, T + 5.7))
+    for nm, x, y in (('r_2', -9.4, -5.1), ('r_1', -5.2, -5.2)):   # 0805: R2 1 kΩ for the LED, R1 10 kΩ DATA pull-up
+        part(nm, [box((0, 0, T + 0.25), (2.0, 1.25, 0.5))], 'chip', (x, y, 0), key='dht_r0805')
+        part(f'{nm}_ends', [box((sx_ * 0.85, 0, T + 0.26), (0.35, 1.27, 0.52)) for sx_ in (-1, 1)], 'metal', (x, y, 0), key='dht_r0805_ends')
+        anchor(nm, (x, y, T + 0.5))
+    hx = -13.6                                       # right-angle male header: block on the board, pins out of the -X edge
+    part('header', [box((hx, 0, T + 1.27), (2.5, 3 * P, 2.54))], 'plastic_black')
+    for i, nm in enumerate(('gnd', 'data', 'vcc')):
+        y = P - i * P
+        part(f'header_pin_{i + 1}', [box((hx - 2.6, 0, T + 1.27), (8.2, 0.64, 0.64)), box((hx + 1.4, 0, (T + 1.27 - 2.5) / 2), (0.64, 0.64, T + 1.27 + 2.5))], 'metal', (0, y, 0), key='dht_pin')
+        anchor(nm, (hx - 6.7, y, T + 1.27), pin=True)
+    anchor('header', (hx, 0, T + 2.6))
     save()
-    return dict(name='Temperature and humidity sensor (DHT11 module)', interface='digital (single wire)', dimensions_mm=extent('datasheet', 'DHT11 15.5 x 12 x 5.5 (Aosong); board ' + MARKET),
-                pins={'anchor_dht11_mod_vcc': 'VCC: +5V (3.3 V also works)', 'anchor_dht11_mod_data': 'DATA: one-wire signal', 'anchor_dht11_mod_gnd': 'GND'},
-                todo=['board size and pin order (VCC, DATA, GND) vary between makers: confirm with the kit module'])
+    return dict(name='Temperature and humidity sensor (DHT11 module)', interface='digital (single wire)', dimensions_mm=extent('datasheet', 'DHT11 15.5 x 12 x 5.5 (Aosong); module board 31 x 14 mm (ProtoSupplies), layout from the kit photo'),
+                pins={'anchor_dht11_mod_vcc': 'VCC: 3.3 to 5 V', 'anchor_dht11_mod_data': 'DATA: one-wire signal (10 kΩ pull-up on the board)', 'anchor_dht11_mod_gnd': 'GND'},
+                todo=['pin order GND, DATA, VCC as printed on the kit photo; other makers use VCC, DATA, GND: check the silkscreen',
+                      'part positions scaled from one photo (±0.5 mm)'])
 
 
 def oled_mod():
-    """0.96" I2C OLED module on its own, glass up, 4-pin header soldered on the front with the pins up: SDA, SCL, VCC, GND."""
+    """0.96" I2C OLED module (SSD1306, 128 x 64) as in the kit photos (user, 2026-12-06), glass up, header edge = +X:
+    27.8 x 27.3 x 1.2 mm blue PCB (typical) with a notch in the bottom edge where the flex cable wraps round, Ø2 mm corner holes
+    in silver rings; dark glass panel 19.26 x 26.7 mm (DM-OLED096), active area 10.86 x 21.74 mm toward the header, black tape
+    over the driver end; orange flex folding round to a row of pads on the back; back parts: C1-C8, R1-R8, Q1, D1, and the
+    R3 / R4 address pads (0x3C / 0x3D). 4-pin header on the front, pins up: SDA, SCL, VCC, GND."""
     new('oled_mod')
-    hx = 12.3                                        # puts the 27.8 mm PCB centred on the origin
-    xl = oled_display(hx, 0, 0)
-    zt = 1.2
+    W, D, th, hx = 27.8, 27.3, 1.2, 12.3
+    nw, nd = 13.6, 1.8                               # flex notch in the bottom (-X) edge
+    outline = [(W / 2, -D / 2), (W / 2, D / 2), (-W / 2, D / 2), (-W / 2, nw / 2), (-W / 2 + nd, nw / 2), (-W / 2 + nd, -nw / 2), (-W / 2, -nw / 2), (-W / 2, -D / 2)]
+    holes = [(sx * 11.9, sy * 11.65) for sx in (-1, 1) for sy in (-1, 1)]
+    part('module', [slab((0, 0, th / 2), outline, [circle(x, y, 1.0, 16) for x, y in holes], depth=th)], 'plastic_blue')
+    part('module_pads', [cyl((x, y, th + 0.02), 1.75, 0.04, 20) for x, y in holes] + [cyl((x, y, -0.02), 1.75, 0.04, 20) for x, y in holes], 'metal')
+    part('module_holes', [cyl((x, y, th + 0.05), 1.0, 0.06, 16) for x, y in holes] + [cyl((x, y, -0.05), 1.0, 0.06, 16) for x, y in holes], 'plastic_black')   # the opening, seen through the ring
     ys = [(i - 1.5) * P for i in range(4)]
-    part('header', [box((hx, 0, zt + 1.25), (2.5, 4 * P, 2.5))], 'plastic_black')
-    part('header_pins', [box((hx, y, zt + 4.25), (0.64, 0.64, 8.5)) for y in ys], 'gold')
+    part('header_pads', [cyl((hx, y, th + 0.02), 0.85, 0.04, 12) for y in ys], 'metal')
+    gx, gw, gd, zg = -0.6, 19.26, 26.7, th + 0.15     # glass on double-sided tape
+    part('glass', [box((gx, 0, zg + 0.72), (gw, gd, 1.45))], 'oled_glass')
+    sx = gx + gw / 2 - 1.6 - 10.86 / 2               # active area: 1.6 mm below the top edge of the glass
+    part('screen', [box((sx, 0, zg + 1.46), (10.86, 21.74, 0.02))], 'screen')
+    anchor('screen', (sx, 0, zg + 1.47))
+    part('tape', [box((gx - gw / 2 + 2.6, 0, zg + 1.47), (5.2, gd - 1.0, 0.04))], 'plastic_black')   # black tape over the driver end
+    xe = -W / 2 + nd                                 # flex: off the glass, over the notch, round the edge, onto the back
+    part('flex', [box(((gx - gw / 2 + xe) / 2, 0, zg + 0.3), (gx - gw / 2 - xe + 0.4, 12.0, 0.12)),
+                  box((xe - 0.5, 0, (zg + 0.3) / 2), (0.12, 12.0, zg + 0.45)),
+                  box((xe + 2.2, 0, -0.08), (5.4, 13.0, 0.12)), box((xe + 6.0, 0, -0.08), (2.6, 21.0, 0.12))], 'fpc')
+    part('flex_pads', [box((xe + 6.6, (k - 14.5) * 0.7, -0.17), (1.4, 0.35, 0.06)) for k in range(30)], 'metal')
+    anchor('flex', (xe - 0.5, 0, zg + 0.3))
+    for k, y in enumerate([(i - 4.5) * 2.2 for i in range(10)]):  # C1-C8 and R5-R7 in a row above the flex pads (back)
+        m = 'smd_tan' if k in (0, 1, 4, 6, 7, 8, 9, 3) else 'chip'
+        part(f'smd_{k + 1}', [box((0, 0, -0.25), (1.6, 0.8, 0.5))], m, (xe + 10.2, y, 0), key=f'oled_smd_{m}')
+    for k, (x, y) in enumerate(((2.6, 8.5), (5.0, 8.5), (5.0, -0.5), (8.8, 1.5), (8.8, -3.5))):   # R1, R2, R8, R3/R4 address pads
+        part(f'r_{k + 1}', [box((0, 0, -0.25), (0.8, 1.6, 0.5))], 'chip', (x, y, 0), key='oled_r0603')
+    part('q1', [box((0, 0, -0.55), (2.9, 1.3, 1.1))], 'chip', (4.8, 4.0, 0))
+    part('d1', [box((0, 0, -0.5), (1.6, 2.6, 1.0))], 'chip', (6.2, -8.0, 0))
+    anchor('back', (4.8, 4.0, -1.1))
+    part('header', [box((hx, 0, th + 1.25), (2.5, 4 * P, 2.5))], 'plastic_black')
+    part('header_pins', [box((hx, y, th + 4.25 - 1.5), (0.64, 0.64, 8.5 + 3.0)) for y in ys], 'gold')
     for nm, y in zip(['sda', 'scl', 'vcc', 'gnd'], ys):
-        anchor(nm, (hx, y, zt + 8.5), pin=True)
+        anchor(nm, (hx, y, th + 8.5), pin=True)
+    anchor('header', (hx, 0, th + 2.5))
     save()
-    return dict(name='OLED display 0.96" (I2C)', interface='I2C', dimensions_mm=extent('datasheet', '0.96" SSD1306 module 27.8 x 27.3 mm, typical'),
+    return dict(name='OLED display 0.96" (I2C)', interface='I2C', dimensions_mm=extent('datasheet', 'SSD1306 128 x 64; glass 26.7 x 19.26 x 1.45, active area 21.74 x 10.86 (DM-OLED096); PCB 27.8 x 27.3 typical'),
                 pins={'anchor_oled_mod_gnd': 'GND', 'anchor_oled_mod_vcc': 'VCC: 3.3 V or 5 V', 'anchor_oled_mod_scl': 'SCL: I2C clock', 'anchor_oled_mod_sda': 'SDA: I2C data'},
-                todo=['pin order GND, VCC, SCL, SDA is the common one (some boards swap GND and VCC)', 'display colour unknown: white used'])
-
+                todo=['pin order GND, VCC, SCL, SDA is the common one (some boards swap GND and VCC)', 'mono white/blue; two-colour (yellow top 16 rows) versions also exist',
+                      'back-side part places from the photo, ±1 mm'])
 
 def buzzer_mod():
-    """Active buzzer module (24 x 14 mm assumed): 12 mm buzzer at the left, PNP transistor + 1 kΩ base resistor, 3 male pins
-    I/O, VCC, GND at the right end."""
+    """Active buzzer module as in the kit photo (user, 2026-12-06), board 32 x 13 mm (sellers): blue PCB like the other modules, 12 mm active buzzer
+    (Ø12 x 9.5, sealed two-part case, sound hole on top, + by the positive leg) at the +X end, M3 hole, right-angle 3-pin header
+    at the -X end: GND (+Y), I/P, VCC (-Y), as printed. The driver transistor and its base resistor are on the back."""
     new('buzzer_mod')
-    W, D = 24.0, 14.0
-    pcb(W, D, 'pcb_blue', holes=[(W / 2 - 4.5, sy * (D / 2 - 1.6)) for sy in (-1, 1)], r=1.0)
-    buzzer_can(-5.0)
-    smd('transistor', (4.2, 2.2, 0), (2.9, 1.3, 1.0), 'chip')
-    smd('r_1', (4.2, -2.2, 0), (2.0, 1.25, 0.55), 'chip')
-    male_up('header', ['io', 'vcc', 'gnd'], W / 2 - 1.6, P)
+    W, D = 32.0, 13.0
+    pcb(W, D, 'pcb_blue', r=0.8, holes=[(-1.0, 0.5)])
+    anchor('hole', (-1.0, 0.5, T + 0.1))
+    bx = 9.6
+    part('body', [cyl((0, 0, T + 1.1), 6.0, 2.2, 40), cyl((0, 0, T + 2.2 + 3.65), 5.95, 7.3, 40), cyl((0, 0, T + 9.55), 5.95, 0.1, 40, 'Z', 5.6)], 'plastic_black', (bx, 0, 0))
+    part('seam', [cyl((0, 0, T + 2.22), 6.03, 0.12, 40)], 'chip', (bx, 0, 0))
+    part('opening', [cyl((0, 0, T + 9.58), 1.0, 0.06, 20)], 'mesh_dark', (bx, 0, 0))
+    part('mark', [cyl((0, 3.6, T + 9.58), 1.1, 0.04, 20, 'Z', 0.95), box((0, 3.6, T + 9.62), (1.2, 0.22, 0.04)), box((0, 3.6, T + 9.62), (0.22, 1.2, 0.04))], 'plastic_white', (bx, 0, 0))
+    anchor('buzzer', (bx, 0, T + 9.6))
+    part('transistor', [box((0, 0, -0.55), (2.9, 1.3, 1.1))], 'chip', (2.0, -2.5, 0))                     # SOT-23 on the back
+    part('transistor_legs', [box((x, -0.95, -0.2), (0.4, 0.6, 0.15)) for x in (-0.95, 0.95)] + [box((0, 0.95, -0.2), (0.4, 0.6, 0.15))], 'metal', (2.0, -2.5, 0))
+    anchor('transistor', (2.0, -2.5, -1.1))
+    part('r_1', [box((0, 0, -0.25), (2.0, 1.25, 0.5))], 'chip', (-5.5, -3.2, 0))
+    part('r_1_ends', [box((sx_ * 0.85, 0, -0.26), (0.35, 1.27, 0.52)) for sx_ in (-1, 1)], 'metal', (-5.5, -3.2, 0))
+    anchor('r_1', (-5.5, -3.2, -0.5))
+    hx = -14.6                                       # right-angle male header: block on the board, pins out of the -X edge
+    part('header', [box((hx, 0, T + 1.27), (2.5, 3 * P, 2.54))], 'plastic_black')
+    for i, nm in enumerate(('gnd', 'io', 'vcc')):
+        y = P - i * P
+        part(f'header_pin_{i + 1}', [box((hx - 2.6, 0, T + 1.27), (8.2, 0.64, 0.64)), box((hx + 1.4, 0, (T + 1.27 - 2.5) / 2), (0.64, 0.64, T + 1.27 + 2.5))], 'metal', (0, y, 0), key='bz_pin')
+        anchor(nm, (hx - 6.7, y, T + 1.27), pin=True)
+    anchor('header', (hx, 0, T + 2.6))
     save()
-    return dict(name='Active buzzer module', interface='digital (HIGH or LOW turns it on, depending on the board)', dimensions_mm=extent('datasheet', '12 mm active buzzer; board ' + MARKET),
-                pins={'anchor_buzzer_mod_io': 'I/O: signal from a GPIO', 'anchor_buzzer_mod_vcc': 'VCC: +5V', 'anchor_buzzer_mod_gnd': 'GND'},
-                todo=['board size and pin order (I/O, VCC, GND) vary: confirm', 'PNP driver assumed: many such boards beep when I/O is LOW'])
-
+    return dict(name='Active buzzer module', interface='digital (I/P HIGH: beep)', dimensions_mm=extent('datasheet', '12 mm active buzzer (Ø12 x 9.5); board 32 x 13 mm (sellers), layout from the kit photo'),
+                pins={'anchor_buzzer_mod_io': 'I/P: signal from a GPIO', 'anchor_buzzer_mod_vcc': 'VCC: 3.3 to 5 V', 'anchor_buzzer_mod_gnd': 'GND'},
+                todo=['back-side transistor and resistor placed as on common boards (not in the photo)', 'HIGH-to-beep assumed: S8550 (PNP) boards beep on LOW'])
 
 def leds():
-    """Three loose 5 mm LEDs (red, yellow, green) lying side by side, domes toward -X: anode leg 27 mm (+, long),
-    cathode 25 mm (−, short), 2.54 mm apart (typical)."""
+    """Five loose 5 mm LEDs lying side by side, domes toward -X, as in the kit photo (user, 2026-12-06): red, green, yellow,
+    blue, white. Anode (+) leg 28 mm, cathode (-) 26 mm, 2.54 mm apart, each with the small crimp near the lens (typical)."""
     new('leds')
     x0, zc = -9.2, 2.9                               # back of the flange; lens axis height = flange radius (resting on the desk)
-    for nm, y, m in (('red', -8.0, 'led_red'), ('yellow', 0.0, 'led_yellow'), ('green', 8.0, 'led_green')):
+    cols = (('red', 16.0, 'led_red'), ('green', 8.0, 'led_green'), ('yellow', 0.0, 'led_yellow'), ('blue', -8.0, 'led_blue'), ('white', -16.0, 'led_white'))
+    for nm, y, m in cols:
         led5_lens(nm, (x0, y, zc), m, axis='-X')
-        part(f'{nm}_legs', [box((x0 + 27 / 2, y + 1.27, zc), (27, 0.45, 0.45)), box((x0 + 25 / 2, y - 1.27, zc), (25, 0.45, 0.45))], 'metal')
+        part(f'{nm}_legs', [box((x0 + 28 / 2, y + 1.27, zc), (28, 0.45, 0.45)), box((x0 + 26 / 2, y - 1.27, zc), (26, 0.45, 0.45))] +
+                           [box((x0 + 3.2, y + dy, zc), (0.9, 0.7, 0.7)) for dy in (-1.27, 1.27)], 'metal')   # crimps that hold the legs apart
         anchor(nm, (x0 - 8.6, y, zc))
-        anchor(f'{nm}_anode', (x0 + 27, y + 1.27, zc), pin=True)
-        anchor(f'{nm}_cathode', (x0 + 25, y - 1.27, zc), pin=True)
+        anchor(f'{nm}_anode', (x0 + 28, y + 1.27, zc), pin=True)
+        anchor(f'{nm}_cathode', (x0 + 26, y - 1.27, zc), pin=True)
     save()
-    return dict(name='5 mm LEDs (red, yellow, green)', interface='output (diode)', dimensions_mm=extent('datasheet', '5 mm LED: Ø5 x 8.6 body, Ø5.8 flange; leg lengths typical'),
-                pins={f'anchor_leds_{c}_{k}': f'{c.capitalize()} LED {"anode (+, long leg)" if k == "anode" else "cathode (−, short leg, flat side)"}' for c in ('red', 'yellow', 'green') for k in ('anode', 'cathode')},
-                todo=['leg lengths 27 / 25 mm typical', 'no series resistor in the kit list'])
-
+    return dict(name='5 mm LEDs (5 colours)', interface='output (diode)', dimensions_mm=extent('datasheet', '5 mm LED: Ø5 x 8.6 body, Ø5.8 flange; leg lengths typical'),
+                pins={f'anchor_leds_{c}_{k}': f'{c.capitalize()} LED {"anode (+, long leg)" if k == "anode" else "cathode (−, short leg, flat side)"}' for c, _, _ in cols for k in ('anode', 'cathode')},
+                todo=['leg lengths 28 / 26 mm typical', 'the flat on the cathode side of the rim is not modelled', 'no series resistor in the kit list'])
 
 def dc_motor():
     """Toy DC motor (130 size: can Ø20.4 with flats 15.1 apart, 25 mm long, Ø2 shaft) standing on its plastic end cap with
@@ -1658,25 +1791,38 @@ def dc_motor():
 JUMPER_COLORS = ['wire_brown', 'wire_red', 'wire_orange', 'wire_yellow', 'wire_green', 'wire_blue', 'wire_purple', 'wire_grey', 'wire_white', 'wire_black']
 
 
-def jumper_wires():
-    """10 female-female jumper wires peeled off a rainbow ribbon, lying on the desk: a black 1-pin Dupont housing
-    (2.5 x 2.5 x 14 mm) on each end, the wires bowing gently and touching in the middle (pattern of jst_cable)."""
-    new('jumper_wires')
-    n, L, PL, BOW, z = len(JUMPER_COLORS), 100.0, 14.0, 12.0, 1.25
-    for end, sx in (('a', -1), ('b', 1)):
+JUMPER_KINDS = {'ff': ('female', 'female'), 'mf': ('male', 'female'), 'mm': ('male', 'male')}
+
+
+def jumper(kind):
+    """One kind of 2.54 mm Dupont jumper wire, five peeled off a rainbow ribbon and lying on the desk: ff = female-female,
+    mf = male-female, mm = male-male. Every end is a black 1-pin housing (2.5 x 2.5 x 14 mm); a male end also has a 0.64 mm
+    square pin sticking 6 mm out of it, a female end a socket you push a pin into."""
+    new(f'jumper_{kind}')
+    L, PL, PIN, BOW, z, n = 100.0, 14.0, 6.0, 8.0, 1.25, 5
+    cols = {'ff': JUMPER_COLORS[:5], 'mf': JUMPER_COLORS[5:], 'mm': ['wire_red', 'wire_black', 'wire_yellow', 'wire_green', 'wire_blue']}[kind]
+    ys = [(i - (n - 1) / 2) * P for i in range(n)]
+    labelled = set()
+    for end, sx, sex in (('a', -1, JUMPER_KINDS[kind][0]), ('b', 1, JUMPER_KINDS[kind][1])):
         cx = sx * (L / 2 + PL / 2)
-        part(f'plug_{end}', [box((cx, (i - (n - 1) / 2) * P, z), (PL, 2.5, 2.5)) for i in range(n)], 'plastic_black')
-        part(f'plug_{end}_holes', [box((cx + sx * (PL / 2 + 0.01), (i - (n - 1) / 2) * P, z), (0.04, 1.0, 1.0)) for i in range(n)], 'metal')
-        anchor(f'plug_{end}', (cx, 0, 2 * z))
+        part(f'{sex}_{end}', [box((cx, y, z), (PL, 2.5, 2.5)) for y in ys], 'plastic_black')
+        if sex == 'male':                            # a pin out of the housing
+            part(f'{sex}_{end}_pins', [box((cx + sx * (PL / 2 + PIN / 2), y, z), (PIN, 0.64, 0.64)) for y in ys], 'metal')
+        else:                                        # the socket opening on the end face
+            part(f'{sex}_{end}_sockets', [box((cx + sx * (PL / 2 + 0.01), y, z), (0.04, 1.0, 1.0)) for y in ys], 'chip')
+        if sex not in labelled:                      # one label for each kind of end
+            anchor(f'{sex}_end', (cx + sx * (PL / 2 + (PIN if sex == 'male' else 0)), 0, 2 * z))
+            labelled.add(sex)
     K = 16
-    for i, col in enumerate(JUMPER_COLORS):
+    for i, col in enumerate(cols):
         off = i - (n - 1) / 2
         pts = [(-L / 2 - 1 + (L + 2) * k / K, BOW * math.sin(math.pi * k / K) ** 2 + off * (1.4 + (P - 1.4) * (math.cos(2 * math.pi * k / K) + 1) / 2), 0.75) for k in range(K + 1)]
         part(f'wire_{i + 1}', [tube(pts, 0.65)], col)
     anchor('wires', (0, BOW + (n - 1) / 2 * 1.4, 0.75))
     save()
-    return dict(name='Jumper wires (female-female)', interface='cable', dimensions_mm=extent('datasheet', '2.54 mm Dupont housings; wires drawn 100 mm (kit wires are usually 20 cm)'),
-                todo=['wire length 100 mm drawn; kit length unknown (often 20 cm)', 'count and colours of the kit ribbon unknown: 10 rainbow wires drawn'])
+    name = {'ff': 'female-female', 'mf': 'male-female', 'mm': 'male-male'}[kind]
+    return dict(name=f'Jumper wires ({name})', interface='cable', dimensions_mm=extent('datasheet', '2.54 mm Dupont housings and 0.64 mm square pins; wires drawn 100 mm (kit wires are usually 20 cm)'),
+                todo=['wire length 100 mm drawn; kit length unknown (often 20 cm)', 'which kinds and how many come in the kit: confirm with the kit list'])
 
 
 def usb_cable():
@@ -1741,8 +1887,8 @@ def cat():
 MODELS = {'esp32': esp32, 'tb6612': tb6612, 'base': base, 'ultrasonic': ultrasonic, 'dht11': dht11, 'ldr': ldr,
           'button': button, 'touch': touch, 'ir': ir, 'mic': mic, 'soil': soil, 'rain': rain, 'buzzer': buzzer,
           'led': led, 'traffic': traffic, 'oled': oled, 'gas': gas, 'servo': servo, 'battery': battery,
-          'tt_motor': tt_motor, 'wheel': wheel, 'chassis': chassis, 'jr_board': jr_board, 'rc_board': rc_board, 'fc51': lambda: ir('fc51', True), 'hcsr04': hcsr04, 'dht11_mod': dht11_mod, 'oled_mod': oled_mod,
-          'buzzer_mod': buzzer_mod, 'leds': leds, 'dc_motor': dc_motor, 'jumper_wires': jumper_wires, 'usb_cable': usb_cable, 'jst2': lambda: jst_cable(2), 'jst3': lambda: jst_cable(3), 'jst4': lambda: jst_cable(4), 'cat': cat}
+          'tt_motor': tt_motor, 'wheel': wheel, 'chassis': chassis, 'jr_board': jr_board, 'rc_board': rc_board, 'fc51': fc51, 'hcsr04': hcsr04, 'dht11_mod': dht11_mod, 'oled_mod': oled_mod,
+          'buzzer_mod': buzzer_mod, 'leds': leds, 'dc_motor': dc_motor, 'jumper_ff': lambda: jumper('ff'), 'jumper_mf': lambda: jumper('mf'), 'jumper_mm': lambda: jumper('mm'), 'usb_cable': usb_cable, 'jst2': lambda: jst_cable(2), 'jst3': lambda: jst_cable(3), 'jst4': lambda: jst_cable(4), 'cat': cat}
 
 
 def main():

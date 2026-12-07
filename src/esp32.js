@@ -151,3 +151,24 @@ export const ESP32_SCHEMATIC = `<svg viewBox="0 0 240 190" class="sch" aria-labe
 <path d="M200 128h28M200 140h-26"/><text x="214" y="124" class="red">5 V</text>
 <text x="50" y="168" class="r">VIN</text><path d="M54 165h40"/><text x="98" y="168" class="red">5 V</text>
 </svg>`;
+export const RC_SCHEMATIC = `<svg viewBox="0 0 290 236" class="sch sch-rc" aria-label="Robo Coders ESP32 board schematic">
+<text x="129" y="9">USB-C in</text><path d="M125 2v18"/>
+<rect x="4" y="20" width="66" height="42" rx="3"/><text x="9" y="31" class="b">2× 18650</text><text x="9" y="42">in parallel</text><text x="9" y="53">3.7 V 4000 mAh</text>
+<path d="M70 32h12M70 52h12"/><text x="72" y="29" class="s">B+</text><text x="72" y="49" class="s">B−</text>
+<rect x="82" y="20" width="90" height="42" rx="3"/><text x="87" y="31" class="b">Charger + boost</text><text x="87" y="42">3.7 V → 5 V</text><text x="87" y="56" class="s">LEDs: CHG red, FULL blue</text>
+<path d="M172 32h18M190 32l16-7M208 32h14v54"/><text x="184" y="20">switch</text><text x="174" y="29" class="s">OUT+</text>
+<path d="M172 52h4M176 52v6M171 58h10M173 61h6M175 64h2"/><text x="174" y="49" class="s">OUT−</text>
+<path class="rail" d="M20 86h202"/><text x="20" y="82" class="red">+5V rail (also every header +5V pin)</text>
+<path d="M40 86v24"/><rect x="14" y="110" width="70" height="90" rx="3"/><text x="19" y="122" class="b">ESP32</text><text x="44" y="108" class="s">VIN</text><text x="19" y="134" class="s">3V3 out</text>
+<text x="80" y="133" class="r">D19</text><text x="80" y="149" class="r">D21</text><text x="80" y="171" class="r">D23</text><text x="80" y="187" class="r">D22</text>
+<path d="M84 130h66M84 146h66M84 168h66M84 184h66"/><path d="M49 200v6M44 206h10M46 209h6M48 212h2"/>
+<path d="M160 86v26M172 86v26M184 86v26M196 86v26"/>
+<rect x="150" y="112" width="56" height="92" rx="3"/><text x="155" y="124" class="b">L293D</text>
+<text x="161" y="108" class="s">5V EN1 EN2 VS</text>
+<text x="154" y="134" class="s">IN1</text><text x="154" y="150" class="s">IN2</text><text x="154" y="172" class="s">IN3</text><text x="154" y="188" class="s">IN4</text>
+<text x="202" y="129" class="s r">OUT1</text><text x="202" y="143" class="s r">OUT2</text><text x="202" y="173" class="s r">OUT3</text><text x="202" y="187" class="s r">OUT4</text>
+<path d="M206 126h24v5M206 140h24v-5M206 170h24v5M206 184h24v-5"/><circle cx="240" cy="133" r="10"/><text x="237" y="136" class="b">M</text><circle cx="240" cy="177" r="10"/><text x="237" y="180" class="b">M</text>
+<text x="253" y="130">Left</text><text x="253" y="139">motor</text><text x="253" y="174">Right</text><text x="253" y="183">motor</text>
+<path d="M178 204v6M173 210h10M175 213h6M177 216h2"/>
+<text x="8" y="232" class="s">Every ESP32 pin also comes out to a 3-pin column: signal, GND, +5V. VS is printed 12V on the board.</text>
+</svg>`;

@@ -108,7 +108,7 @@ export function decorate(el) {
     const chip = document.createElement('div');
     chip.className = 'uchip';
     chip.innerHTML = `<span><b>${esc(me.user.name)}</b><small>${ROLE[me.user.role] || ''}</small></span>
-      ${isStaff() && !location.hash.startsWith(dashHref()) ? `<a class="pill ghost" href="${dashHref()}">Dashboard</a>` : ''}${isStaff() && location.hash.startsWith(dashHref()) ? '<a class="pill ghost" href="#/">Kits</a>' : ''}<button class="pill ghost" type="button">Sign out</button>`;
+      ${isStaff() && !location.hash.startsWith(dashHref()) ? `<a class="pill ghost" href="${dashHref()}">Dashboard</a>` : ''}${isStaff() && location.hash.startsWith(dashHref()) ? '<a class="pill ghost" href="#/">Home</a>' : ''}<button class="pill ghost" type="button">Sign out</button>`;
     chip.querySelector('button').addEventListener('click', signOut);
     head.append(chip);
   }

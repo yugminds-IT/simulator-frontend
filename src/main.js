@@ -8,8 +8,16 @@ import './style.css';
 import { PARTS, PART_LABELS, steps, RC_BUILD, rcSteps, BOOK_BUILD, JR_PORT, moduleName, portName, withBattery, partGroup, PART_GROUPS, JR_LESSONS, JR_BUILD, JR_PARTS, JR_PART_GROUPS, JR_NOTE, JR_INVERTED, jrName, jrSteps, jrWithBattery, cablePins, RC_PARTS, RC_PART_GROUPS, RC_NOTE } from './kit.js';
 import { renderBlocks, toCpp, cppWithLines, run, usedPins as blockPins } from './blocks.js';
 import { createMonitor } from './serial.js';
-import { renderScratchHome, renderScratchLesson, SCRATCH_LESSONS, scratchIds, mountEditor, runScript, runner, sb } from './scratch.js';
+import { renderScratchHome, scratchIds } from './scratch.js';
 import { renderChapter1 } from './scratch-ch1.js';
+import { renderChapter2 } from './scratch-ch2.js';
+import { renderChapter3 } from './scratch-ch3.js';
+import { renderChapter4 } from './scratch-ch4.js';
+import { renderChapter5 } from './scratch-ch5.js';
+import { renderChapter6 } from './scratch-ch6.js';
+import { renderChapter7 } from './scratch-ch7.js';
+import { renderChapter8 } from './scratch-ch8.js';
+import { renderChapter9 } from './scratch-ch9.js';
 import { levelParts, levelLessons, allLessons, partLevel, BADGE } from './levels.js';
 import { createObstacleRig, OBSTACLES, reading } from './obstacle.js';
 import { createLampRig, LAMP_MAX } from './lamp.js';
@@ -17,11 +25,12 @@ import { createIrRig, IR_THINGS, IR_MAX } from './irrig.js';
 import { createLineRig, lineSensors, lineStep } from './line.js';
 import { ARENAS, COURSE_OF, buildArena, makeTrail, inStop, gateAt, frontMarker, carFrame, carPoints, blocked, sonar as sonarCm, onTape, sensorsAt, drawMap, makeBeam } from './arena.js';
 import { flowSvg, flowActive } from './flow.js';
-import { PIN_INFO, PART_INFO, GPIO_PIN, PIN_GPIO, TAG_NOTE, ESP32_DECALS, ESP32_SCHEMATIC } from './esp32.js';
+import { PIN_INFO, PART_INFO, GPIO_PIN, PIN_GPIO, TAG_NOTE, ESP32_DECALS, ESP32_SCHEMATIC, RC_SCHEMATIC } from './esp32.js';
+import { PART_SCHEMATICS } from './schematics.js';
 import { PORTS } from './kit.js';
 import { signIn, bookOfHash, canOpen, decorate, notice, isStaff, session, dashHref, api } from './access.js';
 import { renderAdmin, renderTeach } from './dashboard.js';
-import { renderLauncher, kitItems, bookItems, renderBookHub } from './launcher.js';
+import { renderLauncher, kitItems, bookItems, codingItems, jrItems, rcItems, aiItems, renderBookHub, renderSubjects } from './launcher.js';
 import { levelOf, badgesOf } from './home.js';
 import { sfx, muted, setMuted } from './sfx.js';
 import { createAssembly, JR_PROCEDURE } from './assemble.js';
@@ -78,6 +87,7 @@ let tab = store.get('tab', 'overview'), view = store.get('codeView', 'blocks'), 
 let baseNode = null, basePower = true, tbNode = null;
 const tbLogic = { ain1: 0, ain2: 0, bin1: 0, bin2: 0, stby: 1 }; // part-page playground
 const flipped = { switch_motor_v: false, switch_i2c_v: false };
+const SCHEM_IMG = new Set(['button', 'buzzer', 'dht11', 'gas', 'ir', 'ldr', 'led', 'mic', 'rain', 'soil', 'touch', 'traffic']); // the files in public/schematics
 let espNode = null, usbPlugged = true, bootHeld = false, showSchem = store.get('schematic', true);
 const pinGlow = new Set(), portGlow = new Set();
 const done = new Set(store.get('done', []));
@@ -135,7 +145,6 @@ async function boot() {
     if (name.startsWith('button_') && !running) { stage.press(root.parent, 'button_cap', down); return btnPress(down); }
     running ? running.hw.press(root, down) : stage.press(root.parent, 'button_cap', down);
   });
-  stage.setHoverLabel(hoverLabel);
   $('#schematic .x').addEventListener('click', () => toggleSchem(false));
   $('[data-act="schematic"]').addEventListener('click', () => toggleSchem(!showSchem));
   document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { stage.view(b.dataset.view); if (['labels', 'clear'].includes(b.dataset.view)) b.classList.toggle('on'); }));
@@ -150,7 +159,7 @@ async function boot() {
   }));
   document.querySelectorAll('[data-scroll]').forEach((b) => b.addEventListener('click', () => step(+b.dataset.scroll)));
   $('#copy').addEventListener('click', () => navigator.clipboard?.writeText(toCpp(prog)).then(() => flash($('#copy'))));
-  $('#reset').addEventListener('click', () => { delete edits[item.id]; store.set('blocks', edits); prog = structuredClone(item.blocks); if (item.scratch) scratchRig?.reset(); renderCode(); restart(); });
+  $('#reset').addEventListener('click', () => { delete edits[item.id]; store.set('blocks', edits); prog = structuredClone(item.blocks); renderCode(); restart(); });
   $('.info').addEventListener('click', (e) => {
     const b = e.target.closest('[data-asm]'), li = e.target.closest('.steps.live li'), g = e.target.closest('[data-guide]');
     if (g) return guideAct(g.dataset.guide);
@@ -216,31 +225,31 @@ async function route() {
   const dash = location.hash.match(/^#\/(admin|teach)(?:\/(.*))?$/); // staff dashboards
   if (location.hash === '#/assign' || (dash && (!isStaff() || (dash[1] === 'admin') !== (session().user.role === 'admin')))) return location.replace(isStaff() ? dashHref() : '#/');
   const [, pre, kind, id] = location.hash.match(/^#\/(jr\/|rc\/|l[123]\/|scratch\/)?(lesson|part|build)\/([\w-]+)/) || [];
-  kitJr = pre === 'jr/'; kitRc = pre === 'rc/'; jrBuild = kitJr && kind === 'build'; lvl = +(pre?.match(/^l(\d)/)?.[1] || 0); sc = pre === 'scratch/';
+  kitJr = pre === 'jr/'; kitRc = pre === 'rc/'; jrBuild = kitJr && kind === 'build'; lvl = +(pre?.match(/^l(\d)/)?.[1] || 0);
   const carPhase = /\/build\/[\w-]+\/l3-(?!chassis)[\w-]+/.test(location.hash); // a car lesson's Chassis step: still the lesson
   const guide = lvl === 3 && kind === 'build' && !(id === 'l3-chassis' || id?.endsWith('-build')); // L3's chassis build guide
-  listBuild = kind === 'build' && !sc && !carPhase; // the Build section: its strip lists the builds
-  const page = location.hash.match(/^#\/(kit|levels|level\/([123]))$/); // kit box, book shelf or one book's page
-  if (sc && kind !== 'lesson') return location.replace('#/scratch'); // Scratch has lessons only (no parts, no build)
+  listBuild = kind === 'build' && !carPhase; // the Build section: its strip lists the builds
+  const page = location.hash.match(/^#\/(kit|levels|robotics|coding|jr|rc|ai|level\/([123]))$/); // kit box, book shelf or one book's page
+  if (pre === 'scratch/') return location.replace('#/scratch'); // Scratch is the book's chapters (#/scratch/chN); old lesson links go to its page
   if (kitRc && kind !== 'part' && kind !== 'build') return location.replace(`#/rc/build/${RC_BUILD[0].id}`); // the ESP32 board kit: parts and Build (lessons come later)
-  if (!kitJr && !kitRc && !lvl && !sc && (kind || page?.[1] === 'kit')) return location.replace(kind === 'build' ? `#/l3/build/${id}` : '#/levels'); // Robo Coders lives in the books (old Classic / kit box links)
+  if (!kitJr && !kitRc && !lvl && (kind || page?.[1] === 'kit')) return location.replace(kind === 'build' ? `#/l3/build/${id}` : '#/levels'); // Robo Coders lives in the books (old Classic / kit box links)
   stopSim();
   assembly?.stop(); assembly = null; whys = []; guideReset(); dropAway(); // a new page starts its guided build from the Start card
-  rig?.dispose(); rig = null; lamp?.dispose(); lamp = null; irRig?.dispose(); irRig = null; irWave(false); line?.dispose(); line = null; scratchRig?.dispose(); scratchRig = null; stage.setDrag(null); obstacleDrive(false); stage.setPills(false);
+  rig?.dispose(); rig = null; lamp?.dispose(); lamp = null; irRig?.dispose(); irRig = null; irWave(false); line?.dispose(); line = null; stage.setDrag(null); obstacleDrive(false); stage.setPills(false);
   if (arena) closeDrivePanel();
   arena = null; held.length = 0; stage.setFence(null); $('#arena').hidden = true; $('#stage').classList.remove('arena-on'); $('#phases').hidden = true;
   const atHome = !kind; // '#/', '#' or no hash: the kit picker
   document.body.classList.toggle('at-home', atHome);
   $('#home').hidden = !atHome;
+  if (!atHome) $('#home').replaceChildren(); // a stale home page (e.g. Scratch Chapter 1's own app bar) must not catch $('.panel') etc.
   document.body.classList.toggle('kit-jr', kitJr);
   document.body.classList.toggle('kit-rc', kitRc);
-  document.body.classList.toggle('scratch', sc);
-  $('.brand h1').innerHTML = sc ? 'Scratch <span>Coding</span>' : kitRc ? 'ESP32 <span>Board</span>' : kitJr ? 'Jr. Explorer <span>Kit</span>' : lvl ? `Tech Explorers <span>Level ${lvl}</span>` : 'Robo Coders <span>Kit box</span>';
+  $('.brand h1').innerHTML = kitRc ? 'ESP32 <span>Board</span>' : kitJr ? 'Jr. Explorer <span>Kit</span>' : lvl ? `Tech Explorers <span>Level ${lvl}</span>` : 'Robo Coders <span>Kit box</span>';
   document.body.classList.toggle('no-build', !(kitJr || kitRc || lvl)); // Build is its own section in every kit and book
-  $('.mark').href = sc ? '#/scratch' : kitJr || kitRc ? '#/' : lvl ? `#/level/${lvl}` : '#/kit';
+  $('.mark').href = kitJr ? '#/jr' : kitRc ? '#/rc' : lvl ? `#/level/${lvl}` : '#/kit';
   const scratch = location.hash.match(/^#\/scratch(?:\/([\w-]+))?$/); // Scratch Coding: its own module, no kit
   if (atHome) {
-    await (dash ? showDash(dash) : scratch ? showScratch(scratch[1]) : page ? showBook(+page[2] || 0) : showHome());
+    await (dash ? showDash(dash) : scratch ? showScratch(scratch[1]) : page?.[1] === 'robotics' ? showHome() : page?.[1] === 'coding' ? showCoding() : page?.[1] === 'jr' ? showJr() : page?.[1] === 'rc' ? showRcBooks() : page?.[1] === 'ai' ? showAi() : page ? showBook(+page[2] || 0) : showSubjects());
     decorate($('#home'));
     if (lockedMsg) { notice($('#home'), lockedMsg); lockedMsg = ''; }
     return;
@@ -278,17 +287,13 @@ async function route() {
   const inBuild = listBuild && !item.part; // Build: its own panel, no tabs, no code (the ESP32 Board kit codes its projects here)
   document.body.classList.toggle('in-build', inBuild);
   document.body.classList.toggle('rc-build', inBuild && !!item.rcLesson);
-  $('[data-tab="steps"]').hidden = !(item.part || item.scratch); // lessons: Overview · Pinout · Specs
-  if (tab === 'steps' && !(item.part || item.scratch)) tab = 'overview';
-  $('[data-tab="pinout"]').textContent = item.scratch ? 'Blocks' : 'Pinout'; // a Scratch lesson has blocks and a sprite, not pins
-  $('[data-tab="specs"]').textContent = item.scratch ? 'Sprite' : 'Specs';
+  $('[data-tab="steps"]').hidden = !item.part; // lessons: Overview · Pinout · Specs
+  if (tab === 'steps' && !item.part) tab = 'overview';
   renderStrip(); renderTab(); renderCode(); renderPhases();
   stage.showTip('');
-  stage.setHoverLift(!item.kitbox); // Explore your kit animates the parts itself
   const current = item;
   espNode = baseNode = sensorNode = null;
   if (item.kitbox) return showKitScene(current);
-  if (item.scratch) return showScratchStage(current);
   if (item.rc) { // the board on its battery box, the ESP32 seated across it; no motors on the board page (user, 2026-11-28)
     const kit = await stage.loadKit({ board: modelUrl('rc_board'), esp32: modelUrl('esp32') }, [], { board: 'rc_board', espYaw: Math.PI / 2 });
     if (current !== item) return;
@@ -318,7 +323,7 @@ async function route() {
     setupBase(root.getObjectByName('base'));
     setupTb(root.getObjectByName('tb6612'));
     setupSensor(SENSORS[item.id] ? root.getObjectByName(item.id) : null, item.id);
-    if (PART_DECALS[item.id]) stage.decals(root.getObjectByName(item.id), PART_DECALS[item.id]); // ESP32 Board kit modules: board printing only
+    if (PART_DECALS[item.id] && !SENSORS[item.id]) stage.decals(root.getObjectByName(item.id), PART_DECALS[item.id]); // ESP32 Board kit modules: board printing only
   } else if (item.rcLesson) { // ESP32 Board kit lesson: the board on its battery box, modules on the desk in front, one jumper per step
     const kit = await stage.loadKit({ board: modelUrl('rc_board'), esp32: modelUrl('esp32') }, [], { board: 'rc_board', espYaw: Math.PI / 2 });
     if (current !== item) return;
@@ -425,55 +430,48 @@ async function showHome() {
   const p = { lessons: allLessons(), done, checks, buildChecks: buildMod.STEPS.reduce((n, s) => n + s.checks.length, 0),
     jrLast: store.get('jrLast'), parts: manifest.filter((m) => !NOT_KIT.includes(m.id)).length,
     scratchDone: scratchIds.filter((x) => done.has(x)).length };
-  const shots = renderLauncher($('#home'), { key: 'kits', heading: 'Choose your kit', items: kitItems(p), hud: p }); // console-style kit picker
+  const shots = renderLauncher($('#home'), { key: 'kits', heading: 'Choose your kit', items: kitItems(p), hud: p, back: '#/', backLabel: 'All subjects' }); // console-style kit picker (#/robotics)
   fillShots(shots);
 }
-function showScratch(id) { // #/scratch (module page), #/scratch/ch1 (Chapter 1) or #/scratch/intro (Meet Scratch)
+function showSubjects() { // #/ after sign-in: Block coding, Robotics or AI & ML
   if (mode === 'build') leaveBuild();
   mode = 'home';
   scrollTo(0, 0);
-  const p = { done, store, finish: (x) => { done.add(x); store.set('done', [...done]); push({ addLessons: [x] }); } };
-  fillShots(({ ch1: renderChapter1, intro: renderScratchLesson }[id] || renderScratchHome)($('#home'), p) || []);
+  const projects = allLessons();
+  fillShots(renderSubjects($('#home'), { scratchDone: scratchIds.filter((x) => done.has(x)).length, scratchTotal: scratchIds.length,
+    projectsDone: projects.filter((l) => done.has(l.id)).length, projectsTotal: projects.length,
+    lessons: projects, done, checks: Object.values(buildChecks).reduce((n, a) => n + a.length, 0) }));
 }
-// --- Scratch lessons in the workspace: the cat on a 3D stage, the block editor in the code card ---------------------
-let scratchRig = null, scEditor = null;
-async function showScratchStage(current) {
-  const [{ createScratchStage }, src] = await Promise.all([import('./scratch-stage.js'), mod.getModel(modelUrl('cat'))]);
-  if (current !== item) return;
-  kitInfo = { esp: null, modules: [] };
-  setupEsp(null); setupBase(null); setupTb(null); setupSensor(null);
-  const cat = src.clone(true);
-  scratchRig = createScratchStage(stage, $('#stage'), cat, scChips);
-  stage.setCallouts([{ root: cat, anchor: 'anchor_cat_body', title: 'Cat', body: '' }]);
-  scChips(scratchRig.sprite);
-  if (import.meta.env.DEV) window.__sc = scratchRig; // dev-only: browser checks
+function showCoding() { // #/coding: the Block coding books (Level 1 = the Scratch lessons)
+  if (mode === 'build') leaveBuild();
+  mode = 'home';
+  scrollTo(0, 0);
+  renderLauncher($('#home'), { key: 'coding', heading: 'Choose your book', items: codingItems({ done }), back: '#/', backLabel: 'All subjects' });
 }
-/** the sprite's x, y and direction: chips under the editor (where the robotics lessons show pins) and on the cat's label */
-function scChips(s) {
-  const r = Math.round;
-  $('#pins').innerHTML = [['x', r(s.x)], ['y', r(s.y)], ['direction', r(s.dir)]].map(([k, v]) => `<span class="pin">${k}<i>${v}</i></span>`).join('');
-  stage.setCalloutText('anchor_cat_body', `x ${r(s.x)} · y ${r(s.y)} · direction ${r(s.dir)}`);
+function showJr() { // #/jr: the Jr. Explorer books (Level 1 = the Jr. lessons)
+  if (mode === 'build') leaveBuild();
+  mode = 'home';
+  scrollTo(0, 0);
+  fillShots(renderLauncher($('#home'), { key: 'jrbooks', heading: 'Choose your book', items: jrItems({ done, jrLast: store.get('jrLast') }), back: '#/robotics', backLabel: 'All kits' }));
 }
-function renderScratchCode() {
-  $('#params').innerHTML = '';
-  $('.src').hidden = true;
-  const box = $('#blocks');
-  box.hidden = false; box.oninput = null; // drop the robotics editor's handler
-  box.innerHTML = '<div class="sc-edit"></div>';
-  scEditor = mountEditor(box.firstChild, prog, { ops: item.palette, onChange: () => { edits[item.id] = prog; store.set('blocks', edits); } });
-  if (scratchRig) scChips(scratchRig.sprite); else $('#pins').innerHTML = '';
+function showRcBooks() { // #/rc: the ESP32 Board kit books (Level 1 = the board and its Build projects)
+  if (mode === 'build') leaveBuild();
+  mode = 'home';
+  scrollTo(0, 0);
+  fillShots(renderLauncher($('#home'), { key: 'rcbooks', heading: 'Choose your book', items: rcItems(), back: '#/robotics', backLabel: 'All kits' }));
 }
-function startScratch() { // Run = the green flag: no upload, the script starts at once and ends by itself
-  if (!scratchRig) return;
-  const me = runner(), hw = { stop: () => { me.stop = true; } };
-  let lit = null;
-  running = { hw, clear: () => lit?.classList.remove('run') };
-  $('#run').classList.add('running');
-  $('#stage').classList.add('live');
-  runScript(prog, scratchRig.sprite, { stopped: () => me.stop, sleep: me.wait, frame: () => me.wait(1000 / 30),
-    step: (b) => { lit?.classList.remove('run'); lit = scEditor.elOf(b); lit?.classList.add('run'); } })
-    .catch((e) => console.error(e)).finally(() => { if (running?.hw === hw) stopSim(); });
-  if (!done.has(item.id) && !item.chassis) toggleDone(item.id); // a car lesson is done when its Drive step is
+function showAi() { // #/ai: the AI & ML books (all coming soon)
+  if (mode === 'build') leaveBuild();
+  mode = 'home';
+  scrollTo(0, 0);
+  renderLauncher($('#home'), { key: 'aibooks', heading: 'Choose your book', items: aiItems(), back: '#/', backLabel: 'All subjects' });
+}
+function showScratch(id) { // #/scratch (module page) or #/scratch/chN (a chapter of the book)
+  if (mode === 'build') leaveBuild();
+  mode = 'home';
+  scrollTo(0, 0);
+  const p = { done, store, finish: (x) => { done.add(x); store.set('done', [...done]); push({ addLessons: [x] }); }, player: () => player().lv };
+  fillShots(({ ch1: renderChapter1, ch2: renderChapter2, ch3: renderChapter3, ch4: renderChapter4, ch5: renderChapter5, ch6: renderChapter6, ch7: renderChapter7, ch8: renderChapter8, ch9: renderChapter9 }[id] || renderScratchHome)($('#home'), p) || []);
 }
 // --- kit box (#/kit): every part of the box in one 3D scene, a row per group; click one to open it -----------------
 const kitLabel = (p) => (kitInsideOn && /^(bottom|top) deck$/i.test(p.label) ? 'Bottom + top deck (2 stacked)' : p.label); // in the box the decks share one pocket
@@ -501,7 +499,7 @@ async function showBook(n) { // n = 0: the shelf of books, else one book's page
   mode = 'home';
   scrollTo(0, 0);
   const p = { done, name: (id) => byId(id)?.name || pretty(id), parts: partsSeen, firstNew };
-  fillShots(n ? renderBookHub($('#home'), n, p) : renderLauncher($('#home'), { key: 'books', heading: 'Choose your book', items: bookItems(p), back: '#/', backLabel: 'All kits' }));
+  fillShots(n ? renderBookHub($('#home'), n, p) : renderLauncher($('#home'), { key: 'books', heading: 'Choose your book', items: bookItems(p), back: '#/robotics', backLabel: 'All kits' }));
 }
 // The base board is only ever shown finished, with the ESP32 and TB6612 seated (model 'base' or 'base+').
 const shotModel = (m) => (m === 'base+' || m === 'base' ? mod.assembled(modelUrl('base'), [[modelUrl('esp32'), 'anchor_base_esp32_socket'], [modelUrl('tb6612'), 'anchor_base_tb6612_socket']])
@@ -520,7 +518,6 @@ async function routeBuild(id) {
   clearTimeout(autoT); autoT = 0;
   mode = 'build';
   item = { build: true, id: STEPS[idx].id };
-  stage.setHoverLift(false); // the build guide animates the parts itself
   document.querySelectorAll('[data-nav]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.nav === (buildFor && buildFor !== 'l3-chassis' ? 'lessons' : 'build'))));
   ['#build-panel', '#build-head', '#build-tools'].forEach((s) => { $(s).hidden = false; });
   $('.info').hidden = true; $('#code-card').hidden = true; $('#schematic').hidden = true;
@@ -706,7 +703,6 @@ function onPart(name) {
   const pin = /^rc_pick_(sig|gnd|5v)$/.exec(name);
   if (pin) return pickRole(pin[1]); // a pin label over the ESP32 Board column
   if (wireClick(name)) return;
-  if (item?.scratch) return stage.showTip('<b>Cat sprite</b><small>press Run to start its script</small>');
   if (item?.kitbox) { // click: the part's name where you clicked; double-click opens its page
     const p = build?.infoFor(name); kitPick = p?.part || null;
     stage.showTip(p ? `<b>${esc(kitLabel(p))}</b><small>${p.part ? `${BADGE[partLevel(p.part)]} · double-click to open` : 'in the kit'}</small>` : '');
@@ -727,7 +723,7 @@ function onPart(name) {
   if (lamp && /^lamp/.test(name)) return focusLamp();
   if (irRig && name === 'ir_target') return focusIr();
   if (sensorNode && name.startsWith(`${sensorId}_`) && focusSensor(name)) return;
-  const key = name.replace(/^[a-z0-9]+_/, '').replace(/_\d+$/, '');
+  const key = (item?.id && name.startsWith(`${item.id}_`) ? name.slice(item.id.length + 1) : name.replace(/^[a-z0-9]+_/, '')).replace(/_\d+$/, ''); // the model id may hold _ (jumper_ff)
   stage.showTip(`<b>${esc(PART_LABELS[key] || pretty(key))}</b><small>${esc(name)}</small>`);
 }
 
@@ -749,28 +745,14 @@ function toggleSchem(on) {
   store.set('schematic', on);
   const esp = item.part ? item.id === 'esp32' : item.model === 'esp32' && !(item.kit?.length || item.chassis);
   const base = item.part ? item.id === 'base' : !!(item.kit?.length || item.chassis);
-  const gas = item.part && SENSORS[item.id] && !['oled', 'ultrasonic', 'servo'].includes(item.id); // schematic images in public/schematics (none sent for these)
-  $('#schematic .title').textContent = esp || gas ? 'Schematic' : 'Port map';
-  $('#schematic .body').innerHTML = esp ? ESP32_SCHEMATIC : gas ? `<img class="schem-img" src="/schematics/${item.id}.png" alt="${esc(item.name)} schematic: sensor, LM393 comparator, R6 trimmer, S and P LEDs, 3-pin connector">` : base ? portMap(PORTS, new Set((item.kit || []).map((m) => m.port))) : '';
-  $('#schematic').hidden = !(on && (esp || base || gas));
+  const drawn = item.part && (item.id === 'rc_board' ? RC_SCHEMATIC : PART_SCHEMATICS[item.id]), gas = item.part && SCHEM_IMG.has(item.id); // drawn in code / image in public/schematics
+  $('#schematic .title').textContent = esp || drawn || gas ? 'Schematic' : 'Port map';
+  $('#schematic .body').innerHTML = esp ? ESP32_SCHEMATIC : drawn ? drawn : gas ? `<img class="schem-img" src="/schematics/${item.id}.png" alt="${esc(item.name)} schematic">` : base ? portMap(PORTS, new Set((item.kit || []).map((m) => m.port))) : '';
+  $('#schematic').hidden = !(on && (esp || base || drawn || gas));
   stage.layoutTags?.();
   $('[data-act="schematic"]').classList.toggle('on', on);
 }
 const tagChips = (tags) => tags.map((t) => `<i class="chip ${t}">${t === 'adc1' || t === 'adc2' ? t.toUpperCase() : t}</i>`).join('');
-function hoverLabel(name) {
-  if (item?.scratch) return name.startsWith('cat_') ? '<b>Cat sprite</b><small>direction 90 = facing right</small>' : null;
-  if (mode === 'build') { const p = build?.infoFor(name); return p ? `<b>${esc(p.label)}</b><small>${p.step != null ? `step ${p.step + 1}` : 'kit'}</small>` : null; }
-  if (item?.kitbox) { const p = build?.infoFor(name); return p ? `<b>${esc(kitLabel(p))}</b><small>${p.part ? `${BADGE[partLevel(p.part)]} · double-click to open` : 'kit'}</small>` : null; }
-  const k = name.replace(/^esp32_(pin_)?/, '').replace(/_cap$/, '');
-  if (name.startsWith('esp32_pin_') && PIN_INFO[k]) return `<b>${PIN_INFO[k][0]}</b><small>${PIN_INFO[k][1].join(' · ')}</small>`;
-  if (name.startsWith('esp32_') && PART_INFO[k.replace(/_spacer$/, '')]) return `<b>${PART_INFO[k.replace(/_spacer$/, '')][0]}</b>`;
-  if (/^button_(cap|body)$/.test(name)) return '<b>Push button</b><small>press and hold</small>';
-  if (name.startsWith('tb6612_')) { const k = name.slice(7).replace(/^pin_/, ''); if (TB_PIN[k]) return `<b>${TB_PIN[k][0]}</b><small>${TB_PIN[k][1]}${TB_GPIO[k] ? ` · D${TB_GPIO[k]}` : ''}</small>`; if (/^chip/.test(k)) return '<b>TB6612FNG</b><small>dual H-bridge</small>'; }
-  const sid = Object.keys(SENSORS).find((id) => name.startsWith(`${id}_`));
-  if (SENSORS[sid]) { const g = SENSORS[sid].part[sensorKey(sid, name)]; return g && `<b>${esc(g[0])}</b>`; }
-  if (name.startsWith('base_')) { const b = baseInfo(name.slice(5)); return b && `<b>${esc(b.title)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}`; }
-  return null;
-}
 function focusEsp(key) {
   key = key.replace(/^pin_/, '').replace(/_cap$/, '').replace(/_spacer$/, '');
   key = { pins_left: 'header_l', pins_right: 'header_r', module_shield: 'module', module_pads: 'module', usb_port: 'usb', passive_ends: 'passives', resistors: 'passives', cap_tantalum_band: 'cap_tantalum', cap_tantalum_ends: 'cap_tantalum', diode_band: 'diode', diode_ends: 'diode', transistor_1_legs: 'transistor_1', transistor_2: 'transistor_1', transistor_2_legs: 'transistor_1' }[key] || key;
@@ -886,9 +868,9 @@ function setupSensor(node, id) {
   sensorDecals(sensorNode, id, ledm.tint);
   stage.hitAreas(sensorNode, new RegExp(`^${id}_xh_pin_`));
   sense.level = s.start ?? 0; sense.white = true; sense.warm = !s.warm;
-  if (s.screen) stage.oled(sensorNode, oledMsg.text, oledMsg.invert);
+  if (s.screen) stage.oled(sensorNode, oledMsg.text, oledMsg.invert, `anchor_${id}_screen`);
   Object.assign(ttp, { q: 0, last: false, tog: 0, ahlb: 0 }); touching = false;
-  stage.glow(sensorNode, `${id}_led_power`, true, 0xffc21a, `anchor_${id}_led_power`, 6);
+  stage.glow(sensorNode, `${id}_led_power`, true, s.leds?.[0] ?? 0xffc21a, `anchor_${id}_led_power`, 6);
   (s.glow || []).forEach(([n, c, a, size]) => stage.glow(sensorNode, `${id}_${n}`, true, c, `anchor_${id}_${a}`, size));
   if (s.warm) warmT = setTimeout(() => { sense.warm = true; sensorUpdate(); }, s.warm);
   sensorUpdate();
@@ -899,6 +881,7 @@ function sensorUpdate() {
   if (SENSORS[sensorId].screen) return;
   if (SENSORS[sensorId].lights) return lightsUpdate();
   if (SENSORS[sensorId].buzz) return buzzUpdate();
+  if (SENSORS[sensorId].leds) return ledsUpdate();
   if (SENSORS[sensorId].led) return ledUpdate();
   if (SENSORS[sensorId].dht) return dhtUpdate();
   if (SENSORS[sensorId].btn) return btnUpdate();
@@ -908,7 +891,7 @@ function sensorUpdate() {
   if (SENSORS[sensorId].rc) return rcUpdate();
   const s = SENSORS[sensorId], v = s.read(sense.level, sense), hit = sense.warm && (s.low ? v < sense.thr : v > sense.thr);
   if (s.wet) stage.wet(sensorNode, s.wet[0], sense.level, s.surface ? [...s.wet[1], sense.white] : s.wet[1]);
-  stage.glow(sensorNode, `${sensorId}_led_signal`, hit, 0xffc21a, `anchor_${sensorId}_led_signal`, 6);
+  stage.glow(sensorNode, `${sensorId}_led_signal`, hit, s.leds?.[1] ?? 0xffc21a, `anchor_${sensorId}_led_signal`, 6);
   const screw = sensorNode.getObjectByName(`${sensorId}_pot_screw`);
   if (screw) screw.rotation.y = -(sense.thr / 5 - 0.5) * 1.5 * Math.PI;   // 270° trimmer travel
   const box = document.querySelector('.cmpbox');
@@ -920,7 +903,7 @@ function sensorUpdate() {
   const sf = box.querySelector('[data-a="surface"]'); if (sf) sf.innerHTML = `<i class="swatch${sense.white ? ' white' : ''}"></i>${sense.white ? 'White surface' : 'Black surface'}`;
   box.querySelector('[data-o="thr"]').textContent = `${sense.thr.toFixed(1)} V`;
   box.querySelector('.read').innerHTML = sense.warm
-    ? `${s.signal} <b>${v.toFixed(2)} V</b> · DO <b class="${hit ? 'hi' : ''}">${hit ? 'LOW' : 'HIGH'}</b> — ${s.say(hit)}`
+    ? `${s.signal} <b>${v.toFixed(2)} V</b> · ${s.out || 'DO'} <b class="${hit ? 'hi' : ''}">${hit ? 'LOW' : 'HIGH'}</b> — ${s.say(hit)}`
     : 'Heater warming up… readings are not ready yet.';
 }
 function sensorCard() {
@@ -929,7 +912,7 @@ function sensorCard() {
   return `<div class="gasbox cmpbox"><label>${esc(s.input)} <input type="range" min="${lo}" max="${hi}" step="${step}" value="${sense.level}" data-k="level"><output data-o="level"></output></label>` +
     `<label>R6 threshold <input type="range" min="0.5" max="4.5" step="0.1" value="${sense.thr}" data-k="thr"><output data-o="thr"></output></label>` +
     `<div class="ao" title="${esc(s.signal)} voltage, the marker is the R6 threshold"><i></i><b></b></div><p class="read small"></p>` +
-    (s.surface ? '<div class="row-btns"><button type="button" data-a="surface"></button></div><p class="small muted">The card in front of the sensor is the obstacle; its distance is drawn shorter than real.</p>' : '') +
+    (s.surface ? '<div class="row-btns"><button type="button" data-a="surface"></button></div>' + (s.wet ? '<p class="small muted">The card in front of the sensor is the obstacle; its distance is drawn shorter than real.</p>' : '') : '') +
     (s.clap ? `<div class="row-btns"><button type="button" data-a="clap">${ic('clap')}Clap</button><button type="button" data-a="mic">${micStream ? `${ic('stop')}Stop my microphone` : `${ic('mic')}Use my microphone`}</button></div>` : '') + '</div>';
 }
 function clap() {
@@ -964,6 +947,7 @@ function focusSensor(name) {
   if (s.screen) return focusOled(name, k, info);
   if (s.lights) return focusTraffic(name, k, info);
   if (s.buzz) return focusBuzzer(name, k, info);
+  if (s.leds) return focusLeds(name, k, info);
   if (s.led) return focusLed(name, k, info);
   if (s.dht) return focusDht(name, k, info);
   if (s.btn) return focusBtn(name, k, info);
@@ -1574,7 +1558,7 @@ function focusLamp() {
 const sonar = { cm: 50, auto: 0, t: 0, last: null };
 function sonarUpdate() {
   if (!sensorNode) return;
-  stage.wet(sensorNode, 'obstacle', sonar.cm, SENSORS.ultrasonic.wet[1]);
+  const w = SENSORS[sensorId].wet; if (w) stage.wet(sensorNode, 'obstacle', sonar.cm, w[1]);
   const box = document.querySelector('.sonarbox');
   if (!box) return;
   box.querySelector('[data-k="cm"]').value = sonar.cm;
@@ -1589,25 +1573,25 @@ function sonarUpdate() {
 function ping() {
   if (!sensorNode) return;
   const us = echoUs(sonar.cm) * (1 + (Math.random() - 0.5) * 0.01); // ±0.5 %, like a real reading
-  stage.glow(sensorNode, 'ultrasonic_transmitter_mesh', true, 0x4fc3ff, 'anchor_ultrasonic_transmitter', 18);
+  stage.glow(sensorNode, `${sensorId}_transmitter_mesh`, true, 0x4fc3ff, `anchor_${sensorId}_transmitter`, 18);
   clearTimeout(sonar.t);
   // ponytail: the echo is shown 2 ms per cm late (slowed down ~30x) so the eye can follow it
   sonar.t = setTimeout(() => {
-    stage.glow(sensorNode, 'ultrasonic_transmitter_mesh', false);
-    stage.glow(sensorNode, 'ultrasonic_receiver_mesh', true, 0x4fc3ff, 'anchor_ultrasonic_receiver', 18);
+    stage.glow(sensorNode, `${sensorId}_transmitter_mesh`, false);
+    stage.glow(sensorNode, `${sensorId}_receiver_mesh`, true, 0x4fc3ff, `anchor_${sensorId}_receiver`, 18);
     sonar.last = us; sonarUpdate();
-    sonar.t = setTimeout(() => stage.glow(sensorNode, 'ultrasonic_receiver_mesh', false), 150);
+    sonar.t = setTimeout(() => stage.glow(sensorNode, `${sensorId}_receiver_mesh`, false), 150);
   }, 120 + sonar.cm * 2);
 }
 function focusSonar(name, k, info) {
-  const s = SENSORS.ultrasonic, get = (n) => sensorNode.getObjectByName(`ultrasonic_${n}`);
-  stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_ultrasonic_${s.anchor[k] || k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
+  const s = SENSORS[sensorId], get = (n) => sensorNode.getObjectByName(`${sensorId}_${n}`);
+  stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_${sensorId}_${s.anchor[k] || k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
     `<div class="gasbox sonarbox"><label>Wall distance <input type="range" min="2" max="200" value="${sonar.cm}" data-k="cm"><output data-o="cm"></output></label>` +
     `<div class="row-btns"><button type="button" data-a="ping">${ic('ping')}Ping</button><button type="button" data-a="auto"></button></div>` +
     '<svg viewBox="0 0 200 44" class="bounce timing" aria-label="TRIG and ECHO timing"><text x="2" y="12">TRIG</text><text x="2" y="36">ECHO</text>' +
     '<polyline points="30,16 34,16 34,6 37,6 37,16 198,16" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="30" y1="30" x2="198" y2="30" stroke="#b9ad99" stroke-width="1.5"/>' +
     '<line class="echo" x1="30" y1="26" x2="30" y2="26" stroke="currentColor" stroke-width="8"/></svg><p class="read small"></p>' +
-    '<p class="small muted">The wall in front is drawn closer than real; the bar shows the ECHO pulse (full width = 4 m).</p></div>' : '') });
+    (s.wet ? '<p class="small muted">The wall in front is drawn closer than real; the bar shows the ECHO pulse (full width = 4 m).</p>' : '<p class="small muted">The bar shows the ECHO pulse (full width = 4 m).</p>') + '</div>' : '') });
   const box = document.querySelector('.sonarbox');
   if (box) {
     box.querySelector('[data-k="cm"]').addEventListener('input', (e) => { sonar.cm = +e.target.value; sonarUpdate(); });
@@ -1664,8 +1648,8 @@ function dhtUpdate() {
   box.querySelector('.read').innerHTML = `Reads <b>${Math.round(dht.t)} °C</b> and <b>${Math.round(dht.rh)} %RH</b>. Checksum ${f[0]} + ${f[1]} + ${f[2]} + ${f[3]} = ${f[4]}, so the reading is good.`;
 }
 function focusDht(name, k, info) {
-  const s = SENSORS.dht11, get = (n) => sensorNode.getObjectByName(`dht11_${n}`);
-  stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_dht11_${s.anchor[k] || k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
+  const s = SENSORS[sensorId], get = (n) => sensorNode.getObjectByName(`${sensorId}_${n}`);
+  stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_${sensorId}_${s.anchor[k] || k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
     '<div class="gasbox dhtbox"><label>Room <input type="range" min="0" max="50" value="26" data-k="t"><output data-o="t"></output></label>' +
     '<label>Humidity <input type="range" min="20" max="90" value="55" data-k="rh"><output data-o="rh"></output></label>' +
     `<div class="row-btns"><button type="button" data-a="breath">${ic('breath')}Breathe on it</button></div><div class="frame"></div><p class="read small"></p></div>` : '') });
@@ -1680,6 +1664,44 @@ function focusDht(name, k, info) {
     });
   }
   dhtUpdate();
+  return true;
+}
+
+// --- loose LEDs page: light each one from a 3.3 V GPIO through a series resistor, see the real current; flip one round and it stays dark ---
+const LED5 = { red: [2.0, 0xff2a1a], green: [2.2, 0x2bff4a], yellow: [2.1, 0xffd21a], blue: [3.0, 0x2a6bff], white: [3.0, 0xf2f6ff] }; // typical forward volts, glow
+const lp = { on: { red: 1 }, r: 220, flip: false };
+const ledmA = (c) => (lp.r ? Math.max(0, (3.3 - LED5[c][0]) / lp.r * 1000) : Infinity);
+function ledsUpdate() {
+  if (!sensorNode) return;
+  for (const [c, [, col]] of Object.entries(LED5)) {
+    const mA = ledmA(c), lit = !!lp.on[c] && !lp.flip && lp.r > 0 && mA > 0.2;
+    stage.glow(sensorNode, `leds_${c}`, lit, col, `anchor_leds_${c}`, lit ? 6 + Math.min(14, mA * 1.6) : 6);
+  }
+  const box = document.querySelector('.ledsbox');
+  if (!box) return;
+  box.querySelectorAll('[data-c]').forEach((b) => b.setAttribute('aria-pressed', String(!!lp.on[b.dataset.c])));
+  box.querySelectorAll('[data-r]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.r === lp.r)));
+  box.querySelector('[data-a="flip"]').checked = lp.flip;
+  const on = Object.keys(LED5).filter((c) => lp.on[c]);
+  box.querySelector('.read').innerHTML = !on.length ? 'Pick an LED to switch its GPIO HIGH (3.3 V).'
+    : lp.flip ? 'Legs the wrong way round: the LED blocks the current, so nothing flows and it stays dark. Nothing is damaged; turn it round.'
+      : !lp.r ? '<b>No resistor:</b> the LED would take far more current than the 20 mA it is made for and burn out, and the GPIO could be damaged too. Always add a resistor.'
+        : on.map((c) => `${c[0].toUpperCase() + c.slice(1)}: (3.3 − ${LED5[c][0].toFixed(1)} V) ÷ ${lp.r} Ω = <b>${ledmA(c).toFixed(1)} mA</b>`).join('<br>') +
+          (on.some((c) => LED5[c][0] >= 3) ? '<br><small>Blue and white need about 3 V, so on a 3.3 V pin only a little current flows and they glow dimly.</small>' : '');
+}
+function focusLeds(name, k, info) {
+  const c = LED5[k] ? k : 'red';
+  stage.focus(sensorNode.getObjectByName(`leds_${c}`), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_leds_${c}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
+    '<div class="gasbox ledsbox"><div class="row-btns">' + Object.keys(LED5).map((n) => `<button type="button" data-c="${n}">${n[0].toUpperCase() + n.slice(1)}</button>`).join('') + '</div>' +
+    '<div class="row-btns">' + [[0, 'No resistor'], [220, '220 Ω'], [330, '330 Ω'], [1000, '1 kΩ']].map(([r, t]) => `<button type="button" data-r="${r}">${t}</button>`).join('') + '</div>' +
+    '<label class="chk"><input type="checkbox" data-a="flip"> Legs the wrong way round</label><p class="read small"></p></div>' : '') });
+  const box = document.querySelector('.ledsbox');
+  if (box) {
+    box.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => { lp.on[b.dataset.c] ^= 1; ledsUpdate(); }));
+    box.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => { lp.r = +b.dataset.r; ledsUpdate(); }));
+    box.querySelector('[data-a="flip"]').addEventListener('change', (e) => { lp.flip = e.target.checked; ledsUpdate(); });
+  }
+  ledsUpdate();
   return true;
 }
 
@@ -1741,13 +1763,21 @@ function buzzSet(on, hz = bz.hz) {
 function buzzStop() { clearTimeout(bz.tune); bz.tune = 0; if (bz.on) buzzSet(false); }
 function buzzUpdate() {
   if (!sensorNode) return;
-  stage.vibrate(sensorNode, 'buzzer_body', bz.on, 'anchor_buzzer_buzzer');
+  stage.vibrate(sensorNode, `${sensorId}_body`, bz.on, `anchor_${sensorId}_buzzer`);
   const box = document.querySelector('.bzbox');
   if (!box) return;
+  const act = SENSORS[sensorId].active;
+  if (act) { box.querySelector('.read').innerHTML = `I/P <b class="${bz.on ? 'hi' : ''}">${bz.on ? 'HIGH' : 'LOW'}</b> — ${bz.on ? 'beeping at its own fixed 2.3 kHz' : 'quiet'}`; return; }
   box.querySelector('[data-o="hz"]').textContent = `${bz.hz} Hz`;
   box.querySelector('.read').innerHTML = `DI <b class="${bz.on ? 'hi' : ''}">${bz.on ? 'HIGH' : 'LOW'}</b> · Q2 <b class="${bz.on ? 'hi' : ''}">${bz.on ? 'ON' : 'OFF'}</b> — ${bz.on ? `buzzer sounding at ${bz.hz} Hz` : 'silent'}`;
 }
 const TUNE = [[262, 300], [294, 300], [330, 300], [262, 300], [330, 300], [349, 300], [392, 600]]; // C D E C E F G
+const SOS = [150, 150, 150, 150, 150, 400, 450, 150, 450, 150, 450, 400, 150, 150, 150, 150, 150]; // ··· ––– ··· in ms, on/off alternating
+function beepPattern(ms, i = 0) { // active buzzer: I/P on, off, on … for these times
+  if (i >= ms.length || !sensorNode) { buzzStop(); return; }
+  buzzSet(i % 2 === 0);
+  bz.tune = setTimeout(() => beepPattern(ms, i + 1), ms[i]);
+}
 function playTune(i = 0) {
   if (i >= TUNE.length || !sensorNode) { buzzStop(); return; }
   const [hz, ms] = TUNE[i];
@@ -1755,18 +1785,24 @@ function playTune(i = 0) {
   bz.tune = setTimeout(() => { buzzSet(false); bz.tune = setTimeout(() => playTune(i + 1), 60); }, ms);
 }
 function focusBuzzer(name, k, info) {
-  const s = SENSORS.buzzer, get = (n) => sensorNode.getObjectByName(`buzzer_${n}`);
-  stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_buzzer_${s.anchor[k] || k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
+  const s = SENSORS[sensorId], get = (n) => sensorNode.getObjectByName(`${sensorId}_${n}`);
+  stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_${sensorId}_${s.anchor[k] || k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
+    (s.active ? `<div class="gasbox touchbox bzbox"><button type="button" class="hold" data-a="hold">${ic('speaker')}Press and hold to beep</button>` +
+    `<div class="row-btns"><button type="button" data-a="beeps">${ic('repeat')}Beep 3 times</button><button type="button" data-a="sos">${ic('repeat')}SOS</button></div><p class="read small"></p>` +
+    '<p class="small muted">An active buzzer has one tone of its own. Your code only switches it on and off, so it can beep a rhythm but not play notes.</p></div>' :
     `<div class="gasbox touchbox bzbox"><button type="button" class="hold" data-a="hold">${ic('speaker')}Press and hold to beep</button>` +
     `<label>Pitch <input type="range" min="200" max="4000" step="50" value="${bz.hz}" data-k="hz"><output data-o="hz"></output></label>` +
-    `<div class="row-btns"><button type="button" data-a="tune">${ic('note')}Play a tune</button></div><p class="read small"></p></div>` : '') });
+    `<div class="row-btns"><button type="button" data-a="tune">${ic('note')}Play a tune</button></div><p class="read small"></p></div>`) : '') });
   const box = document.querySelector('.bzbox');
   if (box) {
     const hold = box.querySelector('[data-a="hold"]');
     hold.addEventListener('pointerdown', (e) => { hold.setPointerCapture(e.pointerId); buzzStop(); buzzSet(true); });
     ['pointerup', 'pointercancel'].forEach((ev) => hold.addEventListener(ev, () => bz.on && buzzSet(false)));
-    box.querySelector('[data-k="hz"]').addEventListener('input', (e) => { bz.hz = +e.target.value; if (bz.on) buzzSet(true); else buzzUpdate(); });
-    box.querySelector('[data-a="tune"]').addEventListener('click', () => { buzzStop(); playTune(); });
+    if (s.active) { bz.hz = s.hz; box.querySelectorAll('[data-a="beeps"], [data-a="sos"]').forEach((b) => b.addEventListener('click', () => { buzzStop(); beepPattern(b.dataset.a === 'sos' ? SOS : [200, 200, 200, 200, 200]); })); }
+    else {
+      box.querySelector('[data-k="hz"]').addEventListener('input', (e) => { bz.hz = +e.target.value; if (bz.on) buzzSet(true); else buzzUpdate(); });
+      box.querySelector('[data-a="tune"]').addEventListener('click', () => { buzzStop(); playTune(); });
+    }
   }
   buzzUpdate();
   return true;
@@ -1810,14 +1846,14 @@ function focusTraffic(name, k, info) {
 // --- OLED page: type a message and it appears on the 128 x 64 screen, as oled.println() would draw it ----------------------
 const oledMsg = { text: 'Hello, Robo Coders!\n\nI2C 0x3C\n128 x 64 pixels', invert: false };
 function focusOled(name, k, info) {
-  const s = SENSORS.oled, get = (n) => sensorNode.getObjectByName(`oled_${n}`);
-  stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_oled_${s.anchor[k] || k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
+  const s = SENSORS[sensorId], get = (n) => sensorNode.getObjectByName(`${sensorId}_${n}`);
+  stage.focus(s.focus[k] ? s.focus[k].map(get).filter(Boolean) : sensorNode.getObjectByName(name), { title: info[0], anchor: sensorNode.getObjectByName(`anchor_${sensorId}_${s.anchor[k] || k}`), html: `<p>${esc(info[1])}</p>` + (item.part ?
     `<div class="gasbox oledbox"><textarea rows="4" maxlength="168" spellcheck="false" aria-label="Text on the OLED">${esc(oledMsg.text)}</textarea>` +
     `<div class="row-btns"><button type="button" data-a="invert">Invert</button><button type="button" data-a="clear">Clear</button></div>` +
     '<p class="small muted">21 characters × 8 lines, the default 6 × 8 font.</p></div>' : '') });
   const box = document.querySelector('.oledbox');
   if (box) {
-    const ta = box.querySelector('textarea'), draw = () => stage.oled(sensorNode, oledMsg.text, oledMsg.invert);
+    const ta = box.querySelector('textarea'), draw = () => stage.oled(sensorNode, oledMsg.text, oledMsg.invert, `anchor_${sensorId}_screen`);
     ta.addEventListener('input', () => { oledMsg.text = ta.value; draw(); });
     box.querySelector('[data-a="invert"]').addEventListener('click', () => { oledMsg.invert = !oledMsg.invert; draw(); });
     box.querySelector('[data-a="clear"]').addEventListener('click', () => { oledMsg.text = ta.value = ''; draw(); });
@@ -2007,7 +2043,7 @@ function rcPlug(i, { role, col }) {
 const plugLine = (m) => (item.jr ? `${m.id === 'battery' ? moduleName(m) : jrName(m)} into ${JR_PORT[m.port]}` : `${moduleName(m)} into ${portName(m.port)}, ${cablePins(m) ? `${cablePins(m)}-pin cable` : 'its own lead'}`);
 /** Overview of a lesson with parts: what plugs in where, and the way to wire it by hand */
 function circuitBox() {
-  if (item.part || item.scratch || listBuild || !(item.kit?.length || item.chassis)) return '';
+  if (item.part || listBuild || !(item.kit?.length || item.chassis)) return '';
   const mods = item.jr ? jrWithBattery(item.kit) : withBattery(item.kit);
   return `<div class="circ"><h4>The circuit</h4><ul>${mods.map((m) => `<li>${esc(plugLine(m))}</li>`).join('')}${item.chassis ? '<li>4 BO motors into LEFT MOTOR and RIGHT MOTOR, 2-pin cables</li>' : ''}</ul>` +
     `<a class="asm-go" href="#/${pfx()}build/${item.id}-build">${ic('hand')}Wire it yourself in Build</a></div>`;
@@ -2285,11 +2321,7 @@ function renderTab() {
         : kitJr ? JR_LESSONS.filter((l) => item.id === 'jr_board' || jrWithBattery(l.kit).some((m) => m.id === item.id))
         : bookPool().filter((l) => (l.kit.length || l.chassis ? withBattery(l.kit) : l.kit).some((m) => m.id === item.id) || ['base', 'esp32'].includes(item.id) || (l.chassis && ['chassis', 'tt_motor', 'wheel', 'tb6612'].includes(item.id)));
       el.innerHTML = '<h2>Used in</h2>' + (uses.length ? `<div class="chips">${uses.map((l) => `<a href="#/${kitJr ? 'jr/' : `l${l.level || lvl}/`}lesson/${l.id}">${esc(l.level ? `Level ${l.level} · ${l.cardTitle}` : l.cardTitle)}</a>`).join('')}</div>` : '<p class="muted">No lesson uses this part yet.</p>');
-    } else { // Scratch lessons only: kit lessons show their circuit on Overview, and the wiring itself is in Build
-      el.innerHTML = `<h2>Instructions</h2><ol class="steps">${(item.steps || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` + (item.observation ? `<p class="obs"><b>Observation</b>${esc(item.observation)}</p>` : '');
     }
-  } else if (tab === 'pinout' && item.scratch) { // the "Blocks" tab: each block, drawn, and what it does
-    el.innerHTML = `<table class="sc-ref"><tr><th>Block</th><th>What it does</th></tr>${item.ref.map(([b, w]) => `<tr><td>${sb(b)}</td><td>${esc(w)}</td></tr>`).join('')}</table>`;
   } else if (tab === 'pinout') {
     const rows = item.part
       ? Object.entries(item.pins || {}).map(([a, label]) => [a.replace(`anchor_${item.id}_`, ''), label || '—', a])
@@ -2319,7 +2351,6 @@ const usedPins = () => blockPins(prog);
 function renderCode() {
   $('#code-card').hidden = !!(item.part || item.jr); // the Jr. kit has no code: its Try it panel is in the Overview
   if (item.part || item.jr) return;
-  if (item.scratch) return renderScratchCode(); // blocks only
   document.querySelectorAll('[data-code]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.code === view)));
   $('#params').innerHTML = (item.params || []).map((p) =>
     `<label>${esc(p.label)}<input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${param(p.key)}" data-key="${p.key}"><output>${param(p.key)} ${esc(p.unit || '')}</output></label>`).join('');
@@ -2400,7 +2431,6 @@ function serialLine(t, kind = '') { mon.line(t, kind); }
 
 async function startSim(keepSerial) {
   if (item.part || item.jr || running || uploading) return;
-  if (item.scratch) return startScratch();
   if (!powered()) { sfx.locked(); mon.status('off'); return serialLine('No power: click the USB port on the board to plug the cable in.', 'warn'); }
   if (!keepSerial) { // Run in the editor: build and flash first, like the real IDE
     const token = uploading = { cancel: false }, current = item;
@@ -2462,7 +2492,7 @@ function stopSim() {
   if (listBuild && guide.done) renderTab();
   mon.status('stopped');
   $('#stage').classList.remove('live');
-  if (!item.scratch) renderPins();
+  renderPins();
 }
 function restart() { if (running) { stopSim(); startSim(); } }
 
@@ -2494,18 +2524,18 @@ function drawSignals(history, now = 0) {
 
 // --- lesson / component strip --------------------------------------------------------------------
 /** component ids in the kids' order: brain, inputs, outputs, power & motion, robot body */
-let kitJr = false, kitRc = false, jrBuild = false, listBuild = false, lvl = 0, sc = false; // lvl: Tech Explorers book 1–3, 0 = Classic. which kit the page is in: Robo Coders (ESP32) or Jr. Explorer (no code); Jr build guide or lessons. sc: a Scratch Coding lesson
-const NOT_KIT = ['jr_board', 'rc_board', 'cat', 'fc51', 'hcsr04', 'dht11_mod', 'oled_mod', 'buzzer_mod', 'leds', 'dc_motor', 'jumper_wires', 'usb_cable']; // other kits' parts stay out of the Robo Coders books // models that are not Robo Coders kit parts
+let kitJr = false, kitRc = false, jrBuild = false, listBuild = false, lvl = 0; // lvl: Tech Explorers book 1–3, 0 = Classic. which kit the page is in: Robo Coders (ESP32) or Jr. Explorer (no code); Jr build guide or lessons.
+const NOT_KIT = ['jr_board', 'rc_board', 'cat', 'fc51', 'hcsr04', 'dht11_mod', 'oled_mod', 'buzzer_mod', 'leds', 'dc_motor', 'jumper_ff', 'jumper_mf', 'jumper_mm', 'usb_cable']; // other kits' parts stay out of the Robo Coders books // models that are not Robo Coders kit parts
 const KIT_CHAPTER = { id: 'kit', kitbox: true, part: true, cardTitle: 'Explore your kit', name: 'Explore your kit', thumb: 'base', kit: [], blocks: { setup: [], loop: [] } };
-const lessonsOf = () => (sc ? SCRATCH_LESSONS : kitRc ? [] : kitJr ? JR_LESSONS : lvl ? [KIT_CHAPTER, ...levelLessons(lvl)] : []); // every book starts with Explore your kit
+const lessonsOf = () => (kitRc ? [] : kitJr ? JR_LESSONS : lvl ? [KIT_CHAPTER, ...levelLessons(lvl)] : []); // every book starts with Explore your kit
 // Build: the set-up builds, then one wiring build per lesson that uses parts (same record, its own id and progress)
 const CHASSIS_CARD = { id: 'l3-chassis', chassisBuild: true, cardTitle: 'Chassis assembly', thumb: 'chassis', kit: [], blocks: { setup: [], loop: [] } }; // opens the chassis guide
 const asBuild = (l) => ({ ...l, id: `${l.id}-build`, lessonId: l.id, buildOf: true, setup: !l.jr, try: l.jr ? l.try : 'Watch it run, then code it in the lesson.' }); // Build ends at SW1 on; the code is the lesson's job
 const buildsOf = () => [...(kitRc ? RC_BUILD : kitJr ? JR_BUILD : lvl === 3 ? [CHASSIS_CARD] : BOOK_BUILD[lvl] || []), ...lessonsOf().filter((l) => l.kit?.length || l.chassis).map(asBuild)];
 const lessonList = () => (listBuild ? buildsOf() : lessonsOf()); // the list of the section you're in
 const bookPool = () => (lvl ? lessonsOf() : allLessons()); // "Used in": this book, or every book from the kit box
-const pfx = () => (sc ? 'scratch/' : kitRc ? 'rc/' : kitJr ? 'jr/' : lvl ? `l${lvl}/` : ''); // route prefix: Jr kit, a book, or Classic
-const lastKey = () => (sc ? 'lastScratch' : lvl ? `last${lvl}` : 'last');
+const pfx = () => (kitRc ? 'rc/' : kitJr ? 'jr/' : lvl ? `l${lvl}/` : ''); // route prefix: Jr kit, a book, or Classic
+const lastKey = () => (lvl ? `last${lvl}` : 'last');
 const kindWord = () => (listBuild ? 'build' : 'lesson');
 const groupOf = (id) => { if (!kitJr && !kitRc) return partGroup(id); const G = kitRc ? RC_PART_GROUPS : JR_PART_GROUPS, i = G.findIndex(([, ids]) => ids.includes(id)); return i < 0 ? [99, 'Other', 0] : [i, G[i][0], G[i][1].indexOf(id)]; };
 const bookParts = (n) => manifest.map((m) => m.id).filter((id) => !NOT_KIT.includes(id) && (!n || levelParts(n).includes(id))).sort((a, b) => { const [ga, , ia] = partGroup(a), [gb, , ib] = partGroup(b); return ga - gb || ia - ib; });
