@@ -35,6 +35,14 @@ export const PART_SCHEMATICS = {
     + p('M150 90h20v-12h18') + p(`M170 14v6${R(170, 20, 1)}M170 50v28`) + dot(170, 78) + t(152, 38, '10 kΩ', 's')
     + t(8, 142, 'Strong IR reflection → OUT goes LOW and the green LED lights.', 's') + t(8, 152, 'The red LED shows power. Each LED has its own resistor.', 's')),
 
+  ldr_mod: svg('LDR light sensor module', 160, p('M20 14h168', 'rail') + t(20, 10, 'VCC 3.3–5 V', 'red')
+    + hdr(196, 40, ['VCC', 'GND', 'DO']) + p('M188 14v36') + p(`M188 64h-4${G(184, 64)}`)
+    + p(`M40 14v6${R(40, 20, 1)}M40 50v4${G(40, 54)}`) + p('M54 35h-7M47 35l3-2M47 35l3 2M54 35v65h64') + t(58, 32, 'trimmer', 's')
+    + p(`M104 14v6${R(104, 20, 1)}M104 50v8${R(104, 58, 1)}M104 88v4${G(104, 92)}`) + dot(104, 54) + t(80, 38, '10 kΩ', 's') + t(86, 76, 'LDR', 's')
+    + p('M104 54h8v26h6') + p('M118 70v40l32-20z') + t(121, 83, '+') + t(121, 103, '−') + t(124, 124, 'LM393', 'b')
+    + p('M150 90h20v-12h18') + p(`M170 14v6${R(170, 20, 1)}M170 50v28`) + dot(170, 78) + t(152, 38, '10 kΩ', 's')
+    + t(8, 142, 'Bright light → the LDR\'s resistance falls → DO goes LOW, the green LED lights.', 's') + t(8, 152, 'Dark → DO stays HIGH. The red LED shows power.', 's')),
+
   buzzer_mod: svg('Active buzzer module', 160, hdr(196, 40, ['GND', 'I/P', 'VCC'])
     + p('M100 14h70', 'rail') + p('M188 78h-18v-64') + t(100, 10, 'VCC 3.3–5 V', 'red') + p(`M188 50h-4${G(184, 50)}`)
     + p('M100 14v10') + box(92, 24, 16, 16) + t(97, 35, '+', 'b') + p('M100 40v14') + t(112, 32, 'BZ1 active buzzer', 's') + t(112, 41, 'about 2.3 kHz', 's')

@@ -3,7 +3,7 @@
 // the stage. Every step runs in a "sprite lab": the Studio's stage, sprite info row, sprite list and backdrop column.
 // Sprites and backdrops are original drawings; nothing is uploaded or saved to disk.
 import { CH2_ID, ROBOT, sb } from './scratch.js';
-import { chapterPage, esc, icon } from './scratch-chapter.js';
+import { chapterPage, esc, icon, quizGoals, missionTabs, wireMissions } from './scratch-chapter.js';
 import { sfx } from './sfx.js';
 
 const svg = (body, vb = '0 0 64 64') => `<svg viewBox="${vb}" aria-hidden="true"><g stroke="#0a1f4d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
@@ -149,22 +149,30 @@ function wireLab(root, start, on) {
   return api;
 }
 
+// the quiz: A. fill in the blanks (tap the word from the word bank), B. choose the correct answer
 const QUIZ = [
-  { q: 'What is a sprite?', opts: ['A character or object you control with code', 'The background of the stage', 'A kind of block'], a: 0, why: 'Sprites are the characters and objects in your project.' },
-  { q: 'How do you delete a sprite?', opts: ['Press the green flag', 'Click the trash bin on its tile in the sprite list', 'Change its costume'], a: 1, why: 'Select the sprite, then click the trash bin.' },
-  { q: 'Where do you edit a sprite\'s costumes?', opts: ['The Costumes tab', 'The Stage', 'The File menu'], a: 0, why: 'The Costumes tab is the costume editor.' },
-  { q: 'What is a backdrop?', opts: ['A sprite\'s outfit', 'A sound effect', 'The background of the stage'], a: 2, why: 'Backdrops set the scene for your story or game.' },
-  { q: 'The X-axis of the stage goes from…', opts: ['−180 to +180', '−240 to +240', '0 to 100'], a: 1, why: 'x goes from −240 to 240; y goes from −180 to 180.' },
-  { q: 'A sprite at direction 90 is facing…', opts: ['up', 'down', 'right'], a: 2, why: '90 is right, −90 is left, 0 is up and 180 is down.' },
+  { title: 'Fill in the blanks', kind: 'blank', qs: [
+    { q: 'A ___ is a character or object in RoboCoders Studio that you can control with code.', a: 'sprite' },
+    { q: 'Each sprite can have different ___, like different outfits, that help create animations.', a: 'costumes' },
+    { q: 'To delete a sprite, select it and click the ___ on its tile.', a: 'trash bin' },
+    { q: 'A ___ is the background of the stage.', a: 'backdrop' },
+    { q: 'The ___ button gives you a random sprite or backdrop.', a: 'Surprise' }] },
+  { title: 'Choose the correct answer', kind: 'mcq', qs: [
+    { q: 'What is a sprite?', opts: ['A character or object you control with code', 'The background of the stage', 'A kind of block', 'A sound effect'], a: 0, why: 'Sprites are the characters and objects in your project.' },
+    { q: 'Where do you edit a sprite\'s costumes?', opts: ['The File menu', 'The Costumes tab', 'The Stage', 'The Sounds tab'], a: 1, why: 'The Costumes tab is the costume editor.' },
+    { q: 'Which is NOT a way to add a sprite?', opts: ['Choose from the library', 'Paint', 'Surprise', 'Press the green flag'], a: 3, why: 'The green flag runs your code. It does not add sprites.' },
+    { q: 'The x position of the stage goes from…', opts: ['−180 to 180', '0 to 100', '−240 to 240', '−90 to 90'], a: 2, why: 'x goes from −240 to 240; y goes from −180 to 180.' },
+    { q: 'A sprite with size 200 is…', opts: ['half as big', 'twice as big', 'the same size', 'hidden'], a: 1, why: '100 is its normal size, so 200 is twice as big.' },
+    { q: 'A sprite at direction 90 is facing…', opts: ['up', 'down', 'left', 'right'], a: 3, why: '90 is right, −90 is left, 0 is up and 180 is down.' }] },
 ];
 export const CH2_STEPS = [
-  { name: 'What are sprites?', hint: 'Use the round button in the sprite list to add sprites', goals: ['Add a sprite from the library', 'Add a Surprise sprite', 'Try Paint or Upload'], ic: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 10h.01M15 10h.01M8.5 14.5c2 2 5 2 7 0' },
-  { name: 'Delete and rename', hint: 'Select a sprite, rename it, then delete one with the trash bin', goals: ['Select another sprite', 'Rename a sprite', 'Delete a sprite'], ic: IC.trash },
-  { name: 'Costumes and sounds', hint: 'Switch costumes, run a Looks block, then play a sound', goals: ['Switch to another costume', 'Change the colour with a Looks block', 'Play a sound in the Sounds tab', 'Add a new sound'], ic: 'M8 3l-5 4 3 3 2-1v12h8V9l2 1 3-3-5-4c-1 2-2 3-4 3s-3-1-4-3z' },
-  { name: 'Backdrops', hint: 'Use the round button under Stage to add backdrops', goals: ['Choose a backdrop from the library', 'Get a Surprise backdrop', 'Have 4 backdrops in your project'], ic: 'M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6' },
-  { name: 'Positioning', hint: 'Drag the robot, or type x and y, to move it', goals: ['Drag the sprite on the stage', 'Type x: −150 and y: 100', 'Put the sprite on the yellow target'], ic: 'M12 3v18M3 12h18M16 8l4 4-4 4M8 8l-4 4 4 4' },
-  { name: 'Size and direction', hint: 'Type a Size and a Direction, then try the rotation styles', goals: ['Make it twice as big (size 200)', 'Make it half size (size 50)', 'Point it down (direction 180)', 'Mirror it: Left/right style, direction −90'], ic: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5' },
-  { name: 'Quiz', hint: 'Get every question right to finish the chapter', goals: QUIZ.map((_, i) => `Question ${i + 1}`), ic: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19z' },
+  { name: 'What are sprites?', hint: 'Add sprites three ways: library, Surprise, Paint or Upload', goals: ['Add a sprite from the library', 'Add a Surprise sprite', 'Try Paint or Upload'], ic: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 10h.01M15 10h.01M8.5 14.5c2 2 5 2 7 0' },
+  { name: 'Delete and rename', hint: 'Select a sprite, rename it, then delete one', goals: ['Select another sprite', 'Rename a sprite', 'Delete a sprite'], ic: IC.trash },
+  { name: 'Costumes and sounds', hint: 'Costumes, colour and sounds: three short missions', goals: ['Switch to another costume', 'Change the colour with a Looks block', 'Play a sound in the Sounds tab', 'Add a new sound'], ic: 'M8 3l-5 4 3 3 2-1v12h8V9l2 1 3-3-5-4c-1 2-2 3-4 3s-3-1-4-3z' },
+  { name: 'Backdrops', hint: 'Add backdrops from the library and with Surprise', goals: ['Choose a backdrop from the library', 'Get a Surprise backdrop', 'Have 4 backdrops in your project'], ic: 'M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6' },
+  { name: 'Positioning', hint: 'Drag the robot, type x and y, then hit the target', goals: ['Drag the sprite on the stage', 'Type x: −150 and y: 100', 'Put the sprite on the yellow target'], ic: 'M12 3v18M3 12h18M16 8l4 4-4 4M8 8l-4 4 4 4' },
+  { name: 'Size and direction', hint: 'Change the size, turn the rocket, then mirror it', goals: ['Make it twice as big (size 200)', 'Make it half size (size 50)', 'Point it down (direction 180)', 'Mirror it: Left/right style, direction −90'], ic: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5' },
+  { name: 'Quiz', hint: 'Fill in the blanks, then choose the correct answers', goals: quizGoals(QUIZ), ic: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19z' },
 ];
 const TARGET = [120, -90];
 const OUTCOMES = ['What are sprites? Adding, deleting and renaming sprites', 'Customizing sprites in the Costume editor', 'Adding and changing Backdrops from the library', 'Resizing and positioning sprites on the Stage'];
@@ -183,7 +191,7 @@ const LEARN = [
     <ul class="feat"><li>x goes from −240 (left) to +240 (right)</li><li>y goes from −180 (bottom) to +180 (top)</li><li>(0, 0) is the middle of the stage</li></ul><p>You can decide the exact position of a sprite with x and y. Drag it, or type the numbers.</p>`,
   `<h2>Resizing and turning a sprite</h2><p>To resize a sprite, type the size you want in the Size box: 100 is its normal size, 200 is twice as big and 50 is half size.</p>
     <p>Change the direction to turn the sprite: 90 faces right, 180 faces down, −90 faces left and 0 faces up. You can rotate it clockwise or anti-clockwise, or mirror it with the Left/right rotation style.</p>`,
-  `<h2>Quick quiz</h2><p>${QUIZ.length} questions about sprites and backdrops. Get them all right to finish the chapter and earn 100 XP.</p>`,
+  `<h2>Quick quiz</h2><p>Fill in the blanks, then choose the correct answers. Get them all right to finish the chapter and earn 100 XP.</p>`,
 ];
 const REAL = [
   'In the real Studio, click Blocks, then hover over the round Choose a Sprite button at the bottom right of the sprite list. Pick a sprite from the library.',
@@ -198,30 +206,76 @@ const WORDS = [['Sprite', 'A character or object you control with code'], ['Cost
   ['Library', 'The built-in collection of sprites, backdrops and sounds'], ['Surprise', 'Gives you a random sprite or backdrop'], ['Paint', 'Draw your own sprite or backdrop'], ['Upload', 'Use a picture from your computer'],
   ['x position', 'How far left (−240) or right (240) a sprite is'], ['y position', 'How far down (−180) or up (180) a sprite is'], ['Direction', 'Which way a sprite faces: 90 is right']];
 
+// each step's missions: [key, tab title, what to do, the step's goals it needs, what you learned, the part of the lab that glows]
+const MISSIONS = [
+  [['lib', 'From the library', 'Click the round blue button in the sprite list. The library opens: pick any sprite.', [0], 'the library has ready-made sprites. Pick one and it appears on the stage.', 'sprite'],
+    ['surprise', 'Surprise!', 'Hover over the round button in the sprite list, then click the star: <b>Surprise</b>.', [1], '<b>Surprise</b> gives you a random sprite. Every click is a new surprise.', 'sprite'],
+    ['paint', 'Paint or upload', 'Hover over the round button again. Click the brush (<b>Paint</b>) or the arrow (<b>Upload</b>).', [2], '<b>Paint</b> lets you draw your own sprite. <b>Upload</b> uses a picture from your computer.', 'sprite']],
+  [['select', 'Select', 'Three sprites are on the stage. Click a different one, on the stage or in the sprite list.', [0], 'the selected sprite has a blue box. Its name, x and y show in the info boxes.', 'tiles'],
+    ['rename', 'Rename', 'Click the <b>Sprite</b> box, type a new name, then press Enter.', [1], 'a good name tells you what the sprite is, so you can find it fast.', 'name'],
+    ['delete', 'Delete', 'Select a sprite you don\'t need, then click the <b>trash bin</b> on its tile.', [2], 'the trash bin removes a sprite from your project.', 'trash']],
+  [['costume', 'Costumes', 'The fish has two costumes. Click the other costume.', [0], 'each costume is a different look. Switching costumes quickly makes an animation.', 'costumes'],
+    ['colour', 'Colour', 'Click the <b>change color effect</b> block to run it. Click it again!', [1], 'Looks blocks change how a sprite looks: its colour, brightness and more.', 'looks'],
+    ['sounds', 'Sounds', 'Open the <b>Sounds</b> tab. Play a sound, then click <b>Choose a sound</b>.', [2, 3], 'sprites have sounds too. You play and add them in the Sounds tab.', 'sounds']],
+  [['lib', 'From the library', 'Click the round blue button under <b>Stage</b>. Pick a backdrop from the library.', [0], 'backdrops are the backgrounds of your project. The library has lots of them.', 'backdrop'],
+    ['surprise', 'Surprise!', 'Hover over the round button under Stage, then click the star: <b>Surprise</b>.', [1], '<b>Surprise</b> works for backdrops too: you get a random one.', 'backdrop'],
+    ['four', 'Four scenes', 'Add backdrops until your project has 4. The number shows under Stage.', [2], 'a project can have many backdrops, one for each scene of your story or game.', 'backdrop']],
+  [['drag', 'Drag', 'Drag the robot around the stage. Watch x and y change.', [0], 'x and y tell you exactly where a sprite is on the stage.', 'stage'],
+    ['type', 'Type x and y', 'Type <b>x: −150</b> and <b>y: 100</b> in the info boxes.', [1], 'a minus x is left of the middle. A plus y is above the middle.', 'xy'],
+    ['target', 'Hit the target', 'Put the robot on the yellow target. Drag it, or type x and y.', [2], 'the target is at x: 120, y: −90. Typing x and y puts a sprite in the exact spot.', 'stage']],
+  [['size', 'Size', 'Type <b>Size 200</b> to make the rocket twice as big. Then type <b>Size 50</b> for half size.', [0, 1], '100 is a sprite\'s normal size. 200 is twice as big and 50 is half.', 'size'],
+    ['turn', 'Direction', 'Type <b>Direction 180</b> to point the rocket down.', [2], '90 faces right, 180 faces down, −90 faces left and 0 faces up.', 'dir'],
+    ['mirror', 'Mirror', 'Click <b>Left/right</b>, then type <b>Direction −90</b>.', [3], 'the Left/right style flips a sprite to face left, instead of turning it upside down.', 'style']],
+];
+
+/** old saves: the quiz was 6 multiple-choice questions (goals 0–5). Now 5 blanks come first, so those move up by 5.
+ *  A finished chapter keeps a finished quiz. */
+export function fixCh2Goals(store, done) {
+  if (store.get('ch2:quizv', 0) === 2) return;
+  const got = store.get('ch2:goals', {}), n = quizGoals(QUIZ).length;
+  if (got[6]) got[6] = got[6].map((k) => k + 5);
+  if (done) got[6] = [...Array(n).keys()];
+  store.set('ch2:goals', got); store.set('ch2:quizv', 2);
+  store.set(`quiz:${CH2_ID}`, {}); // old first-try answers used the old numbers
+}
+
 /** #/scratch/ch2. p: { done: Set, store, finish(id), player() } */
 export function renderChapter2(el, p) {
-  const scenes = [lab(), lab(), lab({ tabs: true }), lab(), lab({ axes: true, target: TARGET }), lab({ axes: true, style: true })];
-  const { sc, tk } = chapterPage(el, p, { id: CH2_ID, num: 2, title: 'Understanding Sprites and Backgrounds', key: 'ch2:goals', steps: CH2_STEPS,
+  fixCh2Goals(p.store, p.done.has(CH2_ID));
+  const labs = [lab(), lab(), lab({ tabs: true }), lab(), lab({ axes: true, target: TARGET }), lab({ axes: true, style: true })];
+  const scenes = labs.map((h, i) => `<div class="ch2-step">${missionTabs(MISSIONS[i].map(([k, t, what]) => [k, t, `<p>${what}</p>`]))}${h}</div>`);
+  const { sc, tk, has } = chapterPage(el, p, { id: CH2_ID, num: 2, title: 'Understanding Sprites and Backgrounds', key: 'ch2:goals', steps: CH2_STEPS,
     learn: LEARN, real: REAL, words: WORDS, scenes, quiz: QUIZ, doneText: 'You can add, rename and delete sprites, change their costumes and sounds, pick backdrops, and place, size and turn a sprite on the stage.' });
+  // the glow shows where to click, only for the open mission, and only until it is done
+  const glow = (scene, k) => { const i = sc.indexOf(scene), m = MISSIONS[i]?.find((x) => x[0] === k); if (m) scene.querySelector('.sl').dataset.glow = m[3].every((g) => has(i, g)) ? '' : m[5]; };
+  const { finish, tabDone, resume } = wireMissions(el, glow);
+  // a mission is done when all its goals are ticked: tick its tab, say what you learned
+  const check = (i) => MISSIONS[i].forEach(([k, , , gs, learnt]) => {
+    if (!gs.every((g) => has(i, g)) || sc[i].querySelector(`[data-mt="${k}"]`).classList.contains('done')) return;
+    finish(sc[i], k, learnt); sfx.right();
+    const open = sc[i].querySelector('[data-mt][aria-selected="true"]'); if (open) glow(sc[i], open.dataset.mt);
+  });
+  const t = (i, g) => { tk(i, g); check(i); };
+  MISSIONS.forEach((ms, i) => { ms.forEach(([k, , , gs]) => gs.every((g) => has(i, g)) && tabDone(sc[i], k)); resume(sc[i]); });
   const w = (i, start, on) => wireLab(sc[i].querySelector('.sl'), start, on);
-  w(0, [['robot', 0, 0]], (ev, how) => { if (ev === 'add') tk(0, how === 'search' ? 0 : how === 'surprise' ? 1 : 2); });
-  w(1, [['robot', -120, 40], ['ball', 0, -60], ['star', 130, 60]], (ev) => { if (ev === 'select') tk(1, 0); if (ev === 'rename') tk(1, 1); if (ev === 'delete') tk(1, 2); });
-  w(2, [['fish', 0, 0]], (ev) => { if (ev === 'costume') tk(2, 0); if (ev === 'color') tk(2, 1); if (ev === 'sound') tk(2, 2); if (ev === 'addsound') tk(2, 3); });
-  w(3, [['robot', -100, -60]], (ev, how, l) => { if (ev !== 'backdrop') return; if (how === 'search') tk(3, 0); if (how === 'surprise') tk(3, 1); if (l.s.bds.length + 1 >= 4) tk(3, 2); });
+  w(0, [['robot', 0, 0]], (ev, how) => { if (ev === 'add') t(0, how === 'search' ? 0 : how === 'surprise' ? 1 : 2); });
+  w(1, [['robot', -120, 40], ['ball', 0, -60], ['star', 130, 60]], (ev) => { if (ev === 'select') t(1, 0); if (ev === 'rename') t(1, 1); if (ev === 'delete') t(1, 2); });
+  w(2, [['fish', 0, 0]], (ev) => { if (ev === 'costume') t(2, 0); if (ev === 'color') t(2, 1); if (ev === 'sound') t(2, 2); if (ev === 'addsound') t(2, 3); });
+  w(3, [['robot', -100, -60]], (ev, how, l) => { if (ev !== 'backdrop') return; if (how === 'search') t(3, 0); if (how === 'surprise') t(3, 1); if (l.s.bds.length + 1 >= 4) t(3, 2); });
   w(4, [['robot', 0, 0]], (ev, f, l) => {
     const s = l.sel();
     if (!s) return;
-    if (ev === 'drag') tk(4, 0);
-    if (s.x === -150 && s.y === 100) tk(4, 1);
-    if (Math.hypot(s.x - TARGET[0], s.y - TARGET[1]) <= 25) { tk(4, 2); l.toast('On target!'); }
+    if (ev === 'drag') t(4, 0);
+    if (s.x === -150 && s.y === 100) t(4, 1);
+    if (Math.hypot(s.x - TARGET[0], s.y - TARGET[1]) <= 25) { t(4, 2); l.toast('On target!'); }
   });
   w(5, [['rocket', 0, 0]], (ev, f, l) => {
     const s = l.sel();
     if (!s || ev !== 'pose') return;
-    if (s.size === 200) tk(5, 0);
-    if (s.size === 50) tk(5, 1);
-    if (s.dir === 180 && l.s.style === 'all') tk(5, 2);
-    if (s.dir === -90 && l.s.style === 'lr') tk(5, 3);
+    if (s.size === 200) t(5, 0);
+    if (s.size === 50) t(5, 1);
+    if (s.dir === 180 && l.s.style === 'all') t(5, 2);
+    if (s.dir === -90 && l.s.style === 'lr') t(5, 3);
   });
   return [];
 }

@@ -105,3 +105,11 @@ console.log('blocks: all checks passed');
   assert.match(c, /for \(int i = 0; i < 3; i\+\+\) \{/);
   assert.match(c, /if \(l == 1 && r == 0\) \{\n    left\(\);/);
 }
+
+// an else holding only another if prints as "} else if", the last else stays a plain else
+{
+  const W = (p, v) => ['write', p, v];
+  const code = toCpp({ setup: [], loop: [['if', ['var', 'd', '=', 0], [W(4, 0)], [['if', ['var', 'd', '<', 5], [W(4, 1)], [W(4, 0)]]]]] });
+  assert.match(code, /if \(d == 0\) \{[\s\S]*\} else if \(d < 5\) \{[\s\S]*\} else \{/);
+  assert.equal((code.match(/\}/g) || []).length, 5); // the chain closes once (+ setup and loop)
+}

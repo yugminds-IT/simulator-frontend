@@ -2,8 +2,9 @@
 // mistakes beginners make (each step hands you a project with the book's bugs to find and fix), reading code carefully,
 // testing step by step, and using say blocks to see what is happening.
 import { CH9_ID, B, sb } from './scratch.js';
+import { sfx } from './sfx.js';
 import { ABBY } from './scratch-ch4.js';
-import { chapterPage, projectBox, wireProject, all, inOrder } from './scratch-chapter.js';
+import { chapterPage, projectBox, wireProject, all, inOrder, quizGoals, missionTabs, wireMissions } from './scratch-chapter.js';
 import { LIB, playSound } from './scratch-sound.js';
 
 const H = (op, arg, body) => ({ op, args: arg == null ? [] : [arg], body });
@@ -14,13 +15,21 @@ const abby = (scripts, start = {}) => ({ key: 'abby', name: 'Abby', costumes: AB
 const MENUS = { backdrop: [], sound: Object.keys(LIB), message: ['message1'] };
 const OPS = ['whenFlag', 'whenKey', 'whenClicked', 'goto', 'move', 'point', 'changeY', 'glide', 'say', 'sayNow', 'costume', 'nextCostume', 'goLayer', 'startSound', 'playUntil', 'setVol', 'wait'];
 
+// A. fill in the blanks (tap the word from the word bank), B. choose the correct answer
 const QUIZ = [
-  { q: 'What is a bug?', opts: ['A mistake in your code that makes the project not work the way you want', 'A sprite that looks like an insect', 'A kind of block'], a: 0, why: 'Every coder makes them; finding and fixing them is part of the fun.' },
-  { q: 'You click the green flag but nothing happens. The script starts with "when space key pressed". What is wrong?', opts: ['The wrong event block', 'The sprite is too small', 'The volume is off'], a: 0, why: 'That script waits for the space key, not the green flag.' },
-  { q: 'How do you make a sprite start in the same place every time?', opts: ['Put "go to x: y:" at the start of the green flag script', 'Drag it there by hand', 'Use a bigger stage'], a: 0, why: 'Always set your sprite\'s starting position with go to x: y:.' },
-  { q: 'The sprite moves up when you press the right arrow. What is the fix?', opts: ['Add "point in direction 90" before move', 'Change the key to up arrow', 'Make the sprite bigger'], a: 0, why: 'It was still pointing up (direction 0).' },
-  { q: 'What is the best way to test a program?', opts: ['Add blocks one by one and test after each one', 'Build everything, then click the green flag once', 'Never test it'], a: 0, why: 'If something breaks, the last block you added is the problem.' },
-  { q: 'How can a say block help you debug?', opts: ['It can show values, and show that a script is running', 'It makes the code faster', 'It deletes bugs'], a: 0, why: 'Say its x position, or "Code started!", to see what is happening.' },
+  { title: 'Fill in the blanks', kind: 'blank', qs: [
+    { q: 'A ___ is a mistake in your code.', a: 'bug' },
+    { q: '___ means finding and fixing bugs.', a: 'Debugging' },
+    { q: 'Add blocks one by one and ___ after each one.', a: 'test' },
+    { q: 'A ___ block can show the x position of a sprite.', a: 'say' },
+    { q: 'A script with the wrong ___ block does not start when you want.', a: 'event' }] },
+  { title: 'Choose the correct answer', kind: 'mcq', qs: [
+    { q: 'What is a bug?', opts: ['A sprite that looks like an insect', 'A kind of block', 'A mistake in your code that makes the project not work the way you want', 'A sound'], a: 2, why: 'Every coder makes them; finding and fixing them is part of the fun.' },
+    { q: 'You click the green flag but nothing happens. The script starts with "when space key pressed". What is wrong?', opts: ['The sprite is too small', 'The wrong event block', 'The volume is off', 'The backdrop'], a: 1, why: 'That script waits for the space key, not the green flag.' },
+    { q: 'How do you make a sprite start in the same place every time?', opts: ['Drag it there by hand', 'Use a bigger stage', 'Hide it', 'Put "go to x: y:" at the start of the green flag script'], a: 3, why: 'Always set your sprite\'s starting position with go to x: y:.' },
+    { q: 'The sprite moves up when you press the right arrow. What is the fix?', opts: ['Change the key to up arrow', 'Add "point in direction 90" before move', 'Make the sprite bigger', 'Add a wait block'], a: 1, why: 'It was still pointing up (direction 0).' },
+    { q: 'What is the best way to test a program?', opts: ['Build everything, then click the green flag once', 'Never test it', 'Add blocks one by one and test after each one', 'Ask a friend'], a: 2, why: 'If something breaks, the last block you added is the problem.' },
+    { q: 'How can a say block help you debug?', opts: ['It can show values, and show that a script is running', 'It makes the code faster', 'It deletes bugs', 'It changes the backdrop'], a: 0, why: 'Say its x position, or "Code started!", to see what is happening.' }] },
 ];
 const QI = 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19z';
 const BUG = 'M8 9h8v7a4 4 0 0 1-8 0zM12 9V6M9 5l1 2M15 5l-1 2M4 12h4M16 12h4M4 17h4.5M15.5 17H20M5 7l3 2M19 7l-3 2';
@@ -31,7 +40,7 @@ export const CH9_STEPS = [
   { name: 'Reading code carefully', hint: 'Read every block like a detective: the right block, the right number, the right choice?', goals: ['Find the tiny number and fix it', 'Fix the dropdown: the up arrow should move Abby up', 'Read it out loud: where is Abby when she says Hello?'], ic: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20' },
   { name: 'Testing step by step', hint: 'Build the walk one test at a time, and run each test', goals: ['Test 1: green flag, move 10 steps', 'Test 2: right arrow, point in direction 90, move 10 steps', 'Test 3: green flag, point in direction 90, move 10 steps, switch costume'], ic: 'M5 12.5l4.5 4.5L19 7' },
   { name: 'Say what is happening', hint: 'Use say blocks to see inside your code', goals: ['Trick 1: say the x position', 'Trick 2: say "Code started!" before a move and "Movement done!" after it', 'Trick 3: say which key was pressed'], ic: 'M4 5h16v10H9l-5 4z' },
-  { name: 'Quiz', hint: 'Get every question right to finish the chapter', goals: QUIZ.map((_, i) => `Question ${i + 1}`), ic: QI },
+  { name: 'Quiz', hint: 'Fill in the blanks, then choose the correct answers', goals: quizGoals(QUIZ), ic: QI },
 ];
 const OUTCOMES = ['What is a bug? Common mistakes beginners make', 'Reading your code carefully', 'Testing your program step by step', 'Using the say block to check what is happening'];
 const LEARN = [
@@ -54,7 +63,7 @@ const LEARN = [
   `<h2>Using the say block to check</h2><p>The say block is your best friend for debugging: it shows what is happening inside your code.</p>
     <ul class="feat"><li><span><b>Trick 1, show values:</b> make the sprite say its x position</span></li><li><span><b>Trick 2, check the code runs:</b> say "Code started!" before a move and "Movement done!" after it</span></li>
     <li><span><b>Trick 3, show what key was pressed:</b> if you press the up arrow and nothing appears, the event block isn't working</span></li></ul>`,
-  `<h2>Quick quiz</h2><p>${QUIZ.length} questions about bugs and debugging. Get them all right to finish the chapter and earn 100 XP.</p>`,
+  `<h2>Quick quiz</h2><p>Fill in the blanks, then choose the correct answers. Get them all right to finish the chapter and earn 100 XP.</p>`,
 ];
 const REAL = [
   'In the real Studio, make a script with the wrong event block on purpose. Click the green flag and see nothing happen, then fix it.',
@@ -68,8 +77,41 @@ const REAL = [
 const WORDS = [['Bug', 'A mistake that makes a project not work the way you want'], ['Debugging', 'Finding and fixing bugs'], ['Test', 'Run your code to see if it does what you wanted'], ['Step by step', 'Add one block, test, then add the next'],
   ['Value', 'A number or word, like the x position'], ['Dropdown', 'The ▾ menu in a block, like the key in "when key pressed"']];
 
+// a step = short missions (two or three). [key, title, what to do, goals it ticks, what you learned, glow]
+const MISSIONS = [
+  [['event', 'Wrong event', 'The script waits for the space key. Make a <b>when green flag clicked</b> script with a <b>move</b> block. Click the green flag.', [0], 'the event block decides what starts a script.', 'pal'],
+    ['place', 'Starting place', 'Make a green flag script that starts with <b>go to x: 0 y: 0</b>, then <b>move</b>. Click the green flag.', [1], 'go to x: y: at the start sets the same starting place every time.', 'pal']],
+  [['costume', 'Costume', 'Make a <b>when space key pressed</b> script with <b>next costume</b>. Press space twice.', [0], 'next costume on a key press changes the costume every time.', 'pal'],
+    ['direction', 'Direction', 'Add <b>point in direction 90</b> before move in the right arrow script. Press the right arrow.', [1], 'point in direction 90 makes the sprite face right.', 'pal']],
+  [['sound', 'Silent sound', 'Abby\'s volume is set to 0. Remove that block or build a new click script with <b>start sound</b>. Click Abby.', [0], 'check the volume when a sound does not play.', 'evkeys'],
+    ['layer', 'Behind the tree', 'Add <b>go to front layer</b> to a green flag script. Click the green flag.', [1], 'go to front layer puts a sprite in front of the others.', 'pal'],
+    ['say', 'Too fast', 'Use <b>say Hello! for 2 seconds</b> in a green flag script. Click the green flag.', [2], 'say for 2 seconds keeps the message on screen.', 'pal']],
+  [['number', 'Tiny number', 'The green flag script moves Abby only 1 step. Use <b>move 10 steps</b> instead. Click the green flag.', [0], 'check the numbers in each block.', 'pal'],
+    ['dropdown', 'Wrong dropdown', 'The script is on the down arrow, but it should move her up. Make a <b>when up arrow key pressed</b> script with <b>change y by 10</b>. Press the up arrow.', [1], 'check the dropdown in each block.', 'keys'],
+    ['read', 'Read it', 'Read the code out loud. Where is Abby when she says Hello? Pick the answer.', [2], 'reading code out loud finds bugs.', 'readq']],
+  [['t1', 'Test 1', 'Make a green flag script with <b>move 10 steps</b>. Click the green flag.', [0], 'test the movement first.', 'pal'],
+    ['t2', 'Test 2', 'Make a right arrow script: <b>point in direction 90</b>, then <b>move 10 steps</b>. Press the right arrow.', [1], 'then test the direction.', 'pal'],
+    ['t3', 'Test 3', 'Make a green flag script: point in direction 90, move 10 steps, then <b>switch costume</b>. Click the green flag.', [2], 'add one block at a time and test after each.', 'pal']],
+  [['x', 'Say the x', 'Make a green flag script with <b>say x position for 2 seconds</b>. Click the green flag.', [0], 'say can show a value.', 'pal'],
+    ['code', 'Is it running?', 'Make a key script: <b>say</b>, <b>move</b>, <b>say</b>. Press that key.', [1], 'say blocks show that your code runs.', 'pal'],
+    ['key', 'Which key?', 'Make a key script with a <b>say</b> block for the up, down or right arrow. Press it.', [2], 'say shows which key was pressed.', 'keys']],
+];
+const MG = (i, k) => MISSIONS[i].find((m) => m[0] === k);
+
+/** old saves: the quiz was 6 multiple-choice questions (goals 0-5). Now 5 blanks come first, so those move up by 5.
+ *  A finished chapter keeps a finished quiz. */
+export function fixCh9Goals(store, done) {
+  if (store.get('ch9:quizv', 0) === 2) return;
+  const got = store.get('ch9:goals', {}), n = quizGoals(QUIZ).length;
+  if (got[6]) got[6] = got[6].map((k) => k + 5);
+  if (done) got[6] = [...Array(n).keys()];
+  store.set('ch9:goals', got); store.set('ch9:quizv', 2);
+  store.set(`quiz:${CH9_ID}`, {}); // old first-try answers used the old numbers
+}
+
 /** #/scratch/ch9. p: { done: Set, store, finish(id), player() } */
 export function renderChapter9(el, p) {
+  fixCh9Goals(p.store, p.done.has(CH9_ID));
   const S = [
     [abby([H('whenKey', 'space', [B('move', 10)])], { x: -150, y: 70 })],
     [abby([H('whenFlag', null, [B('costume', 'abby-c')]), H('whenKey', 'right arrow', [B('move', 10)])], { dir: 0 })],
@@ -80,9 +122,18 @@ export function renderChapter9(el, p) {
   ];
   const READ = `<div class="ch-act ch9-read"><p><b>Read it out loud:</b> "When the green flag is clicked, go to x: −100 y: 50, then say Hello! for 2 seconds."</p><div class="ch9-code">${[['events', 'hat', 'when ⚑ clicked'], ['motion', 's', 'go to x: (-100) y: (50)'], ['looks', 's', 'say (Hello!) for (2) seconds']].map(sb).join('')}</div>
     <p>Where is Abby when she says Hello?</p><div class="sc-opts">${['x: 0, y: 0', 'x: −100, y: 50', 'x: 50, y: −100'].map((o, i) => `<button type="button" data-o="${i}">${o}</button>`).join('')}</div><p class="sc-fb" aria-live="polite"></p></div>`;
-  const scenes = S.map((sp, i) => (i === 3 ? READ : '') + projectBox(sp));
-  const { sc, tk } = chapterPage(el, p, { id: CH9_ID, num: 9, title: 'Review and Debugging Basics', key: 'ch9:goals', steps: CH9_STEPS, learn: LEARN, real: REAL, words: WORDS, scenes, quiz: QUIZ,
+  const scenes = S.map((sp, i) => `<div class="ch3-step ch6-step">${missionTabs(MISSIONS[i].map(([k, t, what]) => [k, t, `<p>${what}</p>`]))}${(i === 3 ? READ : '') + projectBox(sp)}</div>`);
+  const { sc, tk, has } = chapterPage(el, p, { id: CH9_ID, num: 9, title: 'Review and Debugging Basics', key: 'ch9:goals', steps: CH9_STEPS, learn: LEARN, real: REAL, words: WORDS, scenes, quiz: QUIZ,
     doneText: 'You can find and fix bugs: the wrong event, the wrong place, the wrong number or dropdown. You test step by step and use say blocks to see what is happening.' });
+  // the glow shows where to act, only for the open mission and only until it is done
+  const glow = (scene, k) => { const i = sc.indexOf(scene), m = MG(i, k); if (m) scene.querySelector('.ch3-step').dataset.glow = m[3].every((g) => has(i, g)) ? '' : m[5]; };
+  const { finish, tabDone, resume } = wireMissions(el, glow);
+  const check = (i) => MISSIONS[i].forEach(([k, , , gs, learnt]) => {
+    if (!gs.every((g) => has(i, g)) || sc[i].querySelector(`[data-mt="${k}"]`).classList.contains('done')) return;
+    finish(sc[i], k, learnt); sfx.right();
+    const open = sc[i].querySelector('[data-mt][aria-selected="true"]'); if (open) glow(sc[i], open.dataset.mt);
+  });
+  const t = (i, g) => { tk(i, g); check(i); };
   const base = { ops: OPS, menus: MENUS, backdrops: [['blank', BLANK]] };
   const sound = (name, sp) => playSound({ notes: LIB[name] || LIB.Pop }, sp);
   const of = (sp, op, k) => sp.scripts.filter((b) => b.op === op && (k == null || b.args[0] === k)).map((b) => b.body);
@@ -92,8 +143,8 @@ export function renderChapter9(el, p) {
   { const a = S[0][0];
     wire(0, { onDone: (ev, k, n) => {
       if (ev !== 'flag' || !n) return;
-      if (of(a, 'whenFlag').some((b) => all(b).some((x) => x.op === 'move'))) tk(0, 0);
-      if (of(a, 'whenFlag').some((b) => b[0]?.op === 'goto' && +b[0].args[0] === 0 && +b[0].args[1] === 0)) tk(0, 1);
+      if (of(a, 'whenFlag').some((b) => all(b).some((x) => x.op === 'move'))) t(0, 0);
+      if (of(a, 'whenFlag').some((b) => b[0]?.op === 'goto' && +b[0].args[0] === 0 && +b[0].args[1] === 0)) t(0, 1);
     } }); }
 
   // 2 · mistakes 3 and 5
@@ -103,19 +154,19 @@ export function renderChapter9(el, p) {
       onDone: (ev, k, n) => {
         if (ev !== 'key' || !n) return;
         const s = proj.views[0].s;
-        if (k === 'space' && of(a, 'whenKey', 'space').some((b) => all(b).some((x) => x.op === 'nextCostume' || x.op === 'costume')) && ++spaces >= 2) tk(1, 0);
-        if (k === 'right arrow' && before && s.x > before.x && Math.abs(s.y - before.y) < 1) tk(1, 1);
+        if (k === 'space' && of(a, 'whenKey', 'space').some((b) => all(b).some((x) => x.op === 'nextCostume' || x.op === 'costume')) && ++spaces >= 2) t(1, 0);
+        if (k === 'right arrow' && before && s.x > before.x && Math.abs(s.y - before.y) < 1) t(1, 1);
       } }); }
 
   // 3 · mistakes 4, 6 and 7
   { const a = S[2][0];
     const proj = wire(2, {
       backdrops: [['grass', GRASS]],
-      sound: (name, sp) => { if (sp.volume > 0) tk(2, 0); return sound(name, sp); },
+      sound: (name, sp) => { if (sp.volume > 0) t(2, 0); return sound(name, sp); },
       onDone: (ev, k, n) => {
         if (ev !== 'flag' || !n) return;
-        if (proj.order().at(-1) === 0) tk(2, 1);
-        if (of(a, 'whenFlag').some((b) => all(b).some((x) => x.op === 'say' && /hello/i.test(x.args[0]) && +x.args[1] >= 2))) tk(2, 2);
+        if (proj.order().at(-1) === 0) t(2, 1);
+        if (of(a, 'whenFlag').some((b) => all(b).some((x) => x.op === 'say' && /hello/i.test(x.args[0]) && +x.args[1] >= 2))) t(2, 2);
       } }); }
 
   // 4 · reading code carefully: the tiny number, the wrong dropdown, and reading out loud
@@ -124,15 +175,15 @@ export function renderChapter9(el, p) {
       onBefore: () => { before = { ...proj.views[0].s }; },
       onDone: (ev, k, n) => {
         const s = proj.views[0].s;
-        if (ev === 'flag' && n && of(a, 'whenFlag').some((b) => all(b).some((x) => x.op === 'move' && +x.args[0] >= 10)) && s.x - before.x >= 10) tk(3, 0);
-        if (ev === 'key' && k === 'up arrow' && n && s.y > before.y) tk(3, 1);
+        if (ev === 'flag' && n && of(a, 'whenFlag').some((b) => all(b).some((x) => x.op === 'move' && +x.args[0] >= 10)) && s.x - before.x >= 10) t(3, 0);
+        if (ev === 'key' && k === 'up arrow' && n && s.y > before.y) t(3, 1);
       } });
     const box = sc[3].querySelector('.ch9-read'), fb = box.querySelector('.sc-fb');
     box.querySelector('.sc-opts').addEventListener('click', (e) => {
       const b = e.target.closest('[data-o]'); if (!b) return;
-      const right = b.dataset.o === '1'; b.classList.add(right ? 'right' : 'wrong');
+      const right = b.dataset.o === '1'; b.classList.add(right ? 'right' : 'wrong'); (right ? sfx.right : sfx.wrong)();
       fb.textContent = right ? 'Yes! It goes to x: −100 y: 50 first, then says Hello!' : 'Not quite. Read it again from the top.';
-      if (right) tk(3, 2);
+      if (right) t(3, 2);
     }); }
 
   // 5 · testing step by step
@@ -142,18 +193,19 @@ export function renderChapter9(el, p) {
       onDone: (ev, k, n) => {
         if (!n) return;
         const s = proj.views[0].s, moved = Math.hypot(s.x - before.x, s.y - before.y) >= 9;
-        if (ev === 'flag' && moved && of(a, 'whenFlag').some((b) => inOrder(b, [['move', 10]]))) tk(4, 0);
-        if (ev === 'key' && k === 'right arrow' && s.x > before.x && of(a, 'whenKey', 'right arrow').some((b) => inOrder(b, [['point', 90], ['move', 10]]))) tk(4, 1);
-        if (ev === 'flag' && moved && of(a, 'whenFlag').some((b) => inOrder(b, [['point', 90], ['move', 10], ['costume']]))) tk(4, 2);
+        if (ev === 'flag' && moved && of(a, 'whenFlag').some((b) => inOrder(b, [['move', 10]]))) t(4, 0);
+        if (ev === 'key' && k === 'right arrow' && s.x > before.x && of(a, 'whenKey', 'right arrow').some((b) => inOrder(b, [['point', 90], ['move', 10]]))) t(4, 1);
+        if (ev === 'flag' && moved && of(a, 'whenFlag').some((b) => inOrder(b, [['point', 90], ['move', 10], ['costume']]))) t(4, 2);
       } }); }
 
   // 6 · say what is happening
   { const a = S[5][0];
     wire(5, { ops: [...OPS, 'sayXFor'], onFire: (ev, k, n) => {
       if (!n) return;
-      if (ev === 'flag' && of(a, 'whenFlag').some((b) => all(b).some((x) => x.op === 'sayXFor'))) tk(5, 0);
-      if (ev === 'key' && of(a, 'whenKey', k).some((b) => inOrder(b, [['say'], ['move'], ['say']]))) tk(5, 1);
-      if (ev === 'key' && k !== 'space' && of(a, 'whenKey', k).some((b) => all(b).some((x) => /say/.test(x.op)))) tk(5, 2);
+      if (ev === 'flag' && of(a, 'whenFlag').some((b) => all(b).some((x) => x.op === 'sayXFor'))) t(5, 0);
+      if (ev === 'key' && of(a, 'whenKey', k).some((b) => inOrder(b, [['say'], ['move'], ['say']]))) t(5, 1);
+      if (ev === 'key' && k !== 'space' && of(a, 'whenKey', k).some((b) => all(b).some((x) => /say/.test(x.op)))) t(5, 2);
     } }); }
+  MISSIONS.forEach((ms, i) => { ms.forEach(([k, , , gs]) => gs.every((g) => has(i, g)) && tabDone(sc[i], k)); resume(sc[i]); });
   return [];
 }

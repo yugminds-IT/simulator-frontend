@@ -34,4 +34,7 @@ assert.match(rcHint({ role: 'gnd', col: 'd27' }, { role: '5v', col: 'd27' }), /G
 assert.match(rcHint({ role: 'sig', col: 'd25', dir: 'out' }, { role: 'sig', col: 'd19' }), /motor/);
 assert.match(rcHint({ role: 'sig', col: 'd13', dir: 'out' }, { role: 'sig', col: 'd34' }), /input-only/);
 assert.match(rcHint({ role: 'sig', col: 'd26', dir: 'in' }, { role: 'sig', col: 'd25' }), /D26/);
+assert.equal(rcHint({ role: 'mot', col: 'motor_l', at: 1 }, { role: 'mot', col: 'motor_l' }), null); // a motor lead on LEFT MOTOR
+assert.match(rcHint({ role: 'mot', col: 'motor_l', at: 1 }, { role: 'sig', col: 'd4' }), /LEFT MOTOR/); // never on a pin column
+assert.match(rcHint({ role: 'sig', col: 'd4', dir: 'out' }, { role: 'mot', col: 'motor_l' }), /motor header/);
 console.log('ok');

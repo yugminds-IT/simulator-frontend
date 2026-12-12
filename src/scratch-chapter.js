@@ -21,22 +21,26 @@ const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"
 export const stepsDone = (steps, got) => steps.map((s, i) => s.goals.every((_, k) => !!got[i]?.includes(k)));
 
 /** el: the page. p: { done, store, finish(id), player() → { xp, level, into, next } }.
- *  cfg: { id, num, title, key (where the goals are saved), steps: [{ name, hint, goals, ic }] (the quiz last), learn: [html], real: [text | null],
- *         words: [[word, meaning]], scenes: [html] (every step but the quiz), quiz: [{ q, opts, a, why }], doneText, goalsHtml?(i, li) }
+ *  cfg: { id, num, title, book?: { name, home, list } (default: Scratch), studio?: false (no Real Studio toggle), key (where the goals are saved), steps: [{ name, hint, goals, ic }] (the quiz last), learn: [html], real: [text | null],
+ *         words: [[word, meaning, iconPath?]], scenes: [html] (every step but the quiz), quiz: [{ q, opts, a, why }] or sections [{ title, kind: 'blank' | 'mcq', qs }] (see quizSections), doneText, goalsHtml?(i, li) }
  *  → { $, $$, sc (stage scenes), pn (panel panes), tk(step, goal) ticks a goal, has(step, goal) } */
 export function chapterPage(el, p, cfg) {
   const { steps } = cfg, N = steps.length, got = p.store.get(cfg.key, {}), key = `step:${cfg.id}`;
-  const list = scratchList(), next = list[list.findIndex((x) => x.id === cfg.id) + 1];
+  const bk = cfg.book || { name: 'Scratch Coding', home: '#/scratch', list: scratchList() }; // which book: its name, lessons page and chapters (the AI & ML book passes its own)
+  const list = bk.list, next = list[list.findIndex((x) => x.id === cfg.id) + 1];
   const li = (i, from, to) => steps[i].goals.slice(from, to).map((g) => `<li>${esc(g)}</li>`).join('');
-  const goals = (i) => `<h4 class="ch-gh">Your goals <em></em></h4>${cfg.goalsHtml?.(i, li) || `<ol class="ch-check">${li(i)}</ol>`}${cfg.real[i] ? `<div class="ch-real-task"><h4>${icon(IC.window)}In the real Studio</h4><p>${cfg.real[i]}</p><div class="ch-real-acts"><button type="button" class="pill ghost" data-real="1">Show it on the stage</button><a class="pill ghost" href="${STUDIO_URL}" target="_blank" rel="noopener">Open in a new tab</a></div></div>` : ''}${i < N - 1 ? `<button type="button" class="pill amber ch-next" data-move="1">Next: ${esc(steps[i + 1].name)}</button>` : ''}`;
-  const quiz = `<div class="ch-act ch-quiz"><p class="ch-n"></p><h3 class="ch-qq"></h3><div class="sc-opts"></div><p class="sc-fb" aria-live="polite"></p>
-      <button type="button" class="pill amber big ch-fin" hidden>Finish chapter</button></div>
-      <div class="sc-done" hidden><b>Chapter complete!</b><p>${esc(cfg.doneText)}</p>
-        <div class="acts"><a class="pill amber" href="${next ? next.href : '#/scratch'}">${next ? `Next: ${esc(next.title)}` : 'Scratch lessons'}</a><a class="pill ghost" href="#/scratch">Scratch lessons</a></div></div>`;
+  const qGoals = () => { let at = 0; return quizSections(cfg.quiz).map((x, si) => `<section class="ch-qgoal" data-si="${si}"><h3><b>${'ABCDEFGH'[si]}</b>${esc(x.title)}<em></em></h3><ol class="ch-check ch-qrow">${li(N - 1, at, at += x.qs.length)}</ol><p class="ch-qscore"></p></section>`).join(''); };
+  const goals = (i) => `<h4 class="ch-gh">Your goals <em></em></h4>${cfg.goalsHtml?.(i, li) || (i === N - 1 && quizSections(cfg.quiz).length > 1 && qGoals()) || `<ol class="ch-check">${li(i)}</ol>`}${cfg.real[i] ? `<div class="ch-real-task"><h4>${icon(IC.window)}In the real Studio</h4><p>${cfg.real[i]}</p><div class="ch-real-acts"><button type="button" class="pill ghost" data-real="1">Show it on the stage</button><a class="pill ghost" href="${STUDIO_URL}" target="_blank" rel="noopener">Open in a new tab</a></div></div>` : ''}${i < N - 1 ? `<button type="button" class="pill amber ch-next" data-move="1">Next: ${esc(steps[i + 1].name)}</button>` : ''}`;
+  const quiz = `<div class="ch-act ch-quiz"><ol class="ch-qsec"></ol><div class="ch-qbody"><p class="ch-tip"></p><div class="sc-opts ch-bank" hidden></div><p class="ch-n"></p><h3 class="ch-qq"></h3><div class="sc-opts"></div><p class="sc-fb" aria-live="polite"></p>
+      <div class="ch-qend" hidden></div>
+</div></div>
+      <div class="sc-done" hidden><b>Chapter complete!</b><p>${esc(cfg.doneText)}${next ? ` Lesson ${cfg.num + 1} is now unlocked.` : ''}</p>
+        <div class="acts"><button type="button" class="pill ghost" data-retry>Try the quiz again</button><a class="pill amber" href="${bk.home}">See your progress</a>${next ? `<a class="pill ghost" href="${next.href}">Next: ${esc(next.title)}</a>` : ''}</div></div>
+      <div class="sc-done ch-qlock" hidden><b>Quiz locked</b><p></p><div class="acts"><button type="button" class="pill amber" data-go="0">Go to the next Learn step</button></div></div>`;
   el.innerHTML = `<div class="app ch-app">
-  <header class="top"><a class="mark" href="#/scratch" title="Back to the Scratch lessons"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 20a22 22 0 0 1 32 0M14 26a13 13 0 0 1 20 0M20 32a5 5 0 0 1 8 0" /><circle cx="24" cy="38" r="3" /></svg><span>Robo Coders</span></a>
-    <div class="brand"><h1>Scratch Coding <span>Chapter ${cfg.num}</span></h1></div>
-    <nav class="rail" aria-label="Sections"><a class="navbtn" href="#/scratch">${icon(IC.book)}Lessons</a>
+  <header class="top"><a class="mark" href="${bk.home}" title="Back to the lessons"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 20a22 22 0 0 1 32 0M14 26a13 13 0 0 1 20 0M20 32a5 5 0 0 1 8 0" /><circle cx="24" cy="38" r="3" /></svg><span>Robo Coders</span></a>
+    <div class="brand"><h1>${esc(bk.name)} <span>Chapter ${cfg.num}</span></h1></div>
+    <nav class="rail" aria-label="Sections"><a class="navbtn" href="${bk.home}">${icon(IC.book)}Lessons</a>
       <button type="button" class="navbtn" data-rail="learn">${icon(IC.grid)}Learn</button><button type="button" class="navbtn" data-rail="quiz">${icon(IC.quiz)}Quiz</button></nav>
     <div class="status"><span>Steps done</span><div class="bar"><i></i></div><b class="count">0/${N}</b></div>
     <div class="xpc" title="Your player level: every finished lesson earns XP"><span class="xpc-lv"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" /></svg><span class="ch-lvn"></span></span><span class="xpc-n"><span class="ch-xp"></span><i><b class="ch-xpf"></b></i></span></div>
@@ -45,13 +49,14 @@ export function chapterPage(el, p, cfg) {
     <ol class="cards">${steps.map((s, i) => `<li><a href="${location.hash}" data-go="${i}"><i class="nd">${i + 1}</i><span class="ph">${icon(s.ic)}</span><span>${esc(s.name)}</span><span class="done seen" role="img" aria-label="Done" hidden></span></a></li>`).join('')}</ol>
     <div class="cards-nav"><button type="button" class="arrow" data-scroll="-1" aria-label="Previous">${arrow('M15 5l-7 7 7 7')}Previous</button><button type="button" class="arrow" data-scroll="1" aria-label="Next">Next${arrow('M9 5l7 7-7 7')}</button></div></section>
   <main class="stage ch-stage">${[...cfg.scenes, quiz].map((h, i) => `<section class="ch-scene" data-i="${i}" aria-label="${esc(steps[i].name)}">${h}</section>`).join('')}
-    <div class="ch-realbox" hidden><iframe title="RoboCoders Studio" allow="camera; microphone; serial; usb; bluetooth; fullscreen"></iframe></div>
+    <div class="ch-realbox" hidden><div class="ch-realfit"><iframe title="RoboCoders Studio" allow="camera; microphone; serial; usb; bluetooth; fullscreen"></iframe></div></div>
     <p class="hint"></p>
     <div class="viewbar" role="toolbar" aria-label="Steps"><button type="button" data-move="-1" title="Back" aria-label="Back">${arrow('M15 5l-7 7 7 7')}</button><span class="ch-count"></span><button type="button" data-move="1" title="Next step" aria-label="Next step">${arrow('M9 5l7 7-7 7')}</button>
-      <button type="button" class="sep ch-realbtn" data-real="toggle" aria-pressed="false" title="Switch between the practice Studio and the real RoboCoders Studio">${icon(IC.window)}<span>Real Studio</span></button></div></main>
+      <div class="sep ch-mode" role="radiogroup" aria-label="What the stage shows"><i aria-hidden="true"></i><button type="button" role="radio" aria-checked="true" data-real="0">Practice</button><button type="button" role="radio" aria-checked="false" data-real="1">${icon(IC.window)}Real Studio</button></div></div></main>
   <aside class="panel"><section class="card info"><div class="tabs" role="tablist"><button type="button" role="tab" data-pt="learn" aria-selected="true">Learn</button><button type="button" role="tab" data-pt="words" aria-selected="false">Words</button></div>
     <div class="tab-body"><div class="ch-panes">${cfg.learn.map((h, i) => `<div class="ch-pane" data-i="${i}">${h}${goals(i)}</div>`).join('')}</div>
-      <div class="ch-words" hidden><h2>Words to know</h2><dl>${cfg.words.map(([w, d]) => `<dt>${w}</dt><dd>${d}</dd>`).join('')}</dl></div></div></section></aside></div>`;
+      <div class="ch-words" hidden><h2>Words to know</h2>
+        <ul class="ch-wl">${cfg.words.map(([w, d, ic]) => `<li>${ic ? icon(ic) : ''}<b>${w}</b><span>${d}</span></li>`).join('')}</ul></div></div></section></aside></div>`;
   const $ = (s) => el.querySelector(s), $$ = (s) => [...el.querySelectorAll(s)], sc = $$('.ch-scene'), pn = $$('.ch-pane'), stageEl = $('.ch-stage');
 
   // progress: goals tick as you do them, a step is done when all its goals are; saved per student
@@ -62,7 +67,7 @@ export function chapterPage(el, p, cfg) {
     const d = stepsDone(steps, got), n = d.filter(Boolean).length;
     $('.count').textContent = `${n}/${N}`; $('.status .bar i').style.width = `${(n / N) * 100}%`;
     $$('.cards .done').forEach((x, i) => { x.hidden = !d[i]; });
-    pn.forEach((x, i) => { x.querySelector('.ch-gh em').textContent = `${got[i]?.length || 0} / ${steps[i].goals.length}`; x.classList.toggle('ok', d[i]); });
+    pn.forEach((x, i) => { x.querySelector('.ch-gh em').textContent = `${steps[i].goals.filter((_, k) => has(i, k)).length} / ${steps[i].goals.length}`; x.classList.toggle('ok', d[i]); });
   };
   const tk = (i, k) => {
     if (has(i, k)) return;
@@ -73,21 +78,58 @@ export function chapterPage(el, p, cfg) {
   Object.entries(got).forEach(([i, ks]) => ks.forEach((k) => liOf(+i, k)?.classList.add('got')));
 
   // one step at a time: the stage shows its activity, the panel explains it, the strip and the header show where you are
-  let cur = 0, real = false;
+  let cur = 0, real = false, gate = () => {};
+  // the real Studio is drawn at a desktop width (1280px) and scaled down to fill the stage, so it fits with no scrolling
+  const STUDIO_W = 1280, fit = () => {
+    const box = $('.ch-realbox'), inner = $('.ch-realfit'), w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
+    const k = Math.min(1, w / STUDIO_W);
+    Object.assign(inner.style, { width: `${w / k}px`, height: `${h / k}px`, transform: `scale(${k})` });
+  };
+  new ResizeObserver(() => real && fit()).observe(stageEl);
+  // every step fits the stage with no scrolling: first the practice Studio shrinks to the room left, then (last resort) the whole activity
+  // A shrunk piece is also widened by the same amount, so it keeps filling the stage's width (and gets shorter, so it shrinks less).
+  const fitScene = () => {
+    const sc1 = sc[cur]; if (!sc1 || real) return;
+    const win = sc1.querySelector('.st-win'), kids = [...sc1.children];
+    sc1.style.removeProperty('--fit'); [...kids, win].forEach((x) => x && Object.assign(x.style, { zoom: '', width: '', maxWidth: '' }));
+    const fits = () => sc1.scrollHeight <= sc1.clientHeight + 1;
+    if (fits()) return;
+    const inner = (x) => { const c = getComputedStyle(x); return Math.min(1000, x.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)); };
+    const widen = (x, z) => Object.assign(x.style, { width: `${inner(x.parentElement) / z}px`, maxWidth: 'none' });
+    const largest = (set, min) => { // the biggest size from min to 100% that fits (binary search)
+      let lo = min, hi = 1; set(lo); if (!fits()) return false;
+      for (let n = 0; n < 7; n++) { const mid = (lo + hi) / 2; set(mid); if (fits()) lo = mid; else hi = mid; }
+      set(lo); return true;
+    };
+    const setWin = (k) => { win.style.zoom = k; widen(win, k); };
+    if (win && largest(setWin, 0.6)) return; // first only the practice Studio shrinks (to 60% at most)
+    const kw = win ? +win.style.zoom : 1;
+    largest((k) => {
+      sc1.style.setProperty('--fit', k); kids.forEach((x) => x !== win && widen(x, k));
+      if (win) { const z = kids.includes(win) ? kw * k : kw; win.style.zoom = z; widen(win, z); } // a Studio sitting right on the stage shrinks with the rest
+    }, 0.3); // no scrolling, ever: it shrinks as far as it must
+  };
+  const refit = () => setTimeout(fitScene, 30);
+  addEventListener('resize', refit);
+  // re-fit whenever a step's content changes: tabs, feedback, a finished mission's box, new rows (debounced)
+  let fitT; const soon = () => { clearTimeout(fitT); fitT = setTimeout(fitScene, 40); };
+  new MutationObserver(soon).observe(stageEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   const setReal = (on) => { // the stage shows the real Studio (loaded the first time it is asked for) or this step's practice activity
     real = on; const box = $('.ch-realbox'), f = box.querySelector('iframe');
     if (on && !f.src) f.src = STUDIO_URL;
-    box.hidden = !on; stageEl.classList.toggle('real', on); $('.ch-realbtn').setAttribute('aria-pressed', String(on));
-    $('.ch-realbtn span').textContent = on ? 'Practice' : 'Real Studio'; show(cur);
+    box.hidden = !on; stageEl.classList.toggle('real', on);
+    $$('.ch-mode [data-real]').forEach((b) => b.setAttribute('aria-checked', String((b.dataset.real === '1') === on)));
+    if (on) fit(); show(cur); refit();
   };
   const show = (i) => {
-    cur = Math.max(0, Math.min(N - 1, i)); p.store.set(key, cur);
+    cur = Math.max(0, Math.min(N - 1, i)); p.store.set(key, cur); if (cur === N - 1) gate();
+    $('.ch-mode').hidden = cur === N - 1 || cfg.studio === false; // studio: false, a chapter with no Studio work if (cur === N - 1 && real) return setReal(false); // the quiz has no Studio
     sc.forEach((x, k) => { x.hidden = k !== cur; }); pn.forEach((x, k) => { x.hidden = k !== cur; });
     $$('.cards [data-go]').forEach((a, k) => a.setAttribute('aria-current', String(k === cur)));
     $('[data-rail="learn"]').setAttribute('aria-current', String(cur < N - 1)); $('[data-rail="quiz"]').setAttribute('aria-current', String(cur === N - 1));
     $('.hint').textContent = real ? 'The real RoboCoders Studio: try this step here too' : steps[cur].hint; $('.ch-count').textContent = `Step ${cur + 1} of ${N}`;
     $('.viewbar [data-move="-1"]').disabled = cur === 0; $('.viewbar [data-move="1"]').disabled = cur === N - 1;
-    sc[cur].scrollTop = 0; $('.tab-body').scrollTop = 0;
+    sc[cur].scrollTop = 0; $('.tab-body').scrollTop = 0; refit();
     const ol = $('.cards'), c = ol.children[cur]; ol.scrollLeft = c.offsetLeft - ol.offsetLeft - (ol.clientWidth - c.offsetWidth) / 2;
   };
   $('.ch-app').addEventListener('click', (e) => {
@@ -96,7 +138,7 @@ export function chapterPage(el, p, cfg) {
     if (mv) { sfx.move(); show(cur + +mv.dataset.move); }
     if (rail) show(rail.dataset.rail === 'quiz' ? N - 1 : cur < N - 1 ? cur : Math.max(0, stepsDone(steps, got).findIndex((d) => !d)));
     if (scr) $('.cards').scrollBy({ left: +scr.dataset.scroll * 280 });
-    if (rl) setReal(rl.dataset.real === 'toggle' ? !real : true);
+    if (rl && (rl.dataset.real === '1') !== real) { sfx.move(); setReal(rl.dataset.real === '1'); }
     if (tab) { $$('[data-pt]').forEach((b) => b.setAttribute('aria-selected', String(b === tab))); $('.ch-panes').hidden = tab.dataset.pt !== 'learn'; $('.ch-words').hidden = tab.dataset.pt !== 'words'; }
   });
   $('.lx-mute').addEventListener('click', (e) => { const m = !muted(); setMuted(m); e.currentTarget.setAttribute('aria-pressed', String(m)); if (!m) sfx.move(); });
@@ -109,37 +151,128 @@ export function chapterPage(el, p, cfg) {
     stageEl.append(b);
   };
 
-  // the quiz, one question at a time; all right → Finish chapter → +100 XP
-  { const Q = cfg.quiz, qs = N - 1, box = sc[qs].querySelector('.ch-quiz'), opts = box.querySelector('.sc-opts'), fb = box.querySelector('.sc-fb'), fin = box.querySelector('.ch-fin'), doneCard = sc[qs].querySelector('.sc-done');
-    let qi = stepsDone(steps, got)[qs] ? Q.length : 0; // all answered before: straight to Finish
+  // the quiz, section by section, one question at a time. Fill in the blanks: tap the word from the bank at the top.
+  // Every question must be answered right to finish (wrong tries are allowed); the score counts the ones right the first time.
+  { const S = quizSections(cfg.quiz), qs = N - 1, box = sc[qs].querySelector('.ch-quiz'), opts = box.querySelector('.sc-opts:not(.ch-bank)'), bank = box.querySelector('.ch-bank'),
+      fb = box.querySelector('.sc-fb'), end = box.querySelector('.ch-qend'), doneCard = sc[qs].querySelector('.sc-done');
+    const Q = S.flatMap((x, si) => x.qs.map((q) => ({ ...q, si }))), skey = `quiz:${cfg.id}`, first = p.store.get(skey, {}); // question → right the first time?
+    const L = (si) => 'ABCDEFGH'[si], sQ = (si) => Q.map((x, i) => [x, i]).filter(([x]) => x.si === si);
+    const score = (si) => sQ(si).filter(([, i]) => first[i] === true).length;
+    let again = null; const ans = (i) => (again ? again.has(i) : has(qs, i)); // again: the questions answered in a retry
+    const bkey = `quizbest:${cfg.id}`, total = () => S.reduce((t, _, si) => t + score(si), 0);
+    let qi = stepsDone(steps, got)[qs] ? Q.length : Q.findIndex((_, i) => !has(qs, i)); if (qi < 0) qi = Q.length;
+    const head = () => { box.querySelector('.ch-qsec').innerHTML = S.length < 2 ? '' : S.map((x, si) => { const n = sQ(si).filter(([, i]) => ans(i)).length, on = qi < Q.length && Q[qi].si === si;
+      return `<li class="${on ? 'on' : ''}${n === x.qs.length ? ' done' : ''}"><b>${L(si)}</b>${esc(x.title)}<em>${n}/${x.qs.length}</em></li>`; }).join('');
+      pn[qs].querySelectorAll('.ch-qgoal').forEach((g) => { const si = +g.dataset.si, mine = sQ(si), n = mine.filter(([, i]) => ans(i)).length, tried = mine.filter(([, i]) => first[i] !== undefined).length;
+        g.querySelector('em').textContent = `${n}/${mine.length}`; g.classList.toggle('done', n === mine.length); g.classList.toggle('on', qi < Q.length && Q[qi].si === si);
+        g.querySelectorAll('li').forEach((l, k) => { l.classList.toggle('now', mine[k][1] === qi); l.classList.toggle('got', ans(mine[k][1])); });
+        g.querySelector('.ch-qscore').textContent = tried ? `Right first time: ${score(si)} of ${mine.length}` : 'Not started yet'; }); };
+    const tip = box.querySelector('.ch-tip'), say = (t, c = '') => { fb.textContent = t; fb.className = `sc-fb ${c}`; };
+    // the score card: the total and each section's first-time score (shown in the quiz, then in the Chapter complete card)
+    const scoreHtml = () => { const best = p.store.get(bkey, 0); return `<p class="ch-qtot">Your score: ${total()} / ${Q.length}${best > total() ? `<small>Best: ${best} / ${Q.length}</small>` : ''}</p><ul>${S.map((x, si) => `<li><b>${S.length > 1 ? `${L(si)}. ` : ''}${esc(x.title)}</b><span>${score(si)} / ${x.qs.length} right the first time</span></li>`).join('')}</ul>`; };
+    const scored = () => { p.store.set(bkey, Math.max(p.store.get(bkey, 0), total())); doneCard.querySelector('.ch-qend')?.remove(); doneCard.querySelector('.acts').insertAdjacentHTML('beforebegin', `<div class="ch-qend">${scoreHtml()}</div>`); };
+    const clear = () => { bank.hidden = true; bank.innerHTML = opts.innerHTML = tip.textContent = ''; say(''); end.hidden = true; };
     const ask = () => {
-      if (qi >= Q.length) { box.querySelector('.ch-n').textContent = 'All done'; box.querySelector('.ch-qq').textContent = `All ${Q.length} right!`; opts.innerHTML = ''; fb.textContent = 'Finish the chapter to earn your XP.'; fin.hidden = false; return; }
-      const x = Q[qi];
-      box.querySelector('.ch-n').textContent = `Question ${qi + 1} of ${Q.length}`; box.querySelector('.ch-qq').textContent = x.q;
-      opts.innerHTML = x.opts.map((o, oi) => `<button type="button" data-o="${oi}">${esc(o)}</button>`).join(''); fb.textContent = '';
+      head(); clear();
+      if (qi >= Q.length) {
+        const tot = S.reduce((t, _, si) => t + score(si), 0);
+        box.querySelector('.ch-n').textContent = 'All done'; box.querySelector('.ch-qq').textContent = `Your score: ${tot} / ${Q.length}`;
+        end.hidden = false; end.innerHTML = `<ul>${S.map((x, si) => `<li><b>${L(si)}. ${esc(x.title)}</b><span>${score(si)} / ${x.qs.length} right the first time</span></li>`).join('')}</ul>`;
+        say(''); if (again) { again = null; setTimeout(() => { sfx.ok(); scored(); box.hidden = true; doneCard.hidden = false; }, 600); } else if (!p.done.has(cfg.id)) setTimeout(complete, 600); return; // all right: the chapter finishes by itself
+      }
+      const x = Q[qi], sec = S[x.si], n = sQ(x.si).findIndex(([, i]) => i === qi) + 1;
+      box.querySelector('.ch-n').innerHTML = `<span class="ch-dots" aria-hidden="true">${sQ(x.si).map(([, i]) => `<i class="${i === qi ? 'now' : ans(i) ? 'got' : ''}"></i>`).join('')}</span>Question ${n} of ${sec.qs.length}`;
+      tip.textContent = sec.kind === 'blank' ? 'Tap the word that fits the gap' : 'Tap the right answer';
+      if (sec.kind === 'blank') { // the sentence with a gap; the bank holds every answer of the section, used words greyed out
+        box.querySelector('.ch-qq').innerHTML = esc(x.q).replace('___', '<span class="ch-gap" aria-label="blank">&nbsp;</span>');
+        const used = new Set(sQ(x.si).filter(([, i]) => ans(i)).map(([q]) => q.a));
+        bank.hidden = false; bank.innerHTML = `${[...sec.bank || sec.qs.map((q) => q.a)].sort((m, n) => m.localeCompare(n, undefined, { sensitivity: "base" })).map((w) => `<button type="button" data-w="${esc(w)}"${used.has(w) ? ' class="used" disabled' : ''}>${esc(w)}</button>`).join('')}`;
+      } else {
+        box.querySelector('.ch-qq').textContent = x.q;
+        opts.innerHTML = x.opts.map((o, oi) => `<button type="button" data-o="${oi}"><i>${'abcd'[oi]}</i>${esc(o)}</button>`).join('');
+      }
     };
-    opts.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-o]'), x = Q[qi];
-      if (!b || b.disabled || !x) return;
-      const right = +b.dataset.o === x.a;
-      b.classList.add(right ? 'right' : 'wrong'); b.disabled = true;
-      fb.textContent = right ? `Yes! ${x.why}` : 'Not quite. Try another one.';
-      if (!right) return;
-      opts.querySelectorAll('button').forEach((o) => { o.disabled = true; });
-      tk(qs, qi); qi++; setTimeout(ask, 1400);
+    const answer = (b, right) => {
+      const x = Q[qi];
+      if (first[qi] === undefined) { first[qi] = right; p.store.set(skey, first); }
+      (right ? sfx.right : sfx.wrong)();
+      if (!right) { b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong'); if (b.dataset.o) b.disabled = true; else setTimeout(() => b.classList.remove('wrong'), 600); say('Not quite. Try another one.', 'no'); return; }
+      b.classList.add('right'); box.querySelectorAll('.ch-quiz .sc-opts button').forEach((o) => { o.disabled = true; });
+      const gap = box.querySelector('.ch-gap'); if (gap) { gap.textContent = x.a; gap.classList.add('filled'); }
+      say(x.why ? `Yes! ${x.why}` : 'Yes!', 'ok');
+      tk(qs, qi); again?.add(qi); qi++; head();
+      const last = qi < Q.length && Q[qi].si !== x.si; // the end of a section: show its score, then move on
+      if (!last) return setTimeout(ask, 1300);
+      setTimeout(() => { clear(); box.querySelector('.ch-n').textContent = `Section ${L(x.si)} done`; box.querySelector('.ch-qq').textContent = `${score(x.si)} of ${S[x.si].qs.length} right the first time!`;
+        end.hidden = false; end.innerHTML = `<button type="button" class="pill amber" data-qnext>Next: ${L(Q[qi].si)}. ${esc(S[Q[qi].si].title)} →</button>`; sfx.ok?.(); }, 1100);
+    };
+    box.addEventListener('click', (e) => {
+      if (e.target.closest('[data-qnext]')) return ask();
+      const b = e.target.closest('[data-o], [data-w]'), x = Q[qi];
+      if (!b || b.disabled || !x || !box.contains(b)) return;
+      answer(b, b.dataset.w !== undefined ? b.dataset.w === x.a : +b.dataset.o === x.a);
     });
-    fin.addEventListener('click', () => {
+    doneCard.querySelector('[data-retry]').addEventListener('click', () => {
+      again = new Set(); Object.keys(first).forEach((k) => delete first[k]); p.store.set(skey, first); qi = 0;
+      doneCard.hidden = true; box.hidden = false; sfx.move(); ask();
+    });
+    const complete = () => {
       const before = p.player(); p.finish(cfg.id); const after = p.player(), gained = after.xp - before.xp, up = after.level > before.level;
       banner(gained ? `<b>${up ? 'Level up!' : 'Chapter complete'}<em>+${gained} XP</em></b><small>${up ? `Player level ${after.level}` : `${after.next} XP to player level ${after.level + 1}`}</small>`
         : '<b>Chapter complete</b><small>You already earned the XP for this chapter.</small>', up);
       (up ? sfx.levelup : sfx.ok)(); xp();
       const lv = $('.xpc-lv'); lv.classList.remove('pop'); void lv.offsetWidth; lv.classList.add('pop');
-      box.hidden = true; doneCard.hidden = false;
-    });
-    if (p.done.has(cfg.id) && stepsDone(steps, got)[qs]) { box.hidden = true; doneCard.hidden = false; } else ask(); }
+      scored(); box.hidden = true; doneCard.hidden = false;
+    };
+    // Learn first: the quiz opens when every Learn step is done (a finished chapter, or staff previewing, skip this)
+    const lock = sc[qs].querySelector('.ch-qlock');
+    gate = () => {
+      if (!doneCard.hidden) return;
+      const d = stepsDone(steps, got).slice(0, -1), left = p.done.has(cfg.id) || p.staff ? 0 : d.filter((x) => !x).length;
+      lock.hidden = !left; box.hidden = !!left;
+      if (left) { lock.querySelector('p').textContent = `Finish the Learn steps first: ${left} of ${d.length} still to do. Then the quiz opens.`; lock.querySelector('[data-go]').dataset.go = d.indexOf(false); }
+    };
+    if (p.done.has(cfg.id) && stepsDone(steps, got)[qs]) { box.hidden = true; doneCard.hidden = false; head(); if (Object.keys(first).length) scored(); } else ask(); }
 
   xp(); prog(); show(p.store.get(key, 0));
   return { $, $$, sc, pn, tk, has };
+}
+
+/** the quiz as sections: [{ title, kind, qs, bank? }]. A plain list of { q, opts, a, why } is one multiple-choice section.
+ *  kind 'blank': q has ___ where the word goes, a is the word; the word bank shows every a of the section (plus bank: extra words). */
+export const quizSections = (quiz) => (quiz[0]?.qs ? quiz : [{ title: 'Questions', kind: 'mcq', qs: quiz }]);
+/** one goal per question, for a chapter's steps list */
+export const quizGoals = (quiz) => quizSections(quiz).flatMap((x) => x.qs.map((_, i) => `${x.title}: ${i + 1}`));
+
+// --- missions: a step's short tasks as tabs. Finishing one ticks its tab and shows "What you learned" and a Next button ---
+/** list: [[key, title, html]]. Only the first shows at the start */
+export const missionTabs = (list) => `<div class="ch1-mis"><div class="ch1-tabs" role="tablist">${list.map(([k, t], i) => `<button type="button" role="tab" data-mt="${k}" aria-selected="${!i}"><i>${i + 1}</i>${t}</button>`).join('')}</div>
+  ${list.map(([k, , h], i) => `<section class="ch1-pane" data-mp="${k}"${i ? ' hidden' : ''}>${h}</section>`).join('')}</div>`;
+/** clicks on mission tabs in el. onTab(scene, key) after a tab opens. → { finish(scene, key, learnt html), tabDone(scene, key), resume(scene) opens the first unfinished mission } */
+export function wireMissions(el, onTab) {
+  const open = (b, quiet) => {
+    const m = b.closest('.ch1-mis'); if (!quiet) sfx.move();
+    m.querySelectorAll('[data-mt]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    m.querySelectorAll('[data-mp]').forEach((x) => { x.hidden = x.dataset.mp !== b.dataset.mt; });
+    onTab?.(b.closest('.ch-scene'), b.dataset.mt);
+  };
+  el.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-goto]'); if (go) return go.closest('.ch1-mis').querySelector(`[data-mt="${go.dataset.goto}"]`).click();
+    const b = e.target.closest('[data-mt]'); if (b) open(b, hush);
+  });
+  const tabDone = (scene, k) => scene.querySelector(`[data-mt="${k}"]`)?.classList.add('done');
+  const finish = (scene, k, learnt) => {
+    tabDone(scene, k);
+    const all = [...scene.querySelectorAll('[data-mt]')], nx = all[all.findIndex((b) => b.dataset.mt === k) + 1], pane = scene.querySelector(`[data-mp="${k}"]`);
+    pane.querySelector('.ch1-learnt')?.remove();
+    pane.insertAdjacentHTML('beforeend', `<div class="ch1-learnt"><p><b>What you learned:</b> ${learnt}</p>${nx
+      ? `<button type="button" class="pill amber" data-goto="${nx.dataset.mt}">Next: ${esc(nx.textContent.replace(/^\d+/, ''))} →</button>`
+      : '<button type="button" class="pill amber" data-move="1">Next step →</button>'}</div>`);
+  };
+  // a real click, so each step's own tab listeners run too (fresh script, glow), but with no sound
+  let hush = false;
+  const resume = (scene) => { const b = [...scene.querySelectorAll('[data-mt]')]; hush = true; (b.find((x) => !x.classList.contains('done')) || b[0]).click(); hush = false; };
+  return { finish, tabDone, resume };
 }
 
 // --- activities shared by the chapters ---------------------------------------------------------------------
@@ -166,7 +299,7 @@ export const inOrder = (list, pattern) => {
 /** a drag-and-snap editor and stage in root (.sc-play with a stagebox). opts: { menus (costume, backdrop, sound names), stage (stageView opts) }.
  *  onRun(script, sprite) after each green flag run. → { main (the script), view } */
 export function play(root, ops, start, onRun, opts = {}) {
-  const main = structuredClone(start), { elOf } = mountEditor(root, main, { ops, menus: opts.menus }), view = stageView(root.querySelector('.sc-stage'), root.querySelector('.sc-pos'), opts.stage);
+  const main = structuredClone(start); let host, ed; const mount = () => { host?.remove(); host = document.createElement('div'); host.className = 'sc-ed'; root.prepend(host); ed = mountEditor(host, main, { ops, menus: opts.menus }); }; mount(); const elOf = (b) => ed.elOf(b), view = stageView(root.querySelector('.sc-stage'), root.querySelector('.sc-pos'), opts.stage);
   let lit = null;
   root.querySelector('.sc-go').onclick = async () => {
     view.reset();
@@ -176,7 +309,9 @@ export function play(root, ops, start, onRun, opts = {}) {
   };
   root.querySelector('.sc-stop').onclick = view.stop;
   root.querySelector('.sc-home').onclick = view.reset;
-  return { main, view };
+  // a fresh script (the step's own start, or `again`) for a new mission
+  const fresh = (again = start) => { main.splice(0, main.length, ...structuredClone(again)); mount(); view.reset(); };
+  return { main, view, fresh };
 }
 
 /** the block explorer: a list of blocks to click beside a stage. list: [[block drawing, block to run | (sprite) → value for a reporter, what it does]] */
@@ -274,7 +409,7 @@ export function wireProject(root, sprites, opts) {
   };
   addEventListener('keydown', onKey);
   addEventListener('hashchange', () => { removeEventListener('keydown', onKey); stop(); }, { once: true });
-  return { views, fire, setBackdrop, backdrop: () => names[bd], stop, reset, order: () => order,
+  return { views, fire, setBackdrop, backdrop: () => names[bd], stop, reset, edit, order: () => order,
     /** loudness now (0–100): starts "when loudness >" scripts as it rises past their number */
     loudness: (v) => { const was = loud; let n = 0; loud = v; sprites.forEach((p, i) => p.scripts.filter((b) => b.op === 'whenLoud' && v > +b.args[0] && was <= +b.args[0]).forEach((sc) => { n++; start(i, sc); })); if (n) opts.onFire?.('loud', v, n); } };
 }

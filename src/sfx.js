@@ -33,6 +33,8 @@ export const sfx = {
   key: () => play([[2400 + Math.random() * 400, 0, 0.025]], { type: 'triangle', vol: 0.018 }),  // soft keystroke, pitch varies a little
   ok: () => play([[523, 0, 0.1], [784, 0.09, 0.1], [1047, 0.18, 0.1], [1568, 0.27, 0.45]], { type: 'square', vol: 0.035 }), // signed in
   rev: () => play([[98, 0, 0.09], [131, 0.06, 0.09], [175, 0.12, 0.09], [247, 0.18, 0.22]], { type: 'sawtooth', vol: 0.022 }), // motors spin up
+  right: () => play([[784, 0, 0.09], [1175, 0.08, 0.09], [1568, 0.16, 0.22]], { type: 'triangle', vol: 0.08 }), // a quiz answer is right: bright rising ding
+  wrong: () => play([[233, 0, 0.12], [185, 0.11, 0.24]], { type: 'sawtooth', vol: 0.035 }),                 // not quite: soft falling buzz
   ping: () => play([[1760, 0, 0.06]], { type: 'sine', vol: 0.03 }),                                 // searching for signal
   levelup: () => play([[523, 0, 0.1], [659, 0.1, 0.1], [784, 0.2, 0.1], [1047, 0.3, 0.12], [784, 0.44, 0.08], [1047, 0.52, 0.1], [1319, 0.62, 0.1], [1568, 0.74, 0.6]], { type: 'square', vol: 0.035 }), // player level up
 };

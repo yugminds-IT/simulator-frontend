@@ -12,3 +12,13 @@ console.log('levels ok');
 assert.deepEqual(levelLessons(2).map((x) => x.id), ['l2-night-light', 'l2-light-display', 'l2-hand-wave', 'l2-smart-traffic']);
 assert.deepEqual(levelLessons(3).map((x) => x.id), ['l3-pattern', 'l3-manual', 'l3-distance-alarm', 'l3-obstacle', 'l3-line']);
 console.log('levels 1–3 ok');
+
+// every book lesson ends with a quiz (Learn → Quiz → the next lesson unlocks): 3+ questions, the answer is one of the options
+{ const { TE_QUIZ } = await import('./te-quiz.js'), { allLessons } = await import('./levels.js');
+  for (const l of allLessons()) {
+    const Q = TE_QUIZ[l.id];
+    assert.ok(Q?.length >= 3, `${l.id} has a quiz`);
+    Q.forEach((x, i) => assert.ok(x.q && x.why && x.opts.length >= 2 && x.opts[x.a] !== undefined, `${l.id} question ${i + 1}`));
+  }
+  assert.deepEqual(Object.keys(TE_QUIZ).sort(), allLessons().map((l) => l.id).sort(), 'no quiz without a lesson'); }
+console.log('book quizzes ok');

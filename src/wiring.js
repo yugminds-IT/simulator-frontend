@@ -64,6 +64,8 @@ const ROLE = { sig: 'signal', gnd: 'GND', '5v': '+5V' };
 const where = { gnd: 'the middle pin of any column', '5v': 'the outer pin of any column' };
 /** want: { role: 'sig'|'gnd'|'5v', col, dir?: 'in'|'out' }; picked: { role, col }. null when right, else the hint */
 export function rcHint(want, picked) {
+  if (want.role === 'mot') return picked.col === want.col ? null : 'That\'s an ESP32 pin column. A motor needs more current than a pin can give: its leads go on LEFT MOTOR (Motor 1), where the L293D drives it.';
+  if (picked.role === 'mot') return 'That\'s the motor header (LEFT MOTOR). This wire goes on a pin column.';
   const W = want.col.toUpperCase(), C = picked.col.toUpperCase();
   if (want.role === picked.role && (want.role !== 'sig' || want.col === picked.col)) return null;
   if (want.role !== 'sig') return `That's ${picked.role === 'sig' ? `the ${C} signal pin` : ROLE[picked.role]}. ${want.role === '5v' ? 'VCC goes to +5V' : 'GND goes to GND'}: ${where[want.role]}.`;
@@ -73,6 +75,7 @@ export function rcHint(want, picked) {
   return `This lesson's code uses ${W} for that wire. Put it on ${W} so the wiring and the code match.`;
 }
 /** why one ESP32 Board kit jumper goes where it does */
-export const rcWhy = (w) => (w.role === 'gnd' ? 'GND: the module and the board share one ground, so they agree on what 0 V is.'
+export const rcWhy = (w) => (w.role === 'mot' ? 'LEFT MOTOR: the L293D sends the battery\'s current to the motor; D19 and D21 tell it which way.'
+  : w.role === 'gnd' ? 'GND: the module and the board share one ground, so they agree on what 0 V is.'
   : w.role === '5v' ? '+5V powers the module. Every column\'s outer pin carries it.'
   : `${w.col.toUpperCase()} is the pin the program uses for ${w.label}; ${w.dir === 'in' ? 'the board reads it' : 'the board drives it'}.`);

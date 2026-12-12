@@ -31,6 +31,7 @@ export const PARTS = {
   rc_board: { blurb: 'The Robo Coders ESP32 board on its battery box. Two 18650 cells live inside; charge them through the Type-C jack on the side and switch the board on next to it. Every ESP32 pin has its own signal, GND and +5V pins, and an L293D drives two motors.', features: ['ESP32 DevKit (30-pin) in the middle, all 30 pins on 3-pin headers', 'L293D: D19 and D21 steer the left motor, D23 and D22 the right motor', 'Two 18650s + Type-C charger and 5 V booster inside the box, power switch beside the jack', 'Modules and motors connect with jumper wires'] },
   // ESP32 Board kit: common market modules with male pins, joined with jumper wires
   fc51: { blurb: 'Infrared obstacle sensor. The clear IR LED shines forward; when something is in front, the light bounces back into the black photodiode. The LM393 then pulls OUT LOW and the green LED lights.', features: ['Range about 2 to 30 cm, set with the blue trimmer', 'OUT LOW = something in front, HIGH = clear', 'Sees white things far, black things only up close', 'Runs on 3.3 to 5 V; pins VCC, GND, OUT'] },
+  ldr_mod: { blurb: 'Light sensor module. The LDR (light-dependent resistor) on the end changes its resistance with light; the LM393 compares it with the blue trimmer and switches DO: LOW in bright light (the green DO LED lights), HIGH in the dark.', features: ['LDR (GL5528 type): about 8 to 20 kΩ at 10 lux, over 1 MΩ in the dark', 'DO LOW = bright, HIGH = dark; the trimmer sets where dark starts', 'Board 32 × 14 mm with an M3 hole', 'Runs on 3.3 to 5 V; pins VCC, GND, DO'] },
   hcsr04: { blurb: 'Measures distance with sound: TRIG sends a 40 kHz ping and ECHO stays HIGH until the echo comes back.', features: ['About 2 cm to 4 m', 'Distance = echo time × speed of sound ÷ 2', 'Pins: VCC, TRIG, ECHO, GND'] },
   dht11_mod: { blurb: 'Reads air temperature and humidity through the vents in its blue case, and sends both as 40 bits of data over one wire.', features: ['0 to 50 °C (±2 °C), 20 to 90 % humidity (±5 %)', 'One reading per second at most', '10 kΩ pull-up and a power LED on the board', 'Pins on this board: GND, DATA, VCC'] },
   oled_mod: { blurb: 'A 0.96 inch, 128 × 64 pixel OLED screen with an SSD1306 driver. Every pixel makes its own light, so there is no backlight. It talks over I2C: just two signal wires, SDA (data) and SCL (clock).', features: ['128 × 64 pixels; text, numbers and simple drawings', 'I2C address 0x3C (0x3D with the address resistor moved)', 'Runs on 3.3 V or 5 V', 'Pins: GND, VCC, SCL, SDA'] },
@@ -63,7 +64,7 @@ export const PORTS = {
 export const PORT_LABEL = { bat: 'BAT', rgy: 'RGY', ultrasonic: 'ULTRASONIC', i2c: 'I2C', servo: 'SERVO', motor_l1: 'LEFT MOTOR (CN6)', motor_l2: 'LEFT MOTOR (CN19)', motor_r1: 'RIGHT MOTOR (CN7)', motor_r2: 'RIGHT MOTOR (CN8)' };
 // Components strip order for kids: what thinks, what senses (inputs), what acts (outputs), what powers and moves, the robot body.
 // Robo Coders ESP32 board kit (rc_board): the board page and the parts it uses, until it gets lessons
-export const RC_PART_GROUPS = [['Brain', ['rc_board', 'esp32']], ['Cables', ['jumper_ff', 'jumper_mf', 'jumper_mm', 'usb_cable']], ['Input', ['fc51', 'hcsr04', 'dht11_mod']],
+export const RC_PART_GROUPS = [['Brain', ['rc_board', 'esp32']], ['Cables', ['jumper_ff', 'jumper_mf', 'jumper_mm', 'usb_cable']], ['Input', ['fc51', 'ldr_mod', 'hcsr04', 'dht11_mod']],
   ['Output', ['leds', 'buzzer_mod', 'oled_mod', 'servo']], ['Power & motion', ['tt_motor', 'wheel', 'dc_motor']], ['Robot body', ['chassis']]];
 // how each part joins the ESP32 board (its pin columns: signal inner, GND middle, +5V outer)
 export const RC_NOTE = {
@@ -73,6 +74,7 @@ export const RC_NOTE = {
   jumper_mm: 'Not needed for the board itself: for breadboards and female headers.',
   usb_cable: 'Micro-USB into the ESP32 to upload. Then unplug it and slide the switch on to run from the battery.',
   fc51: 'Three jumper wires: VCC → +5V (outer pin), GND → GND (middle pin), OUT → a signal pin (inner pin).',
+  ldr_mod: 'Three jumper wires: VCC → +5V (outer pin), GND → GND (middle pin), DO → a signal pin (inner pin). D34, D35, VP and VN are input-only: good pins for a sensor.',
   hcsr04: 'Four jumper wires: VCC → +5V, GND → GND, TRIG and ECHO → two signal pins.',
   dht11_mod: 'Three jumper wires: VCC → +5V, GND → GND, DATA → a signal pin.',
   oled_mod: 'Four jumper wires: VCC → +5V, GND → GND, SDA and SCL → two signal pins. D21 and D22, the ESP32\'s usual I2C pins, also drive the motors on this board, so pick two others in the code.',
@@ -271,40 +273,127 @@ export const JR_LESSONS = [
 // Pins keep off D19/D21/D22/D23 (they also feed the L293D), RX0/TX0, the strapping pins, and input-only pins for outputs.
 // A module is { id (simulator part), model (3D file), name, pins (connector pin → GPIO, as in PORTS), jumpers }; each wire is
 // one jumper from the module pin anchor_<model>_<pin> to a pin of an rc_board column: sig (inner), gnd (middle), 5v (outer).
-const RW = (pin, label, role, col, dir) => ({ pin, label, role, col, dir });
 const RC_W = (p, v) => ['write', p, v], RC_WAIT = (s) => ['wait', s];
-export const RC_BUILD = [ // the ESP32 Board kit's Build: wire one project at a time
-  { id: 'rc-blink', rcLesson: true, draft: true, cardTitle: 'Blink an LED · draft', thumb: 'leds', heading: 'Blink an LED',
-    lede: 'Two jumper wires and four blocks: the red LED blinks once a second. Draft lesson: check the pins against your kit book.',
-    features: ['Long leg (+) → D13, the inner pin of the D13 column', 'Short leg (−) → GND, the middle pin', 'A digital pin switches between 0 V and 3.3 V'],
-    observation: 'The red LED blinks: half a second on, half a second off.',
-    kit: [{ id: 'led', model: 'leds', name: 'Red LED', glow: 'leds_red', pins: { 3: 13 },
-      jumpers: [RW('red_anode', 'long leg (+)', 'sig', 'd13', 'out'), RW('red_cathode', 'short leg (−)', 'gnd', 'd13')] }],
-    blocks: { setup: [['mode', 13, 'output']], loop: [RC_W(13, 1), RC_WAIT(0.5), RC_W(13, 0), RC_WAIT(0.5)] } },
-  { id: 'rc-parking', rcLesson: true, draft: true, cardTitle: 'Parking sensor · draft', thumb: 'hcsr04', heading: 'Parking sensor',
-    lede: 'The HC-SR04 measures the distance and the buzzer beeps when something is closer than 20 cm. Draft lesson: check the pins against your kit book.',
-    features: ['HC-SR04: TRIG → D27, ECHO → D26, VCC → +5V, GND → GND', 'Buzzer: I/O → D25, VCC → +5V, GND → GND',
-      'Caution: ECHO sends 5 V back into a 3.3 V pin. Many kits wire it straight like this; a resistor divider is safer (TODO: check the kit book)'],
-    observation: 'The distance prints in the serial monitor, and the buzzer beeps while something is closer than 20 cm.',
-    params: [{ key: 'cm', label: 'Object at', min: 2, max: 200, step: 1, unit: 'cm', value: 40 }],
-    kit: [{ id: 'ultrasonic', model: 'hcsr04', name: 'HC-SR04', pins: { 3: 27, 2: 26 },
-      jumpers: [RW('vcc', 'VCC', '5v', 'd27'), RW('gnd', 'GND', 'gnd', 'd27'), RW('trig', 'TRIG', 'sig', 'd27', 'out'), RW('echo', 'ECHO', 'sig', 'd26', 'in')] },
-    { id: 'buzzer', model: 'buzzer_mod', name: 'Buzzer', pins: { 3: 25 },
-      jumpers: [RW('vcc', 'VCC', '5v', 'd25'), RW('gnd', 'GND', 'gnd', 'd25'), RW('io', 'I/P', 'sig', 'd25', 'out')] }],
-    blocks: { setup: [['mode', 27, 'output'], ['mode', 26, 'input'], ['mode', 25, 'output']],
-      loop: [['distance', 27, 26], ['setDist', 'distance', 27, 26], ['if', ['var', 'distance', '<', 20], [RC_W(25, 1), RC_WAIT(0.1), RC_W(25, 0), RC_WAIT(0.1)], [RC_W(25, 0), RC_WAIT(0.3)]]] } },
-  { id: 'rc-weather', rcLesson: true, draft: true, cardTitle: 'Weather screen · draft', thumb: 'dht11_mod', heading: 'Weather screen',
-    lede: 'The DHT11 reads the temperature and the OLED shows it. Draft lesson: check the pins against your kit book.',
-    features: ['DHT11: DATA → D4, VCC → +5V, GND → GND', 'OLED: SDA → D32, SCL → D33, VCC → +5V, GND → GND',
-      'D21 and D22, the usual I2C pins, drive the motors on this board, so the OLED uses D32 and D33'],
-    observation: 'The temperature prints every 2 seconds and the OLED shows a title.',
-    params: [{ key: 't', label: 'Air temperature', min: 0, max: 50, step: 1, unit: '°C', value: 24 }],
-    kit: [{ id: 'dht11', model: 'dht11_mod', name: 'DHT11', pins: { 3: 4 },
-      jumpers: [RW('vcc', 'VCC', '5v', 'd4'), RW('gnd', 'GND', 'gnd', 'd4'), RW('data', 'DATA', 'sig', 'd4', 'in')] },
-    { id: 'oled', model: 'oled_mod', name: 'OLED', pins: { 1: 32, 2: 33 },
-      jumpers: [RW('vcc', 'VCC', '5v', 'd32'), RW('gnd', 'GND', 'gnd', 'd32'), RW('sda', 'SDA', 'sig', 'd32', 'out'), RW('scl', 'SCL', 'sig', 'd33', 'out')] }],
-    blocks: { setup: [], loop: [['temp', 4], ['oled', 'Weather station'], RC_WAIT(2)] } },
+const RW = (pin, label, role, col, dir, color) => ({ pin, label, role, col, dir, color }); // color: the jumper's colour in the book (default: by role)
+// ESP32 Board kit, Level 1: one lesson per book project (no quiz). A lesson opens wired and running; its wiring is its Build (`<id>-build`).
+const YELLOW = 0xe9b81c, BLACK = 0x1c1c1c, RED = 0xd63a1f, BLUE = 0x1f5fd6, ORANGE = 0xf2a33a, PINK = 0xe86fb8;
+const DIST = (n, a, b, c, cond = ['var', 'distance', '<', n]) => ['if', cond, [RC_W(4, a), RC_W(5, b), RC_W(14, c)]]; // red D4, yellow D5, blue D14
+// a motor module's pins are the L293D inputs that steer it (D19, D21 for LEFT MOTOR)
+// a motor lead: soldered to its terminal, a female socket on the LEFT MOTOR pin `at` (1 or 2). Either way round works: swapped, it spins the other way
+const RM = (n, color) => ({ pin: `terminal_${n}`, label: `lead ${n}`, role: 'mot', col: 'motor_l', at: n, color });
+export const RC_LESSONS = [
+  { id: 'rc-blink', rcLesson: true, cardTitle: 'Project 1 · LED blinking', thumb: 'leds', heading: 'Project 1: LED Blinking with ESP32',
+    lede: 'Design a simple LED blinking circuit using the ESP32 and control it through block-based coding. The program turns pin 4 on, waits, turns it off, waits, and repeats for ever.',
+    features: ['Parts: ESP32 board, 1 LED, 2 jumper wires', 'Yellow wire: LED long leg (+) → D4, the signal pin', 'Black wire: LED short leg (−) → GND, the middle pin of the D4 row',
+      '"set digital pin 4 HIGH" turns the LED on, "LOW" turns it off, and "wait" pauses'],
+    observation: 'The LED turns on for 1 second, then off for 1 second, again and again.',
+    know: ['The long leg is + (the anode). It goes to the signal pin, D4', 'The short leg is − (the cathode). It goes to GND',
+      'The rim of the LED has a small flat edge on the − side, so you can tell even if the legs are cut',
+      'Current flows only one way, from + to −. Put the LED in backwards and it stays dark'],
+    pinout: [['D4 · signal (inner pin)', 'LED long leg (+), yellow wire'], ['D4 row · GND (middle pin)', 'LED short leg (−), black wire']],
+    specs: [['Output pin', 'GPIO 4 (D4)'], ['HIGH', '3.3 V: LED on'], ['LOW', '0 V: LED off'], ['On time', '1 s'], ['Off time', '1 s']],
+    kit: [{ id: 'led', model: 'leds', name: 'Yellow LED', keep: 'leds_yellow', pinDir: [1, 0, 0], legs: true, glow: 'leds_yellow', glowHex: 0xffc21a, pins: { 3: 4 },
+      jumpers: [RW('yellow_anode', 'long leg (+)', 'sig', 'd4', 'out', YELLOW), RW('yellow_cathode', 'short leg (−)', 'gnd', 'd4', undefined, BLACK)] }],
+    blocks: { notes: ['Project 1: LED Blinking with ESP32', 'D4: yellow LED (long leg on the D4 signal pin, short leg on GND)'],
+      setup: [['mode', 4, 'output']], loop: [RC_W(4, 1), RC_WAIT(1), RC_W(4, 0), RC_WAIT(1)] } },
+  { id: 'rc-led-motor', rcLesson: true, cardTitle: 'Project 2 · LEDs and motor', thumb: 'tt_motor', heading: 'Project 2: LED and Motor Actions with ESP32',
+    lede: 'Design a circuit that controls two LEDs and a motor through block-based coding. The motor on LEFT MOTOR (Motor 1) turns forwards, stops and turns backwards, and the LEDs show which way: red for forwards, yellow for backwards.',
+    features: ['Parts: ESP32 board, 2 LEDs, a DC motor, jumper wires', 'LED 1 (red): long leg (+) → D2, short leg (−) → GND', 'LED 2 (yellow): long leg (+) → D4, short leg (−) → GND',
+      'Motor: its two leads → the LEFT MOTOR (Motor 1) pins', 'Forwards: D19 HIGH, D21 LOW · Backwards: D19 LOW, D21 HIGH · Stop: both LOW'],
+    observation: 'The motor turns forwards for 2 seconds with the red LED on, stops for 1 second, turns backwards for 2 seconds with the yellow LED on, stops, and repeats.',
+    knowTitle: 'Know your parts',
+    know: ['Each LED: the long leg is + (anode) and goes to its signal pin, the short leg is − (cathode) and goes to GND',
+      'A motor needs far more current than an ESP32 pin can give, so it never goes on a pin column. The L293D chip drives LEFT MOTOR for it',
+      'D19 and D21 steer LEFT MOTOR: one HIGH and one LOW turns it, and swapping them turns it the other way. Both LOW stops it',
+      'Swap the motor\'s two leads and forwards becomes backwards'],
+    pinout: [['D2 · signal (inner pin)', 'LED 1 long leg (+), red wire'], ['D2 row · GND (middle pin)', 'LED 1 short leg (−), black wire'],
+      ['D4 · signal (inner pin)', 'LED 2 long leg (+), yellow wire'], ['D4 row · GND (middle pin)', 'LED 2 short leg (−), black wire'], ['LEFT MOTOR (Motor 1)', 'the motor\'s two leads, red and yellow']],
+    specs: [['LED pins', 'GPIO 2 (D2), GPIO 4 (D4)'], ['Motor driver', 'L293D, LEFT MOTOR (D19, D21)'], ['Forwards', 'D19 HIGH, D21 LOW, red LED on'], ['Backwards', 'D19 LOW, D21 HIGH, yellow LED on'], ['Stop', 'D19 LOW, D21 LOW, LEDs off'], ['Times', '2 s run, 1 s stop']],
+    kit: [{ id: 'led', model: 'leds', name: 'Red LED', keep: 'leds_red', pinDir: [1, 0, 0], legs: true, glow: 'leds_red', glowHex: 0xff3020, pins: { 3: 2 },
+      jumpers: [RW('red_anode', 'long leg (+)', 'sig', 'd2', 'out', RED), RW('red_cathode', 'short leg (−)', 'gnd', 'd2', undefined, BLACK)] },
+    { id: 'led', model: 'leds', name: 'Yellow LED', keep: 'leds_yellow', pinDir: [1, 0, 0], legs: true, glow: 'leds_yellow', glowHex: 0xffc21a, pins: { 3: 4 },
+      jumpers: [RW('yellow_anode', 'long leg (+)', 'sig', 'd4', 'out', YELLOW), RW('yellow_cathode', 'short leg (−)', 'gnd', 'd4', undefined, BLACK)] },
+    { id: 'tt_motor', model: 'tt_motor', name: 'DC motor', motor: 'left', beside: 'motor_l', solder: true, pins: { 1: 19, 2: 21 }, jumpers: [RM(1, RED), RM(2, YELLOW)] }],
+    // one step per direction: [motor IN1 D19, motor IN2 D21, red LED D2, yellow LED D4], then wait
+    blocks: { notes: ['Project 2: LED and Motor Actions with ESP32', 'D2: red LED (forwards)    D4: yellow LED (backwards)', 'D19, D21: L293D inputs for LEFT MOTOR (Motor 1)', '  D19 HIGH, D21 LOW = forwards    D19 LOW, D21 HIGH = backwards    both LOW = stop'],
+      setup: [['mode', 2, 'output'], ['mode', 4, 'output'], ['mode', 19, 'output'], ['mode', 21, 'output']],
+      loop: [...[[1, 0, 1, 0, 2], [0, 0, 0, 0, 1], [0, 1, 0, 1, 2], [0, 0, 0, 0, 1]].flatMap(([a, b, r, y, t]) => [RC_W(19, a), RC_W(21, b), RC_W(2, r), RC_W(4, y), RC_WAIT(t)])] } },
+  { id: 'rc-distance', rcLesson: true, cardTitle: 'Project 3 · Distance meter', thumb: 'hcsr04', heading: 'Project 3: Digital Distance Meter',
+    lede: 'Build a Digital Distance Meter with an HC-SR04 ultrasonic sensor and three LEDs on the ESP32 board. The closer something comes, the further along the LEDs it lights: blue, then yellow, then red.',
+    features: ['Parts: ESP32 board, HC-SR04 ultrasonic sensor, 3 LEDs, jumper wires', 'LEDs: red long leg → D4, yellow → D5, blue → D14; every short leg → GND',
+      'HC-SR04: VCC → +5V, TRIG → D12, ECHO → D13, GND → GND', 'Under 5 cm: red · under 10 cm: yellow · under 15 cm: blue · further: all off'],
+    observation: 'Drag the car or box towards the sensor: blue lights under 15 cm, yellow under 10 cm and red under 5 cm. Further than 15 cm, all three are off.',
+    knowTitle: 'Know your parts',
+    know: ['The HC-SR04\'s T speaker sends a short burst of ultrasound; the R microphone hears the echo bounce back',
+      'TRIG starts a ping; ECHO stays HIGH for as long as the sound takes to go there and back. Distance = that time × the speed of sound ÷ 2',
+      'It needs 4 wires: VCC to +5V and GND to GND power it, TRIG and ECHO go to two signal pins',
+      'Each LED: long leg (+) to its signal pin, short leg (−) to GND'],
+    params: [{ key: 'cm', label: 'Distance', min: 2, max: 40, step: 1, unit: 'cm', value: 8 }],
+    pinout: [['D4 · signal', 'red LED long leg (+), red wire'], ['D5 · signal', 'yellow LED long leg (+), yellow wire'], ['D14 · signal', 'blue LED long leg (+), blue wire'],
+      ['D12 · signal', 'HC-SR04 TRIG, orange wire'], ['D13 · signal', 'HC-SR04 ECHO, pink wire'], ['+5V (outer pin)', 'HC-SR04 VCC, blue wire'], ['GND (middle pins)', 'every LED short leg and HC-SR04 GND, black wires']],
+    specs: [['Sensor', 'HC-SR04, 2 to 400 cm'], ['TRIG / ECHO', 'D12 / D13'], ['Red LED (D4)', 'under 5 cm'], ['Yellow LED (D5)', '5 to 10 cm'], ['Blue LED (D14)', '10 to 15 cm'], ['Reading', 'about 10 times a second']],
+    // the three LEDs in a row on one side, like a meter: red (nearest) by the board, then yellow, then blue; `side: 1` brings blue over from D14's side
+    kit: [{ id: 'led', model: 'leds', name: 'Red LED', keep: 'leds_red', pinDir: [1, 0, 0], legs: true, meaning: 'under 5 cm', glow: 'leds_red', glowHex: 0xff3020, pins: { 3: 4 },
+      jumpers: [RW('red_anode', 'long leg (+)', 'sig', 'd4', 'out', RED), RW('red_cathode', 'short leg (−)', 'gnd', 'd4', undefined, BLACK)] },
+    { id: 'led', model: 'leds', name: 'Yellow LED', keep: 'leds_yellow', pinDir: [1, 0, 0], legs: true, meaning: '5 to 10 cm', glow: 'leds_yellow', glowHex: 0xffc21a, pins: { 3: 5 },
+      jumpers: [RW('yellow_anode', 'long leg (+)', 'sig', 'd5', 'out', YELLOW), RW('yellow_cathode', 'short leg (−)', 'gnd', 'd5', undefined, BLACK)] },
+    { id: 'led', model: 'leds', name: 'Blue LED', keep: 'leds_blue', pinDir: [1, 0, 0], legs: true, side: 1, meaning: '10 to 15 cm', glow: 'leds_blue', glowHex: 0x3a7bff, pins: { 3: 14 },
+      jumpers: [RW('blue_anode', 'long leg (+)', 'sig', 'd14', 'out', BLUE), RW('blue_cathode', 'short leg (−)', 'gnd', 'd14', undefined, BLACK)] },
+    { id: 'hcsr04', model: 'hcsr04', name: 'Ultrasonic sensor', stand: 11, pinDir: [0, 0, 1], sonar: true, pins: { 1: 12, 2: 13 },
+      jumpers: [RW('vcc', 'VCC', '5v', 'd13', undefined, BLUE), RW('trig', 'TRIG', 'sig', 'd12', 'out', ORANGE), RW('echo', 'ECHO', 'sig', 'd13', 'in', PINK), RW('gnd', 'GND', 'gnd', 'd12', undefined, BLACK)] }],
+    // one LED at a time (if … else if …): no echo first, then the nearest band, so exactly one lights
+    blocks: { notes: ['Project 3: Digital Distance Meter', 'HC-SR04: TRIG on D12, ECHO on D13, VCC on +5V, GND on GND', 'LEDs: red D4 (under 5 cm), yellow D5 (under 10 cm), blue D14 (under 15 cm)'],
+      setup: [['mode', 12, 'output'], ['mode', 13, 'input'], ['mode', 4, 'output'], ['mode', 5, 'output'], ['mode', 14, 'output']],
+      loop: [['setDist', 'distance', 12, 13], [...DIST(0, 0, 0, 0, ['var', 'distance', '=', 0]), [[...DIST(5, 1, 0, 0), [[...DIST(10, 0, 1, 0), [[...DIST(15, 0, 0, 1), [RC_W(4, 0), RC_W(5, 0), RC_W(14, 0)]]]]]]]], RC_WAIT(0.1)] } }, // 0 = no echo: nothing in range, all off
+  { id: 'rc-ldr', rcLesson: true, cardTitle: 'Project 4 · Light detector', thumb: 'ldr_mod', heading: 'Project 4: Light Presence Detector',
+    lede: 'Build a light detection system with an LDR (Light Dependent Resistor) sensor module and an LED on the ESP32 board. The LED lights up in the dark and turns off in the light.',
+    features: ['Parts: ESP32 board, LDR sensor module, 1 LED, jumper wires', 'LDR module: DO → D34 (yellow), GND → GND (black), VCC → +5V (red)', 'LED: long leg (+) → D4, short leg (−) → GND',
+      '"if read digital pin IO34 = 1" means "if it is dark" (DO is HIGH in the dark): then the LED on D4 goes HIGH, otherwise LOW',
+      'On the real kit: switch the kit OFF before uploading, unplug the USB cable after uploading, then switch it ON and watch'],
+    observation: 'The LED turns ON in darkness and OFF in light. Switch the desk lamp off, drag it away or turn the room light down to make it dark.',
+    knowTitle: 'Know your parts',
+    know: ['An LDR\'s resistance drops as light gets brighter, and rises in the dark',
+      'The module\'s LM393 comparator turns that into a digital signal on DO: LOW (0) in bright light, HIGH (1) in the dark',
+      'The blue trimmer sets how dark counts as dark; the green DO LED on the module lights in bright light (DO LOW)',
+      'D34 is an input-only pin: perfect for reading a sensor, it can\'t drive an LED',
+      'The LED: long leg (+) to its signal pin, short leg (−) to GND'],
+    params: [{ key: 'light', label: 'Room light', min: 0, max: 100, step: 1, unit: '%', value: 20 }], // + the desk lamp to drag or switch off
+    pinout: [['D34 · signal (inner pin)', 'LDR module DO, yellow wire'], ['D34 row · GND (middle pin)', 'LDR module GND, black wire'], ['D34 row · +5V (outer pin)', 'LDR module VCC, red wire'],
+      ['D4 · signal (inner pin)', 'LED long leg (+), yellow wire'], ['D4 row · GND (middle pin)', 'LED short leg (−), black wire']],
+    specs: [['Sensor', 'LDR module, digital output (DO)'], ['Input pin', 'GPIO 34 (D34), input only'], ['Bright', 'DO reads 0 (LOW): LED off'], ['Dark', 'DO reads 1 (HIGH): LED on'], ['Output pin', 'GPIO 4 (D4)']],
+    kit: [{ id: 'led', model: 'leds', name: 'Yellow LED', keep: 'leds_yellow', pinDir: [1, 0, 0], legs: true, glow: 'leds_yellow', glowHex: 0xffc21a, pins: { 3: 4 },
+      jumpers: [RW('yellow_anode', 'long leg (+)', 'sig', 'd4', 'out', YELLOW), RW('yellow_cathode', 'short leg (−)', 'gnd', 'd4', undefined, BLACK)] },
+    // the market 3-pin LM393 LDR module (ldr_mod): its right-angle pins point along its +x; `near` lays it off its column's edge, pins towards the board
+    { id: 'ldr_mod', model: 'ldr_mod', name: 'LDR sensor', near: true, pinDir: [1, 0, 0], anchor: 'anchor_ldr_mod_ldr', pins: { do: 34 },
+      jumpers: [RW('do', 'DO', 'sig', 'd34', 'in', YELLOW), RW('gnd', 'GND', 'gnd', 'd34', undefined, BLACK), RW('vcc', 'VCC', '5v', 'd34', undefined, RED)] }],
+    // the real module: DO LOW when brighter than the trimmer level, HIGH in the dark (sellers' docs), so "dark" is DO = 1
+    blocks: { notes: ['Project 4: Light Presence Detector', 'LDR module: DO on D34 (0 = bright, 1 = dark), VCC on +5V, GND on GND', 'D4: LED (on in the dark, off in the light)'],
+      setup: [['mode', 34, 'input'], ['mode', 4, 'output']], loop: [['if', ['read', 34, 1], [RC_W(4, 1)], [RC_W(4, 0)]]] } },
+  { id: 'rc-ir', rcLesson: true, cardTitle: 'Project 5 · Motion detector', thumb: 'fc51', heading: 'Project 5: Motion Detection',
+    lede: 'Build a motion detection system with an IR (infrared) sensor module and an LED on the ESP32 board. The LED lights up when something comes close to the sensor.',
+    features: ['Parts: ESP32 board, IR sensor module (FC-51), 1 LED, jumper wires', 'IR sensor: OUT → D34 (yellow), GND → GND (black), VCC → +5V (red)', 'LED: long leg (+) → D4, short leg (−) → GND',
+      '"if read digital pin IO34 = 0" means "if something is in front" (OUT goes LOW when the sensor sees it): then the LED on D4 goes HIGH, otherwise LOW',
+      'On the real kit: switch the kit OFF before uploading, unplug the USB cable after uploading, then switch it ON and watch'],
+    observation: 'The LED turns ON when the IR sensor sees something in front of it and OFF when nothing is there. Drag the hand closer or further, or use the Hand distance slider.',
+    knowTitle: 'Know your parts',
+    know: ['The clear IR LED shines invisible infrared light forward all the time',
+      'When something comes close, the light bounces back into the black photodiode next to it',
+      'The LM393 comparator then pulls OUT LOW (0) and the green obstacle LED on the module lights; with nothing in front OUT stays HIGH (1)',
+      'The blue trimmer sets how far it sees (about 2 to 30 cm); white things are seen from further away than black ones',
+      'D34 is an input-only pin: perfect for reading a sensor, it can\'t drive an LED'],
+    params: [{ key: 'ircm', label: 'Hand distance', min: 1, max: 30, step: 1, unit: 'cm', value: 20 }], // + the hand (or a card) to drag
+    pinout: [['D34 · signal (inner pin)', 'IR sensor OUT, yellow wire'], ['D34 row · GND (middle pin)', 'IR sensor GND, black wire'], ['D34 row · +5V (outer pin)', 'IR sensor VCC, red wire'],
+      ['D4 · signal (inner pin)', 'LED long leg (+), yellow wire'], ['D4 row · GND (middle pin)', 'LED short leg (−), black wire']],
+    specs: [['Sensor', 'FC-51 IR obstacle sensor, digital output (OUT)'], ['Input pin', 'GPIO 34 (D34), input only'], ['Something in front', 'OUT reads 0 (LOW): LED on'], ['Nothing in front', 'OUT reads 1 (HIGH): LED off'], ['Output pin', 'GPIO 4 (D4)']],
+    kit: [{ id: 'led', model: 'leds', name: 'Yellow LED', keep: 'leds_yellow', pinDir: [1, 0, 0], legs: true, glow: 'leds_yellow', glowHex: 0xffc21a, pins: { 3: 4 },
+      jumpers: [RW('yellow_anode', 'long leg (+)', 'sig', 'd4', 'out', YELLOW), RW('yellow_cathode', 'short leg (−)', 'gnd', 'd4', undefined, BLACK)] },
+    // FC-51: right-angle pins along its +x like the LDR module; `near` lays it off its column's edge, pins towards the board, IR LEDs looking away (book p. 130)
+    { id: 'fc51', model: 'fc51', name: 'IR sensor', near: true, pinDir: [1, 0, 0], anchor: 'anchor_fc51_ir_led', pins: { out: 34 },
+      jumpers: [RW('out', 'OUT', 'sig', 'd34', 'in', YELLOW), RW('gnd', 'GND', 'gnd', 'd34', undefined, BLACK), RW('vcc', 'VCC', '5v', 'd34', undefined, RED)] }],
+    // the real FC-51: OUT LOW while it sees something (sellers' docs), so "something in front" is OUT = 0; the book (p. 129) says HIGH
+    blocks: { notes: ['Project 5: Motion Detection', 'IR sensor: OUT on D34 (0 = something in front, 1 = nothing), VCC on +5V, GND on GND', 'D4: LED (on when something is close)'],
+      setup: [['mode', 34, 'input'], ['mode', 4, 'output']], loop: [['if', ['read', 34, 0], [RC_W(4, 1)], [RC_W(4, 0)]]] } },
 ];
-const RC_AT = { sig: (w) => `${w.col.toUpperCase()} (inner pin)`, gnd: () => 'GND (middle pin)', '5v': () => '+5V (outer pin)' };
+const RC_AT = { sig: (w) => `${w.col.toUpperCase()} (inner pin)`, gnd: () => 'GND (middle pin)', '5v': () => '+5V (outer pin)', mot: (w) => `LEFT MOTOR pin ${w.at} (Motor 1)` };
 /** one Steps line per jumper wire, in wiring order */
 export const rcSteps = (l) => [...l.kit.flatMap((m) => m.jumpers.map((w) => `${m.name} ${w.label} → ${RC_AT[w.role](w)}.`)), 'Plug in the USB cable, upload, and press Run to watch it run.'];

@@ -1,6 +1,7 @@
 // Scratch Coding module: no kit needed. The shared parts of the book's chapters (scratch-ch1…5.js): Scratch-style blocks,
 // the block interpreter, the drag-and-snap editor, the 2D stage, and the module page (#/scratch) that lists the chapters.
 import { head } from './levels.js';
+import { lessonStates, renderLessonIndex } from './lesson-index.js';
 import { LIB, playSound, stopAll } from './scratch-sound.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -120,6 +121,7 @@ export const scratchList = () => [{ id: CH1_ID, href: '#/scratch/ch1', title: 'I
   { id: CH6_ID, href: '#/scratch/ch6', title: 'Event Blocks' }, { id: CH7_ID, href: '#/scratch/ch7', title: 'Keyboard-Controlled Movement' },
   { id: CH8_ID, href: '#/scratch/ch8', title: 'Layering, Coordination and Costume Design' }, { id: CH9_ID, href: '#/scratch/ch9', title: 'Review and Debugging Basics' }];
 export const scratchIds = scratchList().map((x) => x.id);
+export const scratchStates = (done, learn) => lessonStates(scratchList(), done, learn); // the book's lessons, one by one (lesson-index.js)
 
 const W = 240, H = 180, STOP = Symbol('stop'); // stage: 480 × 360, (0, 0) in the middle, like Scratch
 const rad = (d) => (d * Math.PI) / 180, r6 = (v) => Math.round(v * 1e6) / 1e6 + 0; // + 0 turns -0 into 0
@@ -359,7 +361,7 @@ export function stageView(el, pos, opts = {}) {
 }
 
 // --- pages ---------------------------------------------------------------------------------------------
-/** #/scratch: the module page. p: { done: Set } */
+/** #/scratch: the book's lessons index. p: { done: Set, learn (see lessonStates), staff: locked lessons open as a preview } */
 export function renderScratchHome(el, p) {
   const art = { [CH1_ID]: [['events', 'hat', 'when ⚑ clicked'], ['motion', 's', 'move (10) steps']], [CH2_ID]: [['looks', 's', 'switch costume to [costume2]'], ['looks', 's', 'switch backdrop to [beach]']], [CH3_ID]: [['motion', 's', 'glide (1) secs to x: (120) y: (0)'], ['motion', 's', 'if on edge, bounce']], [CH4_ID]: [['looks', 's', 'say (Hello!) for (2) seconds'], ['looks', 's', 'next costume']], [CH5_ID]: [['sound', 's', 'start sound [Pop]'], ['sound', 's', 'change volume by (-10)']], [CH6_ID]: [['events', 'hat', 'when [space] key pressed'], ['events', 's', 'broadcast [dance]']], [CH7_ID]: [['events', 'hat', 'when [up arrow] key pressed'], ['motion', 's', 'point in direction (0)']], [CH8_ID]: [['looks', 's', 'go to [front] layer'], ['looks', 's', 'switch costume to [cake-b]']], [CH9_ID]: [['events', 'hat', 'when ⚑ clicked'], ['motion', 's', 'go to x: (0) y: (0)']] };
   const sub = { [CH1_ID]: 'What coding is, blocks vs text, RoboCoders Studio, the block palette and saving projects',
@@ -371,16 +373,7 @@ export function renderScratchHome(el, p) {
     [CH7_ID]: 'Fly with the arrow keys, jump on a key press, and tell the Frog Prince story',
     [CH8_ID]: 'Layers, drawing your own costumes, frame-by-frame animation, and Birthday Wishes',
     [CH9_ID]: 'Find and fix common bugs, read code carefully, test step by step, and debug with say' };
-  const list = scratchList().map((x) => ({ ...x, sub: sub[x.id], art: `<span class="sc-thumb">${art[x.id].map(sb).join('')}</span>` }));
-  const got = list.filter((x) => p.done.has(x.id)).length, next = list.find((x) => !p.done.has(x.id));
-  el.innerHTML = `<div class="hwash sc-page">${head('<a class="pill ghost" href="#/coding">All books</a>')}
-    <section class="bhero hwrap sc-hero"><div class="kc-art sc-art-wrap">${scratchArt()}</div>
-      <div><h1>Scratch Coding</h1><p class="lede">Learn to code with colourful blocks that snap together. No kit needed: everything runs right here in your browser.</p>
-        <dl class="meters"><div><dt>Lessons done</dt><dd>${got} of ${list.length}</dd><span class="m"><i style="width:${(got / list.length) * 100}%"></i></span></div></dl>
-        <div class="acts"><a class="pill amber big" href="${(next || list[0]).href}">${next ? (got ? 'Continue' : 'Start') : 'Review'}: ${esc((next || list[0]).title)}</a></div></div></section>
-    <section class="hwrap bsec" aria-labelledby="sc-ls"><h2 id="sc-ls">Lessons</h2>
-      <ol class="projs">${list.map((x, i) => `<li class="proj"><a class="proj-in" href="${x.href}">${x.art}
-        <span class="proj-txt"><i class="proj-n">Lesson ${i + 1}</i><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span>
-        <span class="proj-st">${p.done.has(x.id) ? 'Done' : 'Start'}</span></a></li>`).join('')}</ol>
-      <p class="sc-more">More lessons are on the way.</p></section></div>`;
+  const list = scratchStates(p.done, p.learn).map((x) => ({ ...x, sub: sub[x.id], art: `<span class="sc-thumb">${art[x.id].map(sb).join('')}</span>` }));
+  renderLessonIndex(el, { head: head('<a class="pill ghost" href="#/coding">All books</a>'), art: scratchArt(), title: 'Scratch Coding', list, staff: p.staff,
+    lede: 'Lessons open one by one: do the Learn steps, pass the quiz, and the next lesson unlocks.' });
 }

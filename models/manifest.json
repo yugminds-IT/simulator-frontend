@@ -1324,6 +1324,46 @@
     "status": "draft"
   },
   {
+    "id": "ldr_mod",
+    "name": "LDR light sensor module",
+    "file": "models/ldr_mod.glb",
+    "source": "models/ldr_mod.blend",
+    "dimensions_mm": {
+      "w": 39.98,
+      "d": 14.0,
+      "h": 9.11,
+      "source": "photo",
+      "ref": "market 3-pin LM393 photoresistor module: board 32 x 14 mm (sellers), layout from a product photo"
+    },
+    "anchors": [
+      "anchor_ldr_mod_hole",
+      "anchor_ldr_mod_ldr",
+      "anchor_ldr_mod_pot",
+      "anchor_ldr_mod_lm393",
+      "anchor_ldr_mod_led_power",
+      "anchor_ldr_mod_led_signal",
+      "anchor_ldr_mod_r_1",
+      "anchor_ldr_mod_r_2",
+      "anchor_ldr_mod_r_3",
+      "anchor_ldr_mod_vcc",
+      "anchor_ldr_mod_gnd",
+      "anchor_ldr_mod_do",
+      "anchor_ldr_mod_header"
+    ],
+    "interface": "digital (DO LOW in bright light, HIGH in the dark)",
+    "voltage": "3.3 to 5 V",
+    "pins": {
+      "anchor_ldr_mod_vcc": "VCC: 3.3 to 5 V",
+      "anchor_ldr_mod_gnd": "GND",
+      "anchor_ldr_mod_do": "DO: LOW when brighter than the trimmer level, HIGH in the dark"
+    },
+    "todo": [
+      "part positions scaled from one product photo (+-0.5 mm); confirm with the kit part",
+      "3362 trimmer, 0805 parts and 5 mm LDR at typical sizes, not measured"
+    ],
+    "status": "draft"
+  },
+  {
     "id": "hcsr04",
     "name": "Ultrasonic sensor (HC-SR04)",
     "file": "models/hcsr04.glb",

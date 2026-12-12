@@ -223,6 +223,18 @@ export const PART_DECALS = {
     line([[-8.6, 4.6], [-6.0, 5.2]]); line([[-8.6, -1.7], [-6.0, -0.6]]); line([[-6.0, 2.4], [-3.0, 1.4], [1.2, 0.4]]); line([[3.6, -1.0], [6.0, -3.0], [8.2, -4.4]]);
     line([[1.9, -3.4], [3.6, -1.0]]); line([[8.2, 4.5], [11.0, 2.54], [12.2, 2.54]]); line([[8.2, -4.4], [11.0, -2.54], [12.2, -2.54]]);
   })],
+  ldr_mod: [decal(0, 0, 32, 14, ({ line, ring, text, rect }) => { // silkscreen of the 3-pin LM393 LDR module, from a product photo (user, 2026-12-12)
+    text('VCC', 10.6, 2.6, 1.1, 0, 700); text('GND', 10.6, 0, 1.1, 0, 700); text('DO', 10.6, -2.6, 1.1, 0, 700);  // the real board prints 地 for GND
+    text('+', -14.4, 4.1, 1.3, 0, 700); text('−', -12.0, -4.2, 1.3, 0, 700); rect(-14.9, 3.1, 3.0, 6.2);       // LDR pads
+    rect(-7.1, 6.3, 7.0, 7.0); rect(-0.9, -0.8, 5.4, 4.4);                                                    // trimmer, LM393
+    rect(4.3, 6.0, 2.6, 1.7); rect(8.3, -4.0, 2.6, 1.7);                                                      // power LED, DO LED
+    rect(-10.8, 4.9, 1.6, 2.6); rect(-8.4, 2.5, 1.6, 2.6); rect(-7.9, -1.6, 2.6, 1.6); rect(-4.9, -4.2, 2.6, 1.6); rect(5.5, -1.6, 2.6, 1.6); // C1 C2 R1 R2 R3
+    ring(6.6, 1.0, 2.1, 0.2); ring(-14.6, 5.7, 0.55, 0.25); ring(-14.6, -5.7, 0.55, 0.25);                     // M3 hole, two small holes
+    line([[-13.4, 1.7], [-10.0, 3.6]]); line([[-13.4, -1.7], [-6.6, -2.4]]); line([[-7.6, 1.2], [-3.6, -0.6], [-0.6, -1.6]]);
+    line([[4.1, -3.0], [6.8, -2.4], [9.6, -4.8]]); line([[5.6, 5.2], [11.4, 2.54], [12.9, 2.54]]); line([[9.6, -4.8], [11.6, -2.54], [12.9, -2.54]]);
+  }), ...[['103', -6.6, -2.4], ['103', -3.6, -5.0], ['102', 6.8, -2.4]].map(([t, x, y]) => decal(x, y, 2.0, 1.25, ({ text }) => text(t, 0, 0, 0.75, 0, 600, 'center', '#d9d9d9'), 1.605 + 0.52)), // 10 kΩ, 10 kΩ, 1 kΩ
+    decal(-3.6, 2.8, 6.6, 6.6, ({ text }) => { text('3362', 0, 2.55, 0.85, 0, 700, 'center', '#cfe0ff'); text('103', 0, -2.55, 0.85, 0, 700, 'center', '#cfe0ff'); }, 1.6 + 4.8 + 0.01), // trimmer top: type and value
+    decal(1.8, -3.0, 4.9, 3.9, ({ text }) => { text('LM393', 0, 0.55, 0.8, 0, 600, 'center', '#b8b8b8'); text('BAK', 0, -0.55, 0.65, 0, 600, 'center', '#b8b8b8'); }, 1.6 + 1.6 + 0.01)],
   buzzer_mod: [decal(0, 0, 32, 13, ({ text, line, ring }) => { // silkscreen from the kit photo (user, 2026-12-06)
     [['GND', 2.54], ['I/P', 0], ['VCC', -2.54]].forEach(([t, y]) => text(t, -12.9, y, 1.25, 0, 700, 'left'));
     text('Made in INDIA', -4.2, -5.0, 1.2, 0, 600); text('BUZZER', 1.7, 0.3, 0.95, -Math.PI / 2, 600);
@@ -302,6 +314,32 @@ export const SENSORS = {
       hole: ['M3 mounting hole', 'A 3 mm hole to screw the module to the robot, facing forward.'],
     },
     decals: PART_DECALS.fc51,
+  },
+  ldr_mod: { // market 3-pin LM393 LDR module: the same LDR physics as `ldr`, its own parts and silkscreen
+    input: 'Light', signal: 'LDR', out: 'DO', warm: 0, low: true, read: ldrVolts,
+    say: (hit) => (hit ? 'bright, the DO LED is on' : 'dark, DO is HIGH'),
+    leds: [0xff3b30, 0x34d058], // power LED red, DO LED green
+    focus: { ldr: ['ldr', 'ldr_cds', 'ldr_comb'] }, anchor: {},
+    alias: { ldr_cds: 'ldr', ldr_comb: 'ldr', ldr_legs: 'ldr', pot_screw: 'pot', lm393_legs: 'lm393', led_power_ends: 'led_power', led_signal_ends: 'led_signal',
+      cap_1_ends: 'cap_1', cap_2_ends: 'cap_2', r_1_ends: 'r_1', r_2_ends: 'r_2', r_3_ends: 'r_3', header_pin_1: 'vcc', header_pin_2: 'gnd', header_pin_3: 'do', hole_1: 'hole', hole_1_bore: 'hole', pcb: 'hole' },
+    part: {
+      ldr: ['LDR · photoresistor (5 mm)', 'A GL5528-type light-dependent resistor: a film of cadmium sulphide between two silver combs. Light frees electrons in the film, so its resistance drops: about 8 to 20 kΩ at 10 lux (a dim room) and over 1 MΩ in the dark. Its legs are bent so it looks out of the end of the board.'],
+      pot: ['Sensitivity trimmer (3362, 10 kΩ)', 'Marked 103 = 10 × 10³ Ω. It sets the light level where DO switches: turn it to make the module switch in brighter or darker light.'],
+      lm393: ['LM393 comparator', 'Two comparators in one SOIC-8 chip; the module uses one. It compares the LDR voltage with the trimmer voltage and pulls DO LOW when the light is brighter than the set level.'],
+      led_power: ['Power LED (red)', 'On whenever VCC has 3.3 to 5 V.'],
+      led_signal: ['DO LED (green)', 'Lights when DO goes LOW, that is in bright light. In the dark it is off.'],
+      cap_1: ['Ceramic capacitor', 'A small capacitor that smooths the voltage, so DO switches cleanly instead of flickering.'],
+      cap_2: ['Ceramic capacitor', 'A small capacitor that smooths the voltage, so DO switches cleanly instead of flickering.'],
+      r_1: ['10 kΩ resistor (103)', 'Marked 103 = 10 × 10³ Ω. It makes a voltage divider with the LDR: more light, lower voltage.'],
+      r_2: ['10 kΩ resistor (103)', 'Marked 103 = 10 kΩ. It pulls DO up to VCC, so DO is HIGH unless the LM393 pulls it LOW.'],
+      r_3: ['1 kΩ resistor (102)', 'Marked 102 = 10 × 10² Ω = 1 kΩ. It limits the current through an LED so the LED doesn\'t burn out.'],
+      header: ['3-pin header (right-angle)', 'VCC, GND and DO from top to bottom. Some boards print 地 (Chinese for ground) instead of GND. Female jumper wires push onto the pins.'],
+      vcc: ['VCC', 'Supply: 3.3 to 5 V. On the ESP32 board: the +5V (outer) pin.'],
+      gnd: ['GND', 'Ground. On the ESP32 board: the middle pin.'],
+      do: ['DO', 'Digital output: LOW when the light is brighter than the trimmer level, HIGH in the dark. Read it with digitalRead().'],
+      hole: ['M3 mounting hole', 'A 3 mm hole to screw the module down.'],
+    },
+    decals: PART_DECALS.ldr_mod,
   },
   ir: {
     input: 'Obstacle distance', unit: 'cm', range: [1, 20, 0.5], start: 20, signal: 'CGQ1', warm: 0, low: true, surface: true,

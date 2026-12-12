@@ -62,6 +62,18 @@ export const getModel = (url) => {
   return cache.get(url);
 };
 const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+// A jumper's female Dupont end (2.54 mm square, 14 mm long) as it really goes on: pushed over a pin or an LED leg along that
+// pin, 6 mm of the pin inside it, the wire leaving its far end. `dir` is the way the pin points (header pins: straight up).
+const SOCK = 14 * MM, INSIDE = 6 * MM, UPV = new THREE.Vector3(0, 1, 0);
+/** a pin's direction in world space: d is a vector in the anchor's own axes ([1, 0, 0] = an LED leg in the leds model) */
+const pinDir = (o, d) => (!d ? null : d.isVector3 ? d.clone().normalize() : new THREE.Vector3(...d).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion())).normalize());
+/** tip: the pin's end (LED leg) or, with base = true, where the socket bottoms out (a header pin's plastic spacer) */
+function dupontOn(tip, dir = UPV, base = false) {
+  const m = new THREE.Mesh(unitBox, DUPONT), open = base ? tip.clone() : tip.clone().addScaledVector(dir, -INSIDE);
+  m.scale.set(2.5 * MM, SOCK, 2.5 * MM); m.quaternion.setFromUnitVectors(UPV, dir);
+  m.position.copy(open).addScaledVector(dir, SOCK / 2); m.castShadow = true; m.raycast = () => {};
+  return { mesh: m, out: open.addScaledVector(dir, SOCK) }; // out: where the wire leaves the socket
+}
 
 const edgeCache = new Map();
 // clear acrylic like the real plates: faces almost see-through with a crisp reflection, cut edges and hole walls lit white
@@ -788,8 +800,11 @@ export function createStage(el) {
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
   let lastHit = null;
   /** a loose cable end to drag: a plug handle above `from`, the cable follows it; let go → onDrop(point at the height of `at`) */
-  function wireDrag(from, at, color, onDrop, dupont = false) { // dupont: a jumper's black 1-pin female end (pressed onto a header pin by seat())
+  function wireDrag(from, at, color, onDrop, dupont = false, fromDir = null, solder = false) { // dupont: a jumper's black 1-pin female end (pressed onto a header pin by seat()); fromDir: the module pin's direction (a jumper's other end already sits on it)
+    const fd = pinDir(from.isVector3 ? null : from, fromDir);
     from = from.isVector3 ? from : wp(from);
+    const fixed = fd && !solder && dupontOn(from, fd); // solder: the lead is soldered onto the module (a motor terminal)
+    if (fixed) { content.add(fixed.mesh); from = fixed.out.clone().addScaledVector(fd, -MM); }
     const up = new THREE.Vector3(0, 1, 0), plane = new THREE.Plane(up, -(at.isVector3 ? at : wp(at)).y), p = new THREE.Vector3();
     const home = from.clone().addScaledVector(up, 16 * MM);
     const handle = new THREE.Mesh(unitBox, dupont ? new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.55, emissive: 0xffb020, emissiveIntensity: 0.35 }) : new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.5, emissive: 0xffb020, emissiveIntensity: 0.4 }));
@@ -802,7 +817,7 @@ export function createStage(el) {
       const end = q.clone().addScaledVector(up, (dupont ? 7 : -3) * MM), mid = from.clone().lerp(end, 0.5);
       mid.y = Math.max(from.y, end.y) + Math.max(10 * MM, from.distanceTo(end) * 0.25);
       if (tube) { content.remove(tube); tube.geometry.dispose(); }
-      tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([from, from.clone().addScaledVector(up, 6 * MM), mid, end], false, 'centripetal'), 48, 0.6 * MM, 6), new THREE.MeshStandardMaterial({ color, roughness: 0.45 }));
+      tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([from, from.clone().addScaledVector(fd || up, 6 * MM), mid, end], false, 'centripetal'), 48, 0.6 * MM, 6), new THREE.MeshStandardMaterial({ color, roughness: 0.45 }));
       tube.raycast = () => {}; content.add(tube);
     };
     const move = (r) => { if (r.intersectPlane(plane, p)) place(p.clone().addScaledVector(up, 8 * MM)); };
@@ -818,7 +833,7 @@ export function createStage(el) {
         await tween(key, 320, (e) => place(a.clone().lerp(over, e)));
         await tween(key, 170, (e) => place(over.clone().lerp(down, e)));
       },
-      dispose() { fx.delete(key); wireEnds.delete(handle); handle.children.forEach((c) => wireEnds.delete(c)); handle.parent?.remove(handle); tube?.parent?.remove(tube); tube?.geometry.dispose(); },
+      dispose() { fx.delete(key); wireEnds.delete(handle); handle.children.forEach((c) => wireEnds.delete(c)); handle.parent?.remove(handle); fixed?.mesh.parent?.remove(fixed.mesh); tube?.parent?.remove(tube); tube?.geometry.dispose(); },
     };
   }
   // --- "Wire it yourself": pick the cable off the desk, push it into the module, carry the other end to the port ---
@@ -926,18 +941,26 @@ export function createStage(el) {
     if (!pins) return null;
     const g = new THREE.Group(), labels = { sig: 'Signal', gnd: 'GND', '5v': '+5V' }, items = [];
     const out = pins['5v'].clone().sub(pins.sig).setY(0).normalize(); // away from the board's middle: the printed pin names stay clear
-    const K = { sig: 0, gnd: 1, '5v': 2 }, step = Math.abs(out.z) > Math.abs(out.x) ? 13 : 25; // in pin order, outward from the column's outer end (wider apart when they line up across the screen)
+    // the labels sit side by side across the screen, in the same left-to-right order as their pins (laid out every frame, so
+    // they never overlap and their lines never cross, however the board is turned), above and just outside the column
+    const center = pins.gnd.clone().addScaledVector(out, 22 * MM).addScaledVector(Y, 14 * MM), GAP = 27 * MM; // 22 mm labels, 5 mm apart
     for (const [role, pin] of Object.entries(pins)) {
-      const at = pins.gnd.clone().addScaledVector(out, (12 + K[role] * step) * MM).addScaledVector(Y, 10 * MM);
       const tag = pill(labels[role]), face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tag.material.map, transparent: true, depthTest: false }));
-      face.scale.set(22 * MM, 9.6 * MM, 1); face.position.copy(at); face.renderOrder = 3; face.name = `rc_pick_${role}`;
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([at.clone().addScaledVector(Y, -4.8 * MM), pin.clone().addScaledVector(Y, 1 * MM)]), new THREE.LineBasicMaterial({ color: 0x0b1b3a, transparent: true, opacity: 0.7 }));
-      line.raycast = () => {};
+      face.scale.set(22 * MM, 9.6 * MM, 1); face.renderOrder = 3; face.name = `rc_pick_${role}`;
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([center, pin.clone().addScaledVector(Y, 1 * MM)]), new THREE.LineBasicMaterial({ color: 0x0b1b3a, transparent: true, opacity: 0.7 }));
+      line.raycast = () => {}; line.frustumCulled = false;
       g.add(face, line);
-      items.push({ role, face, at, shake: 0 });
+      items.push({ role, face, pin, line, at: center.clone(), shake: 0 });
     }
+    const layout = () => {
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), down = new THREE.Vector3(0, -4.8 * MM, 0).applyQuaternion(camera.quaternion);
+      [...items].sort((a, b) => a.pin.clone().project(camera).x - b.pin.clone().project(camera).x)
+        .forEach((it, k) => { it.at.copy(center).addScaledVector(right, (k - 1) * GAP); it.line.geometry.attributes.position.setXYZ(0, ...it.at.clone().add(down).toArray()); it.line.geometry.attributes.position.needsUpdate = true; });
+    };
     content.add(g);
-    frameOn([...Object.values(pins), pins.sig.clone().addScaledVector(out, -20 * MM), ...items.map((it) => it.at.clone().addScaledVector(out, 10 * MM))], new THREE.Vector3(0, 1, 0.42).normalize()); // from nearly overhead: the ESP32 can't hide the printing // close on the column, its printed name and the labels
+    const room = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].map((d) => center.clone().addScaledVector(new THREE.Vector3(...d), 1.6 * GAP)); // the row needs this much space whichever way it ends up
+    frameOn([...Object.values(pins), pins.sig.clone().addScaledVector(out, -20 * MM), ...room], new THREE.Vector3(0, 1, 0.42).normalize()); // from nearly overhead: the ESP32 can't hide the printing
+    layout();
     fx.set('pinPick', () => {
       const now = performance.now();
       let hov = null;
@@ -949,6 +972,7 @@ export function createStage(el) {
         hov = h && items.find((it) => it.face === h.object);
       }
       if (hov) canvas.style.cursor = 'pointer'; else if (canvas.style.cursor === 'pointer') canvas.style.cursor = '';
+      layout();
       for (const it of items) {
         const k = it.shake > now ? (it.shake - now) / 520 : 0;
         it.face.quaternion.copy(camera.quaternion); // always faces you
@@ -1051,16 +1075,59 @@ export function createStage(el) {
       const m = o.isMesh && /^rc_board_hdr_([a-z0-9]+)$/.exec(o.name);
       if (m) for (const [role, q] of Object.entries(rcPins(node, m[1]))) { const dd = Math.hypot(q.x - p.x, q.z - p.z); if (dd < d) { d = dd; best = { col: m[1], role }; } }
     });
+    for (const col of ['motor_l', 'motor_r']) for (const q of Object.values(rcPins(node, col) || {})) { const dd = Math.hypot(q.x - p.x, q.z - p.z); if (dd < d) { d = dd; best = { col, role: 'mot' }; } }
     return best;
   }
   // ESP32 Board kit lessons: modules in a row on the desk in front of the board, then one jumper wire per connection
   async function rcBench(kit, mods) {
     const bb = new THREE.Box3().setFromObject(kit.base), out = [];
+    const at = (name) => kit.base.getObjectByName(name)?.getWorldPosition(new THREE.Vector3());
+    const mid = (bb.min.z + bb.max.z) / 2, rows = { 1: 0, '-1': 0 }, ledX = {}; // parts go on the board side their pins are on (or m.side), one row each
     let x = bb.min.x;
     for (const m of mods) {
       const root = (await getModel(m.url)).clone(true);
-      kit.group.add(root); root.updateMatrixWorld(true);
+      if (m.keep) [...root.getObjectByName(m.model).children].filter((o) => !o.name.includes(m.keep)).forEach((o) => o.removeFromParent()); // one part of a set (one LED from the bag)
+      kit.group.add(root);
+      const hdr = m.beside && at(`anchor_rc_board_${m.beside}`), sig = (m.legs || m.stand || m.near) && m.jumpers.find((w) => w.role === 'sig'), col = sig && at(`anchor_rc_board_hdr_${sig.col}`);
+      const side = m.side || (col && col.z > mid ? 1 : -1), off = (b, mm) => (side > 0 ? bb.max.z + mm * MM - b.min.z : bb.min.z - mm * MM - b.max.z); // past that edge of the board
+      if (hdr) { // a motor: off the board's edge right by its header (LEFT MOTOR), terminals (its back end) towards the board, as in the book
+        root.rotation.y = Math.PI / 2; root.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(root), out2 = Math.sign(hdr.z - (bb.min.z + bb.max.z) / 2) || -1; // the side the header is on
+        root.position.set(hdr.x - (b.min.x + b.max.x) / 2, bb.min.y - b.min.y, out2 < 0 ? bb.min.z - 25 * MM - b.max.z : bb.max.z + 25 * MM - b.min.z);
+        out.push({ ...m, root, wires: {} });
+        continue;
+      }
+      if (col && m.stand) { // the HC-SR04 as it sits on a desk: on its L-bracket just past its own header (D12/D13, the board's right side), facing the switch end (+x), pins down; the obstacle goes past that end
+        root.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ'); root.updateMatrixWorld(true); // model face (+Y) → +x, pins (+Z) → down
+        const b = new THREE.Box3().setFromObject(root);
+        root.position.set(col.x - (b.min.x + b.max.x) / 2, bb.min.y - b.min.y + m.stand * MM, off(b, 15 + 22 * rows[side]++)); // close to its header; the obstacle (centred on the sensor) clears the board's corner
+        root.updateMatrixWorld(true);
+        const pcb = new THREE.Box3().setFromObject(root.getObjectByName(`${m.model}_pcb`)), c = pcb.getCenter(new THREE.Vector3()), w = pcb.max.z - pcb.min.z;
+        const back = pcb.min.x - 6.25 * MM, low = pcb.min.y - bb.min.y, T = 2.5 * MM; // the plate stands 5 mm behind the PCB (clear of its chips)
+        const mat = new THREE.MeshStandardMaterial({ color: 0x24272d, roughness: 0.7 }), slab = (sx, sy, sz, px, py, pz) => {
+          const s = new THREE.Mesh(unitBox, mat); s.scale.set(sx, sy, sz); s.position.set(px, py, pz); s.castShadow = true; s.raycast = () => {}; kit.group.add(s);
+        };
+        slab(T, pcb.max.y - pcb.min.y, w, back, c.y, c.z); // back plate: the PCB's 4 corner holes screw onto it
+        for (const dz of [-1, 1]) slab(T, low, 6 * MM, back, bb.min.y + low / 2, c.z + dz * (w / 2 - 3 * MM)); // two legs; open in the middle, so the wires pass under
+        for (const dz of [-1, 1]) slab(24 * MM, T, 8 * MM, back - 12 * MM, bb.min.y + T / 2, c.z + dz * (w / 2 - 4 * MM)); // two feet on the desk, behind it; the wires run between them
+        out.push({ ...m, root, wires: {}, face: new THREE.Vector3(1, 0, 0) });
+        continue;
+      }
+      if (col && m.near) { // a module (the LDR): off its column's edge of the board, its socket (local +x) turned towards the board
+        root.rotation.y = side * Math.PI / 2; root.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(root);
+        root.position.set(col.x - (b.min.x + b.max.x) / 2, bb.min.y - b.min.y, off(b, 30 + 22 * rows[side]++));
+        out.push({ ...m, root, wires: {} });
+        continue;
+      }
+      root.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(root);
+      if (col) { // an LED: past its column's edge of the board, legs pointing at that column; the next part on that side one row further out
+        ledX[side] ??= col.x - 6 * MM - b.max.x; // LEDs on one side line up, legs level
+        root.position.set(ledX[side], bb.min.y - b.min.y, off(b, 30 + 18 * rows[side]++));
+        out.push({ ...m, root, wires: {} });
+        continue;
+      }
       root.position.set(x - b.min.x, bb.min.y - b.min.y, bb.max.z + 40 * MM - b.min.z);
       x += b.max.x - b.min.x + 25 * MM;
       out.push({ ...m, root, wires: {} });
@@ -1071,19 +1138,40 @@ export function createStage(el) {
   }
   /** one 3-pin rc_board column (local mm, pins along z): middle = GND, the pin nearer the board centre = signal, the other = +5V */
   function rcPins(node, col) {
+    if (/^motor_[lr]$/.test(col)) { const p = (n) => node.getObjectByName(`anchor_rc_board_${col}_pin${n}`); return p(1) && { 1: wp(p(1)), 2: wp(p(2)) }; } // LEFT/RIGHT MOTOR: 2 pins
     const o = node.getObjectByName(`rc_board_hdr_${col}`);
     if (!o) return null;
     const c = new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3()), at = (z) => o.localToWorld(new THREE.Vector3(0, 2, z));
     const a = at(-2.54), b = at(2.54), aIn = a.distanceTo(c) < b.distanceTo(c);
     return { sig: aIn ? a : b, gnd: at(0), '5v': aIn ? b : a };
   }
-  /** a jumper wire: a 1-pin Dupont housing on each male pin and a soft arc between; grow(k) draws it 0…1 */
-  function jumper(a, b, color) {
+  /** invisible click boxes along an LED's legs: list [{ name, tip (leg-end anchor), dir (pinDir), len (mm) }]; clicks arrive as 'part' events named `name` */
+  function legTargets(list) {
+    const g = new THREE.Group();
+    for (const { name, tip, dir, len } of list) {
+      const d = pinDir(tip, dir), holder = new THREE.Group(), box = new THREE.Mesh(unitBox, hitMat);
+      holder.name = name; box.quaternion.setFromUnitVectors(UPV, d);
+      box.scale.set(2.4 * MM, len * MM, 2.4 * MM); // 2.4 mm across every way (the legs are 2.54 mm apart, so the two never overlap), along the leg
+      box.position.copy(wp(tip)).addScaledVector(d, -len * MM / 2);
+      holder.add(box); g.add(holder);
+    }
+    content.add(g);
+    return { dispose: () => g.parent?.remove(g) };
+  }
+  /** a female–female jumper: a Dupont socket over each pin and a soft arc between; grow(k) draws it 0…1.
+   *  a: the module pin (its anchor), aDir: the way that pin points (default up); b: a board header pin (up, socket down on the spacer) */
+  function jumper(a, b, color, aDir = null, solder = false) { // solder: a's end is soldered on (a motor terminal), no socket there
+    const da = pinDir(a.isVector3 ? null : a, aDir) || UPV;
     [a, b] = [a, b].map((v) => (v.isVector3 ? v : wp(v))); // a pin position or its anchor
-    const up = new THREE.Vector3(0, 1, 0), top = (v) => v.clone().addScaledVector(up, 12 * MM), lift = Math.max(16 * MM, a.distanceTo(b) * 0.3);
-    const curve = new THREE.CatmullRomCurve3([top(a), top(a).addScaledVector(up, lift * 0.6), top(a).lerp(top(b), 0.5).addScaledVector(up, lift), top(b).addScaledVector(up, lift * 0.6), top(b)], false, 'centripetal');
+    const up = UPV, lift = Math.max(16 * MM, a.distanceTo(b) * 0.3);
+    const sa = solder ? { mesh: null, out: a.clone().addScaledVector(da, MM) } : aDir ? dupontOn(a, da) : dupontOn(a.clone().addScaledVector(up, -MM), up, true), sb = dupontOn(b.clone().addScaledVector(up, -MM), up, true);
+    const A = sa.out.clone().addScaledVector(da, -MM), B = sb.out.clone().addScaledVector(up, -MM); // the wire starts just inside each socket
+    const toB = B.clone().sub(A).setY(0).normalize();
+    const leave = aDir && da.y < -0.5 ? [A.clone().addScaledVector(da, 1.5 * MM), A.clone().addScaledVector(da, 2 * MM).addScaledVector(toB, 10 * MM)] // a pin pointing down (the HC-SR04): out of the socket, then low along the desk towards the board
+      : aDir ? [A.clone().addScaledVector(da, 5 * MM), A.clone().addScaledVector(da, lift * 0.5).addScaledVector(up, lift * 0.5)] : [A.clone().addScaledVector(up, lift * 0.6)]; // out along the leg, then up
+    const curve = new THREE.CatmullRomCurve3([A, ...leave, A.clone().lerp(B, 0.5).addScaledVector(up, lift), B.clone().addScaledVector(up, lift * 0.6), B], false, 'centripetal');
     const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.6 * MM, 6), new THREE.MeshStandardMaterial({ color, roughness: 0.45 }));
-    const ends = [a, b].map((v) => { const m = new THREE.Mesh(unitBox, DUPONT); m.scale.set(2.5 * MM, 14 * MM, 2.5 * MM); m.position.copy(v).addScaledVector(up, 6 * MM); m.castShadow = true; m.raycast = () => {}; return m; });
+    const ends = [sa.mesh, sb.mesh].filter(Boolean);
     tube.castShadow = true; tube.raycast = () => {};
     content.add(tube, ...ends);
     const n = tube.geometry.index.count;
@@ -1314,7 +1402,7 @@ export function createStage(el) {
   })();
   resize();
 
-  return { rcBench, rcPins, jumper, wireDrag, nearestAnchor, rcNearest, hitPoint: () => lastHit, load, loadKit, view, setCallouts, setCalloutText, highlight, showTip, glow, press, vibrate, rotate, spin, drive, setFence: (f) => { fence = f; }, settleCar: () => advanceCar(performance.now()), carPose: poseOf, leash: (ms) => { advanceCar(performance.now()); leash = ms ? performance.now() + ms : 0; }, /* bring the car's pose up to now, for a sensor read */ pulse, find, mountWheels,
+  return { legTargets, lookAt: (objs) => frameOn(objs, new THREE.Vector3(0, 1, 0.35).normalize()), rcBench, rcPins, jumper, wireDrag, nearestAnchor, rcNearest, hitPoint: () => lastHit, load, loadKit, view, setCallouts, setCalloutText, highlight, showTip, glow, press, vibrate, rotate, spin, drive, setFence: (f) => { fence = f; }, settleCar: () => advanceCar(performance.now()), carPose: poseOf, leash: (ms) => { advanceCar(performance.now()); leash = ms ? performance.now() + ms : 0; }, /* bring the car's pose up to now, for a sensor read */ pulse, find, mountWheels,
     cableTray, looseCable, pinPicker, goHome: () => home && fly(home.target, home.pos, 800 * RM), focus, decals, usbCable, hitAreas, move, layoutTags, wet, oled, refit: (fit) => frame(fit), setHome: (t, p) => { home = { target: new THREE.Vector3(...t), pos: new THREE.Vector3(...p) }; controls.minDistance = Math.min(controls.minDistance, home.pos.distanceTo(home.target) * 0.3); view('reset'); }, // a home view of the caller's choosing (the drive arena: close on the car)
     // raw access for the build guide
     show: (obj, fit = 1.1) => setContent(obj, fit), tick: (k, f) => fx.set(k, f), untick: (k) => fx.delete(k), look: (t, p, ms) => fly(t, p, ms),

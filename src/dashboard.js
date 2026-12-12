@@ -1,23 +1,44 @@
 // Staff dashboards. #/admin…: YugMinds admins (every school). #/teach: teachers (own sections) and school admins (whole school).
-// The signature piece is the shelf: one spine per book, filled by the share of students who hold it. Click a spine to give
-// (or take back) that book for the whole section.
-import { api, esc, session } from './access.js';
+// The signature piece is the shelf: one spine per book, filled by the share of students who hold it. Admins push books to
+// schools / grades / sections (admin-access.js); teachers and school admins see only what was pushed to them and can switch a
+// book off (or back on) for a whole section or one student.
+import { api, esc, session, signOut } from './access.js';
+import { COLOR, SHORT, ago, ask, grantList, renderPush, targetName, toast } from './admin-access.js';
 import { levelLessons, levelParts } from './levels.js';
 import { JR_LESSONS } from './kit.js';
 import { scratchIds } from './scratch.js';
 
-const COLOR = { l1: '#1f78dc', l2: '#3a2c72', l3: '#5e2449', jr: '#1b9a47', scratch: '#e8780f' }; // printed covers; Jr. green, Scratch orange
-const SHORT = { l1: 'Level 1', l2: 'Level 2', l3: 'Level 3', jr: 'Jr. Explorer', scratch: 'Scratch' };
-const PREVIEW = { l1: '#/level/1', l2: '#/level/2', l3: '#/level/3', jr: '#/jr/lesson/jr-meet', scratch: '#/scratch' };
+const PREVIEW = { l1: '#/level/1', l2: '#/level/2', l3: '#/level/3', jr: '#/jr/lesson/jr-meet', scratch: '#/scratch', r1: '#/rc/part/rc_board' };
 const MARK = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 20a22 22 0 0 1 32 0M14 26a13 13 0 0 1 20 0M20 32a5 5 0 0 1 8 0"/><circle cx="24" cy="38" r="3"/></svg>';
-const head = (back = '') => `<header class="hhead hwrap"><a class="hmark" href="#/" aria-label="Robo Coders home">${MARK}<span>Robo Coders</span></a>${back}</header>`;
-const plural = (n, w) => `${n.toLocaleString('en-IN')} ${w}${n === 1 ? '' : 's'}`;
-const ago = (t) => {
-  const s = (new Date(t) - Date.now()) / 1000, f = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-  for (const [u, n] of [['day', 86400], ['hour', 3600], ['minute', 60]]) if (Math.abs(s) >= n) return f.format(Math.round(s / n), u);
-  return 'just now';
+const IC = { // 24px line icons for the side navigation
+  overview: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', access: 'M4 4h4v16H4zM10 4h4v16h-4zM15.5 5l3.5-1 3.5 15-3.5 1z',
+  schools: 'M3 10l9-6 9 6M5 10v10h14V10M10 20v-5h4v5', progress: 'M5 20v-8M11 20V5M17 20v-5M3 20h18', signin: 'M14 4h5v16h-5M10 8l4 4-4 4M14 12H3',
+  classes: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 11a3 3 0 1 0 0-6M21 20a6 6 0 0 0-4-5.6',
+  preview: 'M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z', lab: 'M7 4.5v15l13-7.5z',
 };
-const books = () => session().catalog;
+const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
+const ROLE_NAME = { teacher: 'Teacher', school_admin: 'School admin', admin: 'Admin' };
+
+/**
+ * The dashboard frame: navy side navigation (top bar on phones) and a page header with one main action.
+ * nav: [{ href, icon, label, cur }]. lede and action are HTML. Returns the page body.
+ */
+function shell(el, { nav, title, lede = '', action = '', crumb = '' }) {
+  const me = session().user;
+  el.innerHTML = `<div class="dsh">
+    <aside class="dsh-side"><a class="dsh-brand" href="#/" aria-label="Robo Coders home">${MARK}<span>Robo Coders</span></a>
+      <nav class="dsh-nav" aria-label="Dashboard">${nav.map((n) => `<a href="${n.href}"${n.cur ? ' aria-current="page"' : ''}>${icon(n.icon)}<span>${n.label}</span></a>`).join('')}</nav>
+      <div class="dsh-me"><span><b>${esc(me.name)}</b><small>${ROLE_NAME[me.role] ?? ''}</small></span>
+        <a class="dsh-lab" href="#/">${icon('lab')}<span>Open the lab</span></a><button type="button" class="dsh-out">Sign out</button></div></aside>
+    <main class="dsh-main dash"><header class="dsh-head"><div>${crumb ? `<a class="dsh-crumb" href="${crumb[0]}">${esc(crumb[1])}</a>` : ''}<h1>${esc(title)}</h1>${lede ? `<p class="dsh-lede">${lede}</p>` : ''}</div>${action}</header>
+      <div class="dsh-body"></div></main></div>`;
+  el.querySelector('.dsh-out').addEventListener('click', signOut);
+  return el.querySelector('.dsh-body');
+}
+const plural = (n, w) => `${n.toLocaleString('en-IN')} ${w}${n === 1 ? '' : 's'}`;
+const isAdmin = () => session().user.role === 'admin';
+/** Books that exist today and this account can open (admins: all of them). */
+const books = () => session().catalog.filter((b) => !b.soon && session().books.has(b.id));
 
 /** One spine. have/total → fill height. attrs makes it a button (section shelves) or a plain figure (overview). */
 function spine(b, have, total, attrs = '') {
@@ -28,7 +49,7 @@ function spine(b, have, total, attrs = '') {
 }
 
 // --- classes: section shelves + per-student table (teacher page and admin school page) ---------------------------
-const sectionName = (s) => `Grade ${s.grade ?? '?'}, ${/^section/i.test(s.section ?? '') ? s.section : `Section ${s.section ?? '?'}`}`;
+const sectionName = (s) => `${/^grade/i.test(s.grade ?? '') ? s.grade : `Grade ${s.grade ?? '?'}`}, ${/^section/i.test(s.section ?? '') ? s.section : `Section ${s.section ?? '?'}`}`;
 
 /** el gets the section cards for these students; changes are saved through PUT /assignments. */
 function classes(el, students, { schools = false } = {}) {
@@ -36,44 +57,47 @@ function classes(el, students, { schools = false } = {}) {
     el.innerHTML = `<p class="dash-empty">No students yet. Students show up here once they are placed in a grade and section in YugMinds.</p>`;
     return;
   }
-  const groups = [...Map.groupBy(students, (s) => `${s.school}|${sectionName(s)}`)].map(([k, ss]) => ({ k, school: ss[0].school, name: sectionName(ss[0]), ss }));
+  const groups = [...Map.groupBy(students, (s) => `${s.school}|${sectionName(s)}`)].map(([k, ss]) => ({ k, school: ss[0].school, name: sectionName(ss[0]), ss,
+    books: books().filter((b) => isAdmin() || ss.some((s) => s.granted.includes(b.id))) }));
+  const may = (s, b) => isAdmin() || s.granted.includes(b); // teachers switch only books pushed to the student's section
   const bySchool = Map.groupBy(groups, (g) => g.school);
+  // One wide card per section: the shelf (whole section at once) beside the student ticks (one at a time).
   const card = (g, i) => `<article class="cls" data-i="${i}">
       <header><h3>${esc(g.name)}</h3><small>${plural(g.ss.length, 'student')}</small></header>
-      <div class="shelf" role="group" aria-label="Books for ${esc(g.name)}">${shelfOf(g)}</div>
-      <details class="cls-list"><summary>Students in ${esc(g.name)}</summary><div class="tbl-wrap"><table class="tick">
-        <thead><tr><th scope="col">Student</th>${books().map((b) => `<th scope="col"><i style="--c:${COLOR[b.id]}"></i>${esc(SHORT[b.id])}</th>`).join('')}</tr></thead>
-        <tbody>${g.ss.map((s) => `<tr data-q="${esc(`${s.name} ${s.email}`.toLowerCase())}"><th scope="row"><b>${esc(s.name)}</b><small>${esc(s.email)}</small></th>${books().map((b) => `<td><input type="checkbox" data-s="${s.id}" data-b="${b.id}"${s.books.includes(b.id) ? ' checked' : ''} aria-label="${esc(SHORT[b.id])} for ${esc(s.name)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></details></article>`;
-  const shelfOf = (g) => books().map((b) => {
-    const have = g.ss.filter((s) => s.books.includes(b.id)).length, all = have === g.ss.length;
-    return spine(b, have, g.ss.length, `type="button" data-g="${groups.indexOf(g)}" data-b="${b.id}" aria-label="${esc(SHORT[b.id])}: ${have} of ${g.ss.length} students. ${all ? 'Take it back from' : 'Give it to'} the whole section"`);
+      ${g.books.length ? `<div class="cls-body"><div class="shelf" role="group" aria-label="Books for ${esc(g.name)}">${shelfOf(g)}</div>
+      <div class="tbl-wrap cls-list"><table class="tick">
+        <thead><tr><th scope="col">Student</th>${g.books.map((b) => `<th scope="col"><i style="--c:${COLOR[b.id]}"></i>${esc(SHORT[b.id])}</th>`).join('')}</tr></thead>
+        <tbody>${g.ss.map((s) => `<tr data-q="${esc(`${s.name} ${s.email}`.toLowerCase())}"><th scope="row"><b>${esc(s.name)}</b><small>${esc(s.email)}</small></th>${g.books.map((b) => `<td><input type="checkbox" data-s="${s.id}" data-b="${b.id}"${s.books.includes(b.id) ? ' checked' : ''}${may(s, b.id) ? '' : ' disabled title="Not pushed to this student\'s section"'} aria-label="${esc(SHORT[b.id])} for ${esc(s.name)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`
+      : '<p class="dash-note cls-none">No books pushed to this section yet.</p>'}</article>`;
+  const shelfOf = (g) => g.books.map((b) => {
+    const ss = g.ss.filter((s) => may(s, b.id)), have = ss.filter((s) => s.books.includes(b.id)).length, all = have === ss.length;
+    return spine(b, have, ss.length, `type="button" data-g="${groups.indexOf(g)}" data-b="${b.id}" aria-label="${esc(SHORT[b.id])}: ${have} of ${ss.length} students. ${all ? 'Switch it off for' : 'Give it to'} the whole section"`);
   }).join('');
-  el.innerHTML = `<div class="dash-bar"><input type="search" placeholder="Find a student by name or email" aria-label="Find a student"><span class="dash-st" role="status"></span></div>
+  el.innerHTML = `<div class="dash-bar"><input type="search" placeholder="Find a student by name or email" aria-label="Find a student"></div>
     ${[...bySchool].map(([school, gs]) => `${schools || bySchool.size > 1 ? `<h2 class="cls-school">${esc(school)}</h2>` : ''}<div class="cls-grid">${gs.map((g) => card(g, groups.indexOf(g))).join('')}</div>`).join('')}`;
-  const st = el.querySelector('.dash-st'), byId = new Map(students.map((s) => [s.id, s]));
+  const byId = new Map(students.map((s) => [s.id, s]));
   const redraw = (gi) => { el.querySelector(`.cls[data-i="${gi}"] .shelf`).innerHTML = shelfOf(groups[gi]); };
-  async function save(ss, book, on, section) { // section: the whole section's spine, so students who join later get it too
+  async function save(ss, book, on) {
     const before = ss.map((s) => [...s.books]);
     const apply = () => ss.forEach((s) => { const x = el.querySelector(`[data-s="${s.id}"][data-b="${book}"]`); if (x) x.checked = s.books.includes(book); });
     ss.forEach((s) => { s.books = on ? [...new Set([...s.books, book])] : s.books.filter((x) => x !== book); });
     apply(); groups.forEach((g, i) => { if (g.ss.some((s) => ss.includes(s))) redraw(i); });
-    st.textContent = 'Saving…';
     try {
-      await api('/assignments', { method: 'PUT', body: JSON.stringify({ studentIds: ss.map((s) => s.id), add: on ? [book] : [], remove: on ? [] : [book], ...(section && { section }) }) });
-      st.textContent = `${on ? 'Gave' : 'Took back'} ${SHORT[book]} ${ss.length === 1 ? `${on ? 'to' : 'from'} ${ss[0].name}` : `${on ? 'to' : 'from'} ${ss.length} students`}${section && on ? '. New students in this section get it too.' : ''}`;
+      await api('/assignments', { method: 'PUT', body: JSON.stringify({ studentIds: ss.map((s) => s.id), add: on ? [book] : [], remove: on ? [] : [book] }) });
+      toast(`${on ? 'Gave' : 'Switched off'} ${SHORT[book]} ${on ? 'to' : 'for'} ${ss.length === 1 ? ss[0].name : plural(ss.length, 'student')}.`);
     } catch (x) {
       ss.forEach((s, i) => { s.books = before[i]; }); apply(); groups.forEach((g, i) => { if (g.ss.some((s) => ss.includes(s))) redraw(i); });
-      st.textContent = `Not saved: ${x.message}`;
+      toast(`Not saved: ${x.message}`, true);
       if (x.status === 401) location.reload();
     }
   }
-  el.addEventListener('click', (e) => {
+  el.addEventListener('click', async (e) => {
     const sp = e.target.closest('.spine[data-g]');
     if (!sp) return;
-    const g = groups[sp.dataset.g], book = sp.dataset.b, all = g.ss.every((s) => s.books.includes(book));
-    if (all && !confirm(`Take ${SHORT[book]} back from all ${g.ss.length} students in ${g.name}? They will no longer be able to open it.`)) return;
-    const sec = [g.ss[0].schoolId, g.ss[0].grade ?? '', g.ss[0].section ?? ''];
-    save(all ? g.ss : g.ss.filter((s) => !s.books.includes(book)), book, !all, sec);
+    const g = groups[sp.dataset.g], book = sp.dataset.b, ss = g.ss.filter((s) => may(s, book)), all = ss.every((s) => s.books.includes(book));
+    if (all && !(await ask({ title: `Switch ${SHORT[book]} off for ${g.name}?`, text: `<p>All ${plural(ss.length, 'student')} there stop seeing it until you switch it back on. Their progress is kept.</p>`,
+      actions: [{ label: 'Switch it off', kind: 'danger' }] }))) return;
+    save(all ? ss : ss.filter((s) => !s.books.includes(book)), book, !all);
   });
   el.addEventListener('change', (e) => { const c = e.target; if (c.dataset.s) save([byId.get(+c.dataset.s)], c.dataset.b, c.checked); });
   el.querySelector('input[type=search]').addEventListener('input', (e) => {
@@ -82,70 +106,146 @@ function classes(el, students, { schools = false } = {}) {
       let hit = 0;
       c.querySelectorAll('tbody tr').forEach((r) => { r.hidden = !!t && !r.dataset.q.includes(t); hit += !r.hidden; });
       c.hidden = !!t && !hit;
-      if (t && hit) c.querySelector('details').open = true;
     });
   });
 }
 
-const previews = () => `<section class="hwrap dash-sec" aria-labelledby="pv-h"><h2 id="pv-h">Preview a book</h2>
-  <p class="dash-note">Open any book to see exactly what your students will see.</p>
-  <ul class="covers">${books().map((b) => `<li><a class="cover" href="${PREVIEW[b.id]}" style="--c:${COLOR[b.id]}"><b>${esc(SHORT[b.id])}</b><span>${esc(b.blurb)}</span></a></li>`).join('')}</ul></section>`;
+/** Books tab: a cover per book (opens it as a student would) and how many of these students can open it. */
+function bookCovers(body, students) {
+  body.innerHTML = `<ul class="covers">${books().map((b) => `<li><a class="cover" href="${PREVIEW[b.id]}" style="--c:${COLOR[b.id]}"><b>${esc(SHORT[b.id])}</b><span>${esc(b.blurb)}</span></a>
+    <p class="cover-n"><b>${students.filter((s) => s.books.includes(b.id)).length}</b> of ${plural(students.length, 'student')} can open it</p></li>`).join('')}</ul>`;
+}
 
-// --- #/teach ---------------------------------------------------------------------------------------------------------
-export async function renderTeach(el) {
-  const sa = session().user.role === 'school_admin';
-  el.innerHTML = `<div class="hwash dash">${head()}
-    <section class="hwrap dash-top"><h1>${sa ? 'Your school' : 'Your classes'}</h1>
-      <p class="lede">Each shelf is one section. A spine fills up as more students get that book. Click a spine to give the book to the whole section, including students who join it later, or open the student list to choose one by one.</p></section>
-    <section class="hwrap dash-sec" aria-label="Sections"><div id="cls"><p class="dash-empty">Loading your students…</p></div></section>
-    <section class="hwrap dash-sec" aria-labelledby="pg-h"><h2 id="pg-h">Progress</h2><p class="lede">Lessons each student has finished and parts they have explored, per book.</p><div id="prog"><p class="dash-empty">Loading progress…</p></div></section>
-    ${previews()}</div>`;
-  try { classes(el.querySelector('#cls'), (await api('/roster')).students); }
-  catch (e) { el.querySelector('#cls').innerHTML = `<p class="dash-empty">${esc(e.message)}</p>`; }
-  try { progressTable(el.querySelector('#prog'), (await api('/progress/students')).people); }
-  catch (e) { el.querySelector('#prog').innerHTML = `<p class="dash-empty">${esc(e.message)}</p>`; }
+// --- #/teach, #/teach/progress, #/teach/books ------------------------------------------------------------------------
+const TEACH = [['', 'classes', 'Classes'], ['progress', 'progress', 'Progress'], ['books', 'preview', 'Books']];
+export async function renderTeach(el, path = '') {
+  const sa = session().user.role === 'school_admin', tab = TEACH.some(([k]) => k === path) ? path : '';
+  const none = `No books have been given to your ${sa ? 'school' : 'sections'} yet. They show up here as soon as YugMinds gives them.`;
+  const body = shell(el, { nav: TEACH.map(([k, ic, label]) => ({ href: `#/teach${k ? `/${k}` : ''}`, icon: ic, label, cur: k === tab })), ...{
+    '': { title: sa ? 'Your school' : 'Your classes', lede: books().length ? '' : none },
+    progress: { title: 'Progress', lede: 'Lessons each student has finished and parts they have explored, per book.' },
+    books: { title: 'Books', lede: books().length ? 'Open a book to see exactly what your students see.' : none },
+  }[tab] });
+  body.innerHTML = '<p class="dash-empty">Loading your students…</p>';
+  try {
+    if (tab === 'progress') return progressTable(body, (await api('/progress/students')).people, { track: TRACK.filter((t) => session().books.has(t.id)) });
+    const { students } = await api('/roster');
+    if (tab === 'books') return books().length ? bookCovers(body, students) : body.replaceChildren();
+    classes(body, students);
+    const n = new Set(students.map((s) => `${s.school}|${sectionName(s)}`)).size;
+    if (books().length && n) el.querySelector('.dsh-head > div').insertAdjacentHTML('beforeend', `<p class="dsh-lede">${plural(n, 'section')}, ${plural(students.length, 'student')}. Click a spine to switch a book off or on for a whole section, or tick one student at a time.</p>`);
+  } catch (e) { body.innerHTML = `<p class="dash-empty">${esc(e.message)}</p>`; }
 }
 
 // --- #/admin, #/admin/schools, #/admin/settings, #/admin/school/<id> -------------------------------------------------
-const TABS = [['', 'Overview'], ['schools', 'Schools'], ['progress', 'Progress'], ['settings', 'Student sign-in']];
-const adminFrame = (tab, body) => `<div class="hwash dash">${head()}
-  <section class="hwrap dash-top"><h1>Admin</h1>
-    <nav class="tabs-d" aria-label="Admin">${TABS.map(([k, t]) => `<a href="#/admin${k ? `/${k}` : ''}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav></section>${body}</div>`;
+const TABS = [['', 'overview', 'Overview'], ['access', 'access', 'Access'], ['schools', 'schools', 'Schools'], ['progress', 'progress', 'Progress'], ['settings', 'signin', 'Student sign-in']];
+const PUSH = (id) => `<a class="pill amber" href="#/admin/push${id ? `/${encodeURIComponent(id)}` : ''}">${id ? 'Push to this school' : 'Push access'}</a>`;
+/** Admin pages: title, one line, main action. */
+const PAGES = {
+  '': ['Overview', 'Who can open what, school by school.', PUSH()],
+  access: ['Access', 'Each row is one push: a whole school, a grade or a section, and its books. Students who join later get them too.', PUSH()],
+  push: ['Push access', 'Choose who gets the books, then which books. Students there can open them straight away, and so can students who join later. Their teachers and school admin see them too.'],
+  schools: ['Schools', 'Every school in YugMinds. Open one to see its pushes, classes and teachers.', PUSH()],
+  progress: ['Progress', 'Everyone who has used the simulator: lessons finished and parts explored, per book.'],
+  settings: ['Student sign-in', 'Teachers, school admins and admins can always sign in. Students only when this is on.'],
+};
+const adminShell = (el, tab, page) => shell(el, { ...page, nav: TABS.map(([k, ic, label]) => ({ href: `#/admin${k ? `/${k}` : ''}`, icon: ic, label, cur: k === tab })) });
 
 export async function renderAdmin(el, path) {
-  const [tab, id] = path.split('/');
-  if (tab === 'school' && id) return adminSchool(el, id);
-  el.innerHTML = adminFrame(tab || '', '<section class="hwrap dash-sec"><p class="dash-empty">Loading…</p></section>');
-  const body = el.querySelector('.dash-sec');
+  const [tab = '', id, book] = path.split('/');
+  if (tab === 'school' && id) return adminSchool(el, decodeURIComponent(id));
+  const [title, lede, action] = PAGES[tab] ?? PAGES[''];
+  const body = adminShell(el, tab === 'push' ? 'access' : tab, { title, lede, action, crumb: tab === 'push' && ['#/admin/access', 'Access'] });
+  body.innerHTML = '<p class="dash-empty">Loading…</p>';
   try {
-    if (tab === 'schools') return adminSchools(body);
-    if (tab === 'settings') return adminSettings(body);
+    if (tab === 'push') return await renderPush(body, id && decodeURIComponent(id), book);
+    if (tab === 'schools') return await adminSchools(body);
+    if (tab === 'access') return await grantList(body);
+    if (tab === 'settings') return await adminSettings(body);
     if (tab === 'progress') return await adminProgress(body);
     return await adminOverview(body);
   } catch (e) { body.innerHTML = `<p class="dash-empty">${esc(e.message)}</p>`; }
 }
 
+/**
+ * Overview: one row per school, one column per book; each cell fills with the share of the school's students who can open it.
+ * Click a cell to give that book to the whole school, take a whole-school push back, or choose grades and sections.
+ */
+let showEmpty = false; // schools with no students stay folded unless opened (kept across redraws)
 async function adminOverview(body) {
-  const o = await api('/admin/overview'), c = o.counts;
+  const o = await api('/admin/overview'), c = o.counts, bs = books();
+  const schools = [...o.coverage].sort((a, b) => b.students - a.students || a.name.localeCompare(b.name)), byId = new Map(schools.map((x) => [x.id, x]));
+  const full = schools.filter((x) => x.students), empty = schools.filter((x) => !x.students);
+  const cell = (sc, b) => {
+    const have = sc.books[b.id] ?? 0, whole = sc.whole.includes(b.id), part = !whole && sc.classes.includes(b.id);
+    const f = sc.students ? Math.round((have / sc.students) * 100) : whole ? 100 : part ? 35 : 0;
+    const state = whole ? 'pushed to the whole school' : part ? 'pushed to some classes' : 'not pushed';
+    return `<td><button type="button" class="cv${f === 100 ? ' full' : f ? '' : ' none'}${whole ? ' whole' : ''}" style="--c:${COLOR[b.id]};--f:${f}%" data-s="${esc(sc.id)}" data-b="${b.id}"
+      aria-label="${esc(`${SHORT[b.id]} at ${sc.name}: ${have} of ${plural(sc.students, 'student')}, ${state}`)}" title="${esc(`${have} of ${plural(sc.students, 'student')} can open ${SHORT[b.id]}`)}"><i></i></button></td>`;
+  };
+  const row = (sc) => `<tr data-q="${esc(`${sc.name} ${sc.city ?? ''}`.toLowerCase())}"><th scope="row"><a href="#/admin/school/${esc(sc.id)}">${esc(sc.name)}</a>
+    <small>${esc(sc.city ?? '')}${sc.city ? ', ' : ''}${plural(sc.students, 'student')}${sc.isActive ? '' : ', deactivated'}</small></th>${bs.map((b) => cell(sc, b)).join('')}</tr>`;
+  const total = (b) => { const have = o.perBook[b.id] ?? 0, f = c.students ? Math.round((have / c.students) * 100) : 0;
+    return `<td><span class="cv${f === 100 ? ' full' : have ? '' : ' none'}" style="--c:${COLOR[b.id]};--f:${f}%" title="${esc(`${have.toLocaleString('en-IN')} of ${plural(c.students, 'student')}`)}"><i></i></span><small>${have.toLocaleString('en-IN')}</small></td>`; };
   body.innerHTML = `<div class="ov">
-    <div class="ov-shelf"><div class="shelf big" role="img" aria-label="Students holding each book">${books().map((b) => spine(b, o.perBook[b.id], c.students)).join('')}</div>
-      <p class="ov-cap">Students holding each book, out of ${plural(c.students, 'active student')} in YugMinds.</p></div>
-    <div class="ov-side">
-      <p class="ov-sum"><b>${c.studentsWithBooks.toLocaleString('en-IN')}</b> students have at least one book. ${plural(c.schools, 'active school')}, ${plural(c.teachers, 'teacher')}; ${plural(c.staffSignedIn, 'teacher or school admin')} signed in here so far.</p>
-      <p class="ov-gate ${o.studentsOpen ? 'on' : ''}"><span>${o.studentsOpen ? 'Students can sign in.' : 'Student sign-in is closed.'}</span><a href="#/admin/settings">Change</a></p>
-      <h2>Latest books given</h2>
-      ${o.recent.length ? `<ol class="feed">${o.recent.map((r) => `<li><i style="--c:${COLOR[r.book]}"></i><p><b>${esc(r.by)}</b> gave <b>${esc(SHORT[r.book])}</b> to ${esc(r.student)}${r.school ? ` at ${esc(r.school)}` : ''}</p><time datetime="${r.at}">${ago(r.at)}</time></li>`).join('')}</ol>`
-        : '<p class="dash-empty">No books given yet. Open a school to start.</p>'}
-      <a class="pill amber" href="#/admin/schools">Give books to a school</a></div></div>`;
+    <section class="ov-grid" aria-labelledby="cov-h">
+      <div class="ov-gh"><h2 id="cov-h">Coverage</h2><p><b>${c.studentsWithBooks.toLocaleString('en-IN')}</b> of ${plural(c.students, 'active student')} can open at least one book.</p></div>
+      <div class="dash-bar"><input type="search" placeholder="Find a school" aria-label="Find a school"><p class="cv-key"><span class="cv full" style="--c:var(--blue);--f:100%"><i></i></span>every student
+        <span class="cv" style="--c:var(--blue);--f:45%"><i></i></span>some <span class="cv none" style="--c:var(--blue);--f:0%"><i></i></span>none</p></div>
+      <div class="tbl-wrap card"><table class="cov"><caption class="vh">Share of each school's students who can open each book. Select a cell to change it.</caption>
+        <thead><tr><th scope="col">School <small>Select a cell to give or take back a book</small></th>${bs.map((b) => `<th scope="col" class="cv-h" style="--c:${COLOR[b.id]}"><span>${esc(SHORT[b.id])}</span></th>`).join('')}</tr></thead>
+        <tbody>${full.map(row).join('')}</tbody>
+        ${empty.length ? `<tbody class="cov-empty"${showEmpty ? '' : ' hidden'}>${empty.map(row).join('')}</tbody>` : ''}
+        <tfoot><tr><th scope="row">All schools<small>${plural(c.students, 'student')}</small></th>${bs.map(total).join('')}</tr></tfoot></table>
+        ${empty.length ? `<button type="button" class="cov-more" aria-expanded="${showEmpty}">${showEmpty ? 'Hide' : 'Show'} ${plural(empty.length, 'school')} with no students yet</button>` : ''}</div></section>
+    <aside class="ov-side">
+      <div class="card sw-row"></div>
+      <p class="ov-sum">${plural(c.schools, 'active school')} and ${plural(c.teachers, 'teacher')} in YugMinds. ${plural(c.staffSignedIn, 'teacher or school admin')} signed in here so far.</p>
+      <h2>Latest pushes</h2>
+      ${o.recent.length ? `<ol class="feed">${o.recent.map((r) => `<li><i style="--c:${COLOR[r.book]}"></i><p><b>${esc(SHORT[r.book] ?? r.book)}</b> to ${esc(r.school)}, ${esc(targetName(r))}<small>${esc(r.by)}, <time datetime="${r.at}">${ago(r.at)}</time></small></p></li>`).join('')}</ol>
+        <a class="lnk" href="#/admin/access">See every push</a>`
+        : '<p class="dash-empty">Nothing pushed yet. Select a cell in the grid, or use Push access to choose grades and sections.</p>'}</aside></div>`;
+  signInSwitch(body.querySelector('.sw-row'), o.studentsOpen);
+  const q = body.querySelector('input[type=search]'), more = body.querySelector('.cov-more'), emptyBody = body.querySelector('.cov-empty');
+  const filter = () => {
+    const t = q.value.trim().toLowerCase();
+    body.querySelectorAll('.cov tbody tr').forEach((r) => { r.hidden = !!t && !r.dataset.q.includes(t); });
+    if (emptyBody) emptyBody.hidden = !t && !showEmpty;
+  };
+  q.addEventListener('input', filter);
+  more?.addEventListener('click', () => { showEmpty = !showEmpty; more.setAttribute('aria-expanded', showEmpty); more.textContent = `${showEmpty ? 'Hide' : 'Show'} ${plural(empty.length, 'school')} with no students yet`; filter(); });
+  body.querySelector('.cov').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button.cv'); if (!btn) return;
+    const sc = byId.get(btn.dataset.s), b = btn.dataset.b, name = SHORT[b], have = sc.books[b] ?? 0;
+    const whole = sc.whole.includes(b);
+    const v = await ask(whole ? {
+      title: `${name} at ${sc.name}`,
+      text: `<p>Pushed to the whole school, so all ${plural(sc.students, 'student')} can open it, and students who join later too.</p>`,
+      actions: [{ label: 'Take it back from the whole school', value: 'back', kind: 'danger' }, { label: 'Open the school', value: 'open' }],
+    } : {
+      title: `${name} at ${sc.name}`,
+      text: `<p>${have ? `${have} of ${plural(sc.students, 'student')} can open it through pushes to some classes.` : `Nobody at ${esc(sc.name)} can open it yet.`}</p>`,
+      actions: [{ label: `Give it to the whole school${sc.students ? ` (${plural(sc.students, 'student')})` : ''}`, value: 'all', kind: 'amber' }, { label: 'Choose grades or sections', value: 'pick' }],
+    });
+    if (v === 'open') location.hash = `#/admin/school/${encodeURIComponent(sc.id)}`;
+    if (v === 'pick') location.hash = `#/admin/push/${encodeURIComponent(sc.id)}/${b}`;
+    if (v !== 'all' && v !== 'back') return;
+    try {
+      if (v === 'all') await api('/admin/grants', { method: 'POST', body: JSON.stringify({ targets: [{ schoolId: sc.id, grade: '', section: '' }], books: [b] }) });
+      else await api('/admin/grants', { method: 'PUT', body: JSON.stringify({ schoolId: sc.id, grade: '', section: '', books: sc.whole.filter((x) => x !== b) }) });
+      toast(v === 'all' ? `Gave ${name} to ${sc.name}.` : `Took ${name} back from ${sc.name}.`);
+      await adminOverview(body);
+      body.querySelector(`button.cv[data-s="${CSS.escape(sc.id)}"][data-b="${b}"]`)?.focus();
+    } catch (x) { toast(`Not saved: ${x.message}`, true); }
+  });
 }
 
 async function adminSchools(body) {
   const { schools } = await api('/admin/schools');
   body.innerHTML = `<div class="dash-bar"><input type="search" placeholder="Find a school by name or city" aria-label="Find a school"><span class="dash-st">${plural(schools.length, 'school')}</span></div>
-    <div class="tbl-wrap card"><table class="list"><thead><tr><th scope="col">School</th><th scope="col">Students</th><th scope="col">Teachers</th><th scope="col">Have a book</th></tr></thead>
-    <tbody>${schools.map((s) => { const p = s.students ? Math.round((s.withBooks / s.students) * 100) : 0;
-      return `<tr data-q="${esc(`${s.name} ${s.city ?? ''}`.toLowerCase())}"><th scope="row"><a href="#/admin/school/${esc(s.id)}">${esc(s.name)}</a><small>${esc(s.city ?? '')}${s.isActive ? '' : `${s.city ? ', ' : ''}deactivated`}</small></th>
-        <td>${s.students}</td><td>${s.teachers}</td><td><span class="meter" style="--f:${p}%"><i></i></span>${s.withBooks} <small>(${p}%)</small></td></tr>`; }).join('')}</tbody></table></div>`;
+    <div class="tbl-wrap card"><table class="list"><thead><tr><th scope="col">School</th><th scope="col">Students</th><th scope="col">Teachers</th><th scope="col">Pushes</th><th scope="col"><span class="vh">Actions</span></th></tr></thead>
+    <tbody>${schools.map((s) => `<tr data-q="${esc(`${s.name} ${s.city ?? ''}`.toLowerCase())}"><th scope="row"><a href="#/admin/school/${esc(s.id)}">${esc(s.name)}</a><small>${esc(s.city ?? '')}${s.isActive ? '' : `${s.city ? ', ' : ''}deactivated`}</small></th>
+        <td>${s.students}</td><td>${s.teachers}</td><td>${s.grants || '<small>None</small>'}</td><td class="acts"><a class="lnk" href="#/admin/push/${esc(s.id)}">Push</a></td></tr>`).join('')}</tbody></table></div>`;
   body.querySelector('input').addEventListener('input', (e) => { const t = e.target.value.trim().toLowerCase(); body.querySelectorAll('tbody tr').forEach((r) => { r.hidden = !!t && !r.dataset.q.includes(t); }); });
 }
 
@@ -162,16 +262,17 @@ async function adminProgress(body) {
   progressTable(body, people, { roles: true });
 }
 /** people: [{ name, role?, school?, grade?, section?, last, lessons, parts }]. Search by name/school/class; admins also filter by role. */
-function progressTable(body, people, { roles = false } = {}) {
+function progressTable(body, people, { roles = false, track = TRACK } = {}) {
+  if (!track.length) { body.innerHTML = '<p class="dash-empty">No books with lessons have been given to you yet, so there is no progress to show.</p>'; return; }
   if (!people.length) { body.innerHTML = `<p class="dash-empty">${roles ? 'Nobody has finished a lesson or opened a part yet. Progress shows up here as soon as someone does.' : 'No students in your sections yet.'}</p>`; return; }
   const sub = (p) => roles ? `${ROLE[p.role] ?? p.role}${p.school ? `, ${p.school}` : ''}` : sectionName(p);
   body.innerHTML = `<div class="dash-bar"><input type="search" placeholder="${roles ? 'Find a person or school' : 'Find a student or class'}" aria-label="Search">
       ${roles ? `<select aria-label="Show"><option value="">Everyone</option>${Object.entries(ROLE).map(([k, v]) => `<option value="${k}">${v}s</option>`).join('')}</select>` : ''}
       <span class="dash-st">${who(people.length)}</span></div>
-    <div class="tbl-wrap card"><table class="list prog"><thead><tr><th scope="col">${roles ? 'Person' : 'Student'}</th>${TRACK.map((t) => `<th scope="col">${SHORT[t.id]}</th>`).join('')}<th scope="col">Last active</th></tr></thead>
+    <div class="tbl-wrap card"><table class="list prog"><thead><tr><th scope="col">${roles ? 'Person' : 'Student'}</th>${track.map((t) => `<th scope="col">${SHORT[t.id]}</th>`).join('')}<th scope="col">Last active</th></tr></thead>
     <tbody>${people.map((p) => `<tr data-role="${esc(p.role ?? '')}" data-q="${esc(`${p.name} ${sub(p)}`.toLowerCase())}">
       <th scope="row"><b>${esc(p.name)}</b><small>${esc(sub(p))}</small></th>
-      ${TRACK.map((t) => { const l = t.lessons.filter((id) => p.lessons.includes(id)).length, pt = t.parts?.filter((id) => p.parts.includes(id)).length;
+      ${track.map((t) => { const l = t.lessons.filter((id) => p.lessons.includes(id)).length, pt = t.parts?.filter((id) => p.parts.includes(id)).length;
         return `<td>${bar(l, t.lessons.length, 'lessons')}${t.parts ? `<br>${bar(pt, t.parts.length, 'parts')}` : ''}</td>`; }).join('')}
       <td>${p.last ? `<time datetime="${p.last}">${ago(p.last)}</time>` : '<small>Not started</small>'}</td></tr>`).join('')}</tbody></table></div>`;
   const q = body.querySelector('input'), role = body.querySelector('select'), st = body.querySelector('.dash-st');
@@ -181,34 +282,46 @@ function progressTable(body, people, { roles = false } = {}) {
   q.addEventListener('input', filter); role?.addEventListener('change', filter);
 }
 
+/** Student sign-in switch with its label (settings page and overview). Asks before opening sign-in. */
+function signInSwitch(el, open) {
+  const draw = () => {
+    el.innerHTML = `<div><b>Student sign-in</b><small>${open ? 'Open. Students see the books pushed to their class.' : 'Closed. Only teachers, school admins and admins can sign in.'}</small></div>
+      <button type="button" role="switch" class="switch" aria-checked="${open}" aria-label="Students can sign in"><span></span></button>`;
+    el.querySelector('.switch').addEventListener('click', async (e) => {
+      if (!open && !(await ask({ title: 'Let students sign in?', text: '<p>Every YugMinds student can then sign in. They see only the books pushed to their class.</p>',
+        actions: [{ label: 'Open sign-in', kind: 'amber' }] }))) return;
+      e.target.closest('.switch').disabled = true;
+      try { ({ studentsOpen: open } = await api('/admin/settings', { method: 'PUT', body: JSON.stringify({ studentsOpen: !open }) })); toast(open ? 'Students can sign in now.' : 'Student sign-in is closed.'); }
+      catch (x) { toast(`Not saved: ${x.message}`, true); }
+      draw();
+    });
+  };
+  draw();
+}
+
 async function adminSettings(body) {
-  let { studentsOpen } = await api('/admin/settings');
-  body.innerHTML = `<div class="card gate">
-    <div><h2>Students can sign in</h2><p>When this is off, only teachers, school admins and admins can sign in. Students who try are told sign-in is not open yet. Books you give now are kept and open as soon as you switch this on.</p></div>
-    <button type="button" role="switch" class="switch" aria-checked="${studentsOpen}" aria-label="Students can sign in"><span></span></button>
-    <p class="dash-st" role="status"></p></div>`;
-  const sw = body.querySelector('.switch'), st = body.querySelector('.dash-st');
-  sw.addEventListener('click', async () => {
-    if (!studentsOpen && !confirm('Let every YugMinds student sign in to the simulator? They will see only the books given to them.')) return;
-    sw.disabled = true; st.textContent = 'Saving…';
-    try { ({ studentsOpen } = await api('/admin/settings', { method: 'PUT', body: JSON.stringify({ studentsOpen: !studentsOpen }) })); st.textContent = studentsOpen ? 'Student sign-in is open.' : 'Student sign-in is closed.'; }
-    catch (e) { st.textContent = `Not saved: ${e.message}`; }
-    sw.setAttribute('aria-checked', studentsOpen); sw.disabled = false;
-  });
+  const { studentsOpen } = await api('/admin/settings');
+  body.innerHTML = `<div class="card sw-row"></div><p class="dash-note gate-note">Books you push while sign-in is closed are kept, and students see them as soon as you open it.</p>`;
+  signInSwitch(body.querySelector('.sw-row'), studentsOpen);
 }
 
 async function adminSchool(el, id) {
-  el.innerHTML = `<div class="hwash dash">${head('<a class="pill ghost" href="#/admin/schools">All schools</a>')}<section class="hwrap dash-top"><h1>Loading…</h1></section></div>`;
+  let body = adminShell(el, 'schools', { title: 'Loading…', crumb: ['#/admin/schools', 'Schools'] });
   let d, roster;
   try { [d, roster] = await Promise.all([api(`/admin/schools/${encodeURIComponent(id)}`), api(`/roster?schoolId=${encodeURIComponent(id)}`)]); }
   catch (e) { el.querySelector('h1').textContent = e.status === 404 ? 'School not found' : e.message; return; }
-  el.querySelector('.dash-top').innerHTML = `<h1>${esc(d.school.name)}</h1><p class="lede">${esc(d.school.city ?? '')}${d.school.isActive ? '' : ' This school is deactivated in YugMinds, so nobody from it can sign in.'}</p>`;
-  el.querySelector('.dash-top').insertAdjacentHTML('afterend', `<section class="hwrap dash-sec" aria-labelledby="c-h"><h2 id="c-h">Classes</h2><div id="cls"></div></section>
-    <section class="hwrap dash-sec" aria-labelledby="t-h"><h2 id="t-h">Teachers</h2>${d.teachers.length ? `<div class="tbl-wrap card"><table class="list">
+  const students = d.grades.reduce((n, g) => n + g.students, 0);
+  body = adminShell(el, 'schools', { title: d.school.name, crumb: ['#/admin/schools', 'Schools'], action: PUSH(id),
+    lede: esc(`${d.school.city ? `${d.school.city}. ` : ''}${plural(students, 'student')} in ${plural(d.grades.length, 'grade')}, ${plural(d.teachers.length, 'teacher')}.${d.school.isActive ? '' : ' This school is deactivated in YugMinds, so nobody from it can sign in.'}`) });
+  el = body;
+  el.innerHTML = `<section aria-labelledby="a-h"><h2 id="a-h" class="sec-h">Access</h2><div id="acc"></div></section>
+    <section class="dash-sec" aria-labelledby="c-h"><h2 id="c-h" class="sec-h">Classes</h2><p class="dash-note">Tick a box to switch one book on or off for one student, even outside a push.</p><div id="cls"></div></section>
+    <section class="dash-sec" aria-labelledby="t-h"><h2 id="t-h" class="sec-h">Teachers</h2>${d.teachers.length ? `<div class="tbl-wrap card"><table class="list">
       <thead><tr><th scope="col">Teacher</th><th scope="col">Sections</th><th scope="col">Last signed in here</th></tr></thead>
       <tbody>${d.teachers.map((t) => `<tr><th scope="row"><b>${esc(t.name)}</b><small>${esc(t.email)}</small></th>
         <td>${t.sections.length ? `<ul class="chips">${t.sections.map((s) => `<li>${esc(sectionName(s))} <small>${plural(s.students, 'student')}</small></li>`).join('')}</ul>` : '<small>No sections yet</small>'}</td>
         <td>${t.lastSeen ? `<time datetime="${t.lastSeen}">${ago(t.lastSeen)}</time>` : '<small>Never</small>'}</td></tr>`).join('')}</tbody></table></div>`
-      : '<p class="dash-empty">No teachers linked to this school in YugMinds.</p>'}</section>`);
+      : '<p class="dash-empty">No teachers linked to this school in YugMinds.</p>'}</section>`;
   classes(el.querySelector('#cls'), roster.students);
+  grantList(el.querySelector('#acc'), id);
 }

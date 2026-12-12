@@ -67,10 +67,12 @@ const find = (prog, op) => { let hit = null; walk(all(prog), (st) => { if (!hit 
 // C++ lines as [text, statement] so the running statement can be lit up in the code view
 function lines(list) {
   const ind = ([t, st]) => ['  ' + t, st];
+  const ifLines = (st) => [...lines(st[2]).map(ind), // an else holding just another if prints as "} else if (…) {"
+    ...(st[3]?.length === 1 && st[3][0][0] === 'if' ? [[`} else if (${condCpp(st[3][0][1])}) {`, st[3][0]], ...ifLines(st[3][0])]
+      : st[3]?.length ? [['} else {', st], ...lines(st[3]).map(ind)] : [])];
   return list.flatMap((st) => st[0] === 'repeat' ? [[`for (int i = 0; i < ${st[1]}; i++) {`, st], ...lines(st[2]).map(ind), ['}', st]]
     : st[0] === 'if'
-    ? [[`if (${condCpp(st[1])}) {`, st], ...lines(st[2]).map(ind),
-      ...(st[3]?.length ? [['} else {', st], ...lines(st[3]).map(ind)] : []), ['}', st]]
+    ? [[`if (${condCpp(st[1])}) {`, st], ...ifLines(st), ['}', st]]
     : OPS[st[0]].cpp(st).split('\n').map((t) => [t, st]));
 }
 
@@ -79,7 +81,7 @@ export const toCpp = (prog) => cppWithLines(prog).code;
 /** C++ source plus lineOf: Map(statement → 0-based index of its first line). */
 export function cppWithLines(prog) {
   const has = (op) => find(prog, op);
-  const head = [], init = [];
+  const head = (prog.notes || []).map((t) => `// ${t}`), init = []; // notes: what the program does and what each pin drives, as comments at the top
   if (has('servo')) head.push('#include <ESP32Servo.h>', 'Servo servo;'), init.push(`servo.attach(${has('servo')[1]});`);
   if (has('temp')) head.push('#include <DHT.h>', `DHT dht(${has('temp')[1]}, DHT11);`), init.push('dht.begin();');
   const init0 = has('oledInit');

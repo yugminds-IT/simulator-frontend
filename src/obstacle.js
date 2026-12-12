@@ -7,7 +7,7 @@
 // a tight echo back; a round ball scatters it, and sometimes no echo reaches R at all (pulseIn times out → 0 cm).
 import * as THREE from 'three';
 
-const MM = 0.001, SCALE = 1.0 * MM;
+const MM = 0.001;
 // [title, what the echo is like, reading noise (cm), chance of no echo (pulseIn timeout → 0), echo spread (deg)]
 export const OBSTACLES = {
   car: ['Toy car', 'Its flat bumper sends back a clear echo.', 0.6, 0, 25],
@@ -99,18 +99,19 @@ const caps = new Map(), capGeo = (a) => caps.get(a) || caps.set(a, new THREE.Sph
 const Y = new THREE.Vector3(0, 1, 0);
 
 /** Adds the obstacle to `group` in front of the HC-SR04 (module root `root`, transducer anchors `tx`, `rx`). */
-export function createObstacleRig(group, root, tx, rx = tx) {
+export function createObstacleRig(group, root, tx, rx = tx, face = null, level = false, mmPerCm = 1) { // mmPerCm: drawn mm per real cm (bigger spreads a short range out) // level: grow a low obstacle until the beam meets its face (a sensor on a bracket) // face: the way the sensor looks (world), when its model isn't the Robo Coders one (local -X)
+  const K = mmPerCm * MM;
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
   const local = (o) => o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
   const from = local(tx), to = local(rx);             // transmitter and receiver faces, in group space
-  const dir = new THREE.Vector3(-1, 0, 0).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
+  const dir = (face ? face.clone() : new THREE.Vector3(-1, 0, 0).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()))).setY(0).normalize();
   const holder = new THREE.Group(), anchor = new THREE.Object3D(), fx = new THREE.Group();
   anchor.name = 'obstacle_rig';
   holder.add(anchor);
   group.add(holder, fx);
   const st = { kind: 'car', cm: 30, half: 0, top: 0, model: null, pings: [], raf: 0 };
-  const hit = () => { const p = from.clone().addScaledVector(dir, st.cm * SCALE); p.y = Math.min(p.y, st.top * 0.7); return p; }; // where the sound meets the near face (the cone's lower edge, for a low toy car)
+  const hit = () => { const p = from.clone().addScaledVector(dir, st.cm * K); p.y = Math.min(p.y, st.top * 0.7); return p; }; // where the sound meets the near face (the cone's lower edge, for a low toy car)
   const quiet = (m) => { m.raycast = () => {}; m.renderOrder = 3; fx.add(m); return m; };
 
   // the beam: a faint cone, 15° each side of the axis, from T to the obstacle
@@ -122,11 +123,11 @@ export function createObstacleRig(group, root, tx, rx = tx) {
   heard.position.copy(to).addScaledVector(dir, 0.3 * MM); heard.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
 
   const place = () => {
-    const p = from.clone().addScaledVector(dir, st.cm * SCALE + st.half); p.y = 0;
+    const p = from.clone().lerp(to, 0.5).addScaledVector(dir, st.cm * K + st.half); p.y = 0; // centred on the sensor (between T and R), not on T
     holder.position.copy(p);
     holder.rotation.y = Math.atan2(dir.x, dir.z); // local +Z along the beam, so local -Z faces the sensor
     anchor.position.set(0, st.top + 4 * MM, 0); // label dot just above the obstacle
-    cone.scale.setScalar(st.cm * SCALE);
+    cone.scale.setScalar(st.cm * K);
   };
 
   function tick() {
@@ -163,6 +164,7 @@ export function createObstacleRig(group, root, tx, rx = tx) {
       if (st.model) holder.remove(st.model);
       st.kind = kind; st.model = build(kind);
       st.model.updateMatrixWorld(true);
+      if (level) { const top = new THREE.Box3().setFromObject(st.model, true).max.y; st.model.scale.multiplyScalar(Math.max(1, from.y / (0.7 * top))); st.model.updateMatrixWorld(true); } // hit() aims at 0.7 of its height
       const b = new THREE.Box3().setFromObject(st.model, true);
       st.half = -b.min.z; st.top = b.max.y; // centre → near face, and its height
       holder.add(st.model); place();
@@ -175,7 +177,7 @@ export function createObstacleRig(group, root, tx, rx = tx) {
       const back = echo ? to.clone().sub(P).normalize() : dir.clone().negate().applyAxisAngle(Y, (Math.random() < 0.5 ? 1 : -1) * 1.2).setY(0.35).normalize();
       const fronts = Array.from({ length: PULSES }, () => quiet(new THREE.Mesh(capGeo(BEAM), new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }))));
       fronts.forEach((m) => { m.visible = false; });
-      st.pings.push({ t0: performance.now(), fronts, P, back, spread, echo, L: st.cm * SCALE, Lb: echo ? to.distanceTo(P) : st.cm * SCALE * 0.8 });
+      st.pings.push({ t0: performance.now(), fronts, P, back, spread, echo, L: st.cm * K, Lb: echo ? to.distanceTo(P) : st.cm * K * 0.8 });
       if (!st.raf) st.raf = requestAnimationFrame(tick);
     },
     /** start dragging at this (world) ray; returns ray → cm along the beam, or null when the ray misses the floor */
@@ -185,7 +187,7 @@ export function createObstacleRig(group, root, tx, rx = tx) {
       const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -from.y);
       const along = (ray) => { const p = ray.clone().applyMatrix4(inv).intersectPlane(floor, new THREE.Vector3()); return p && p.sub(from).dot(dir); };
       const s0 = along(ray0), cm0 = st.cm;
-      return s0 == null ? null : (ray) => { const s = along(ray); return s == null ? st.cm : Math.min(200, Math.max(2, cm0 + (s - s0) / SCALE)); };
+      return s0 == null ? null : (ray) => { const s = along(ray); return s == null ? st.cm : Math.min(200, Math.max(2, cm0 + (s - s0) / K)); };
     },
     dispose() { cancelAnimationFrame(st.raf); group.remove(holder, fx); },
   };

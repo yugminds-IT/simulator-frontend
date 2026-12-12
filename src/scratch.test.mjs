@@ -36,7 +36,17 @@ s = await go([B('point', -90), R(24, [B('turnR', 15)])]);
 assert.equal(s.dir, -90, 'point sets the direction; 24 × 15° is one full turn');
 
 // Chapter 1: the text-code parser behind "blocks vs text", and the chapter's data
-const { parseLine, RECIPE, AREAS, ABOUT, MATCH, SAVE_STEPS, OPEN_STEPS } = await import('./scratch-ch1.js');
+const { parseLine, parseProgram, runGrid, LEVELS: GRID_LEVELS, RECIPE, AREAS, ABOUT, MATCH, SAVE_STEPS, OPEN_STEPS } = await import('./scratch-ch1.js');
+{ const ok = parseProgram('move(50)\n\nturn(90)\nsay("Hi!")');
+  assert.deepEqual([ok.blocks.length, ok.errs.length], [3, 0], 'a 3-line program is 3 blocks; blank lines skipped');
+  const bad = parseProgram('move(50)\ntrun(90)\nsay(Hi)');
+  assert.deepEqual(bad.errs.map((e) => e.line), [2, 3], 'errors say which line they are on');
+  assert.deepEqual([...'FFF'].length && runGrid(GRID_LEVELS[0], 'FFF').result, 'win', 'level 1: straight on');
+  assert.equal(runGrid(GRID_LEVELS[1], 'FFLFFF').result, 'win', 'level 2: one turn');
+  assert.equal(GRID_LEVELS.length, 2, 'two levels');
+  assert.equal(runGrid(GRID_LEVELS[0], 'FFFFFF').result, 'wall', 'walking off the grid stops the robot');
+  assert.equal(runGrid(GRID_LEVELS[0], 'LFFF').result, 'wall', 'the edge of the grid is a wall');
+  assert.equal(runGrid(GRID_LEVELS[0], 'FF').result, 'miss', 'stopping short misses the cookie'); }
 assert.deepEqual(parseLine(' move(10) ').block, B('move', 10), 'move(10) is a move block');
 assert.deepEqual(parseLine('turn(-90)').block, B('turnR', -90), 'turn(n) turns right, negative turns left');
 assert.deepEqual(parseLine('say("Hi there")').block, B('say', 'Hi there', 2), 'say("…") says it for 2 seconds');
@@ -136,3 +146,16 @@ assert.equal(CH2_STEPS.length, 7);
 for (const [k, [name, costumes]] of Object.entries(SPRITES)) assert.ok(name && costumes.length === 2 && costumes[0] !== costumes[1], `${k} has two different costumes`);
 assert.ok(Object.keys(BACKDROPS).length >= 4, 'enough backdrops for the "4 backdrops" goal');
 console.log('scratch ok');
+
+// lessons index: one by one, a lesson opens when the one before it is done (Learn + Quiz)
+{ const { scratchStates: lessonStates, CH1_ID, CH2_ID, CH3_ID } = await import('./scratch.js');
+  let L = lessonStates(new Set(), { [CH1_ID]: [2, 5] });
+  assert.deepEqual(L.slice(0, 3).map((x) => x.state), ['doing', 'locked', 'locked'], 'only lesson 1 is open at the start');
+  assert.equal(L[0].quiz, 'locked', 'the quiz waits for the Learn steps');
+  L = lessonStates(new Set(), { [CH1_ID]: [5, 5] });
+  assert.equal(L[0].quiz, 'open', 'all Learn steps done: the quiz opens');
+  L = lessonStates(new Set([CH1_ID]), { [CH1_ID]: [1, 5], [CH2_ID]: [0, 4] });
+  assert.deepEqual([L[0].state, L[0].quiz, L[0].learn, L[1].state, L[2].state], ['done', 'passed', [5, 5], 'ready', 'locked'], 'finishing lesson 1 unlocks lesson 2 only');
+  L = lessonStates(new Set([CH3_ID]));
+  assert.equal(L[2].state, 'done', 'a lesson already done stays open'); }
+console.log('scratch lessons index ok');

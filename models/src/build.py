@@ -808,6 +808,61 @@ def fc51():
                 todo=['part positions scaled from one top photo (±0.5 mm); confirm with the kit part', 'trimmer size and SMD values typical, not measured'])
 
 
+def ldr_mod():
+    """Market 3-pin LDR light sensor module (LM393), board 32 x 14 mm (sellers' size). Layout from a product photo
+    (user, 2026-12-12): 5 mm photoresistor (GL5528 type) on the + / - pads at the left end, bent to look out of that end (-X);
+    blue 3362 trimmer (103 = 10 kOhm), LM393 (SOIC-8) below-right of it, two ceramic capacitors and two 103 resistors on the
+    left, M3 hole, power LED (top) and DO LED (bottom) with a 102 resistor, right-angle 3-pin header on the right:
+    VCC (top), GND, DO. Board centre = origin; +X = header end. DO goes LOW when the light is brighter than the trimmer's level."""
+    new('ldr_mod')
+    W, D = 32.0, 14.0
+    pcb(W, D, 'pcb_blue', r=1.0, holes=[(6.6, 1.0)])
+    anchor('hole', (6.6, 1.0, T + 0.1))
+    xp, zc, xb = -13.4, T + 1.0, -17.0                # LDR pads, head axis height, back of the head
+    legs = []
+    for dy in (-1.7, 1.7):                            # up from the pad, bent 90 degrees into the back of the head
+        legs += [box((xp, dy, (T + zc) / 2), (0.5, 0.5, zc - T)), box(((xp + xb) / 2, dy, zc), (xp - xb + 0.5, 0.5, 0.5)), cyl((xp, dy, T + 0.03), 0.75, 0.06, 12)]
+    part('ldr_legs', legs, 'metal')
+    part('ldr', [cyl((xb - 1.0, 0, zc), 2.55, 2.0, 24, axis='X')], 'plastic_white')          # ceramic body, 5 mm
+    xf = xb - 2.0                                     # its face, looking -X
+    part('ldr_cds', [cyl((xf - 0.02, 0, zc), 2.2, 0.04, 24, axis='X')], 'cds')               # CdS film
+    comb = [box((xf - 0.05, 0, zc + sz * 1.75), (0.06, 3.0, 0.5)) for sz in (-1, 1)]       # two silver electrodes...
+    comb += [box((xf - 0.05, -1.2 + 0.6 * k, zc + (1 if k % 2 else -1) * 0.35), (0.06, 0.22, 2.9)) for k in range(5)]  # ...interleaved fingers
+    part('ldr_comb', comb, 'metal')
+    anchor('ldr', (xf - 0.1, 0, zc))
+    rx, ry = -3.6, 2.8                                # 3362 trimmer, 10 kOhm: white rotor with a cross slot
+    part('pot', [box((0, 0, T + 2.4), (6.6, 6.6, 4.8))], 'plastic_blue', (rx, ry, 0))
+    part('pot_screw', [cyl((0, 0, T + 4.85), 2.0, 0.1, 20), box((0, 0, T + 4.95), (2.8, 0.5, 0.12)), box((0, 0, T + 4.95), (0.5, 2.8, 0.12))], 'plastic_white', (rx + 0.3, ry + 0.3, 0))
+    anchor('pot', (rx, ry, T + 5.0))
+    lx, ly = 1.8, -3.0                                # LM393, SOIC-8, legs on the long sides
+    part('lm393', [box((0, 0, T + 0.85), (4.9, 3.9, 1.5))], 'chip', (lx, ly, 0))
+    part('lm393_legs', [box(((i - 1.5) * 1.27, sy * 2.45, T + 0.35), (0.42, 1.1, 0.2)) for sy in (-1, 1) for i in range(4)], 'metal', (lx, ly, 0))
+    anchor('lm393', (lx, ly, T + 1.6))
+    for nm, x, y in (('led_power', 5.6, 5.2), ('led_signal', 9.6, -4.8)):   # 0805 SMD LEDs
+        part(nm, [box((0, 0, T + 0.4), (2.0, 1.25, 0.8))], 'led_clear', (x, y, 0), key='ldr_mod_led')
+        part(f'{nm}_ends', [box((sx * 0.85, 0, T + 0.35), (0.35, 1.27, 0.72)) for sx in (-1, 1)], 'metal', (x, y, 0), key='ldr_mod_led_ends')
+        anchor(nm, (x, y, T + 0.8))
+    for nm, x, y in (('cap_1', -10.0, 3.6), ('cap_2', -7.6, 1.2)):           # 0805 ceramic capacitors, upright
+        part(nm, [box((0, 0, T + 0.3), (1.25, 2.0, 0.6))], 'smd_tan', (x, y, 0), key='ldr_mod_cap')
+        part(f'{nm}_ends', [box((0, sy * 0.85, T + 0.3), (1.27, 0.35, 0.62)) for sy in (-1, 1)], 'metal', (x, y, 0), key='ldr_mod_cap_ends')
+    for nm, x, y in (('r_1', -6.6, -2.4), ('r_2', -3.6, -5.0), ('r_3', 6.8, -2.4)):   # 0805 resistors: 103, 103, 102
+        part(nm, [box((0, 0, T + 0.25), (2.0, 1.25, 0.5))], 'chip', (x, y, 0), key='ldr_mod_res')
+        part(f'{nm}_ends', [box((sx * 0.85, 0, T + 0.25), (0.35, 1.27, 0.52)) for sx in (-1, 1)], 'metal', (x, y, 0), key='ldr_mod_res_ends')
+        anchor(nm, (x, y, T + 0.6))
+    hx = 14.2                                         # right-angle male header: plastic flat on the board, pins out of the +X edge
+    part('header', [box((hx, 0, T + 1.27), (2.5, 3 * P, 2.54))], 'plastic_black')
+    for i, nm in enumerate(('vcc', 'gnd', 'do')):
+        y = P - i * P
+        part(f'header_pin_{i + 1}', [box((hx + 2.6, 0, T + 1.27), (8.2, 0.64, 0.64)), box((hx - 1.4, 0, (T + 1.27 - 2.5) / 2), (0.64, 0.64, T + 1.27 + 2.5))], 'gold', (0, y, 0), key='ldr_mod_pin')
+        anchor(nm, (hx + 6.7, y, T + 1.27), pin=True)
+    anchor('header', (hx, 0, T + 2.6))
+    save()
+    return dict(name='LDR light sensor module', interface='digital (DO LOW in bright light, HIGH in the dark)',
+                dimensions_mm=extent('photo', 'market 3-pin LM393 photoresistor module: board 32 x 14 mm (sellers), layout from a product photo'),
+                pins={'anchor_ldr_mod_vcc': 'VCC: 3.3 to 5 V', 'anchor_ldr_mod_gnd': 'GND', 'anchor_ldr_mod_do': 'DO: LOW when brighter than the trimmer level, HIGH in the dark'},
+                todo=['part positions scaled from one product photo (+-0.5 mm); confirm with the kit part', '3362 trimmer, 0805 parts and 5 mm LDR at typical sizes, not measured'])
+
+
 AD_REF = 'Robo Coders A-D sensor board (YUGMINDS layout) top view + schematic (user, 2026-11-21): XH pitch 2.54 mm = 56.25 px -> 22.1 px/mm, ±0.5 mm'
 AD_W, AD_D = 30.4, 20.2
 
@@ -1887,7 +1942,7 @@ def cat():
 MODELS = {'esp32': esp32, 'tb6612': tb6612, 'base': base, 'ultrasonic': ultrasonic, 'dht11': dht11, 'ldr': ldr,
           'button': button, 'touch': touch, 'ir': ir, 'mic': mic, 'soil': soil, 'rain': rain, 'buzzer': buzzer,
           'led': led, 'traffic': traffic, 'oled': oled, 'gas': gas, 'servo': servo, 'battery': battery,
-          'tt_motor': tt_motor, 'wheel': wheel, 'chassis': chassis, 'jr_board': jr_board, 'rc_board': rc_board, 'fc51': fc51, 'hcsr04': hcsr04, 'dht11_mod': dht11_mod, 'oled_mod': oled_mod,
+          'tt_motor': tt_motor, 'wheel': wheel, 'chassis': chassis, 'jr_board': jr_board, 'rc_board': rc_board, 'fc51': fc51, 'ldr_mod': ldr_mod, 'hcsr04': hcsr04, 'dht11_mod': dht11_mod, 'oled_mod': oled_mod,
           'buzzer_mod': buzzer_mod, 'leds': leds, 'dc_motor': dc_motor, 'jumper_ff': lambda: jumper('ff'), 'jumper_mf': lambda: jumper('mf'), 'jumper_mm': lambda: jumper('mm'), 'usb_cable': usb_cable, 'jst2': lambda: jst_cable(2), 'jst3': lambda: jst_cable(3), 'jst4': lambda: jst_cable(4), 'cat': cat}
 
 

@@ -1,5 +1,5 @@
-// Yugminds sign-in and assigned books. The backend (simulator/backend, /api) checks the Yugminds account;
-// students open only the books a teacher or school admin assigned, staff open everything.
+// Yugminds sign-in and the books each account may open. The backend (simulator/backend, /api) checks the Yugminds account;
+// admins open everything, everyone else what an admin pushed to their school / grade / section.
 // ponytail: UI-level gate — lesson data ships in the bundle; serve it per book from /api if it must be secret.
 import { sfx, muted, setMuted } from './sfx.js';
 import { SCENE, attract } from './title.js';
@@ -7,7 +7,7 @@ export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 const STAFF = ['teacher', 'school_admin', 'admin'];
 const ROLE = { teacher: 'Teacher', school_admin: 'School admin', admin: 'Admin', student: 'Student' };
 
-let me = null; // { user, books: Set, catalog: [{ id, title, blurb }] }
+let me = null; // { user, books: Set, catalog: [{ id, module, kit, title, blurb, soon? }], modules: [{ id, name }] }
 
 export async function api(path, opts = {}) {
   const r = await fetch(`/api${path}`, { ...opts, headers: { 'content-type': 'application/json', ...opts.headers } });
@@ -17,15 +17,19 @@ export async function api(path, opts = {}) {
 }
 const keep = (m) => { me = { ...m, books: new Set(m.books) }; return me; };
 
-/** Which book a route belongs to: l1–l3, jr, scratch, or null (home, shelf, assign). */
+/** Which book a route belongs to: l1–l3, jr, r1, scratch, a1, or null (home, shelf, assign). */
 export function bookOfHash(h) {
   const m = h.match(/^#\/(?:l([123])\/|level\/([123])$)/);
   if (m) return `l${m[1] || m[2]}`;
   if (/^#\/jr(\/|$)/.test(h)) return 'jr';
+  if (/^#\/rc\//.test(h)) return 'r1'; // #/rc itself is the kit's shelf of books
   if (/^#\/scratch(\/|$)/.test(h)) return 'scratch';
+  if (/^#\/aiml(\/|$)/.test(h)) return 'a1'; // #/ai itself is the AI books' shelf
   return null;
 }
 export const canOpen = (book) => !book || !!me?.books.has(book);
+/** Books of one module or kit this account can open (ids). */
+export const openIn = (key, value) => (me?.catalog ?? []).filter((b) => b[key] === value && me.books.has(b.id)).map((b) => b.id);
 export const isStaff = () => STAFF.includes(me?.user.role);
 export const session = () => me;
 /** Where a staff member's dashboard lives. */
@@ -96,7 +100,7 @@ export async function signIn() {
   });
 }
 
-async function signOut() { await api('/auth/logout', { method: 'POST' }).catch(() => {}); location.hash = '#/'; location.reload(); }
+export async function signOut() { await api('/auth/logout', { method: 'POST' }).catch(() => {}); location.hash = '#/'; location.reload(); }
 
 /**
  * After a home/shelf/book page renders: put the user chip in its header and lock links to books
