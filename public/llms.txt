@@ -1,0 +1,39 @@
+# RoboCoders Simulator
+
+> RoboCoders Simulator (https://simulator.yugminds.org) is a 3D robotics, coding and AI lab that runs in a web browser. Students assemble the RoboCoders robot kits part by part, wire every pin of an ESP32 board, program it with blocks or C++, and test-drive a robot car in a simulated arena before they build the real thing. In the AI & ML course they learn what AI is and train their own image models. It is made by YugMinds (https://yugminds.org) for RoboCoders (https://robocoders.yugminds.org), the YugMinds coding, robotics and AI program for schools in India.
+
+## Pages
+
+- [RoboCoders Simulator](https://simulator.yugminds.org/): the simulator itself. Sign in with a YugMinds school account. Needs JavaScript and WebGL.
+- [AI & Machine Learning course](https://simulator.yugminds.org/ai-ml/): the 10-chapter AI & ML Level 1 course "Teach a computer": what AI is, Train, Test, Use, good data, faces and expressions, testing AI fairly, and real-world AI.
+- [About RoboCoders Simulator](https://simulator.yugminds.org/about/): what it does, the courses inside it, how a lesson works, and answers to common questions.
+
+## Key facts
+
+- Name: RoboCoders Simulator (also written Robo Coders Simulator)
+- Made by: YugMinds Private Limited, Begumpet, Hyderabad, India
+- Runs in: any recent desktop or laptop browser with WebGL; nothing to install
+- Languages: drag-and-drop blocks and C++ (Arduino-style code for the ESP32); Scratch-style blocks in the coding course
+- Simulates: 3D assembly of the kit, wiring to the ESP32 pins, LEDs, buzzer, buttons, ultrasonic and IR sensors, motors and motor driver, serial monitor and plotter, and a test arena with an obstacle run and a line-following track
+- Courses (December 2026): Block coding (Scratch Level 1), Robotics with the Robo Coders kit (Levels 1 to 3), the ESP32 Board kit (Levels 1 and 2) and the no-code Jr. Explorer kit (Level 1), and AI & ML (Level 1). More levels are being written.
+- Access: schools in the RoboCoders program. YugMinds turns courses on for a school, grade or section; teachers and students sign in with their YugMinds email and password.
+- AI & ML course (Level 1, "Teach a computer"), 10 chapters: 1 What is AI?, 2 Meet RoboCoders Studio, 3 Training Your First AI, 4 Bringing AI into RoboCoders Studio, 5 Good Data, Better AI, 6 Multi-Class Image Recognition, 7 AI for Faces and Expressions, 8 AI That Triggers Animations, 9 Testing Your AI, 10 Real-World AI Around You
+- AI method taught: Train (labelled classes of example pictures), Test (new pictures, confidence scores), Use (export the model and use its label in block programs)
+- 4 types of AI taught: Image, Audio, Text and Numbers classifiers
+- AI projects: Cat or Dog namer, Fruit Sorter Game, Happy or Sad face AI, AI Mood Mirror, Interactive Pet Trainer
+- Responsible AI: varied and balanced training data, fair testing, accuracy vs confidence, being safe with face data
+- AI models are trained in RoboCoders Studio (https://rcstudio.yugminds.org); no typed code, students use blocks; webcam optional
+- Progress: every finished lesson earns XP and levels; each AI chapter ends with a quiz worth 100 XP.
+- Updated: 2026-12-14
+
+## Related
+
+- [YugMinds](https://yugminds.org): the company that builds the simulator, the kits and RoboCoders Studio.
+- [RoboCoders products](https://robocoders.yugminds.org/products): the ESP32 Robotics Kit, Junior Robotics Kit and RoboCoders Studio.
+- [RoboCoders for schools](https://robocoders.yugminds.org/for-schools): bring the program and the simulator to a school.
+
+## Contact
+
+- Email: robocoders@yugminds.org
+- Phone: +91 85003 45655
+- Address: Shyamlal Building, Begumpet, Hyderabad 500016, Telangana, India

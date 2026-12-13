@@ -43,13 +43,15 @@ export const PART_SCHEMATICS = {
     + p('M150 90h20v-12h18') + p(`M170 14v6${R(170, 20, 1)}M170 50v28`) + dot(170, 78) + t(152, 38, '10 kΩ', 's')
     + t(8, 142, 'Bright light → the LDR\'s resistance falls → DO goes LOW, the green LED lights.', 's') + t(8, 152, 'Dark → DO stays HIGH. The red LED shows power.', 's')),
 
+  buzzer_12mm: svg('Active buzzer', 120, t(8, 20, 'GPIO (D5)', 's') + p('M60 16h40v14') + box(92, 30, 16, 16) + t(97, 41, '+', 'b') + p(`M100 46v18${G(100, 64)}`)
+    + t(116, 38, 'BZ1 active buzzer', 's') + t(116, 48, 'oscillator inside, about 2.3 kHz', 's') + t(8, 100, '+ (long leg) on the GPIO, − on GND: HIGH = beep, LOW = quiet.', 's') + t(8, 110, 'Its 20 to 30 mA is within what an ESP32 pin can give.', 's')),
+
   buzzer_mod: svg('Active buzzer module', 160, hdr(196, 40, ['GND', 'I/P', 'VCC'])
     + p('M100 14h70', 'rail') + p('M188 78h-18v-64') + t(100, 10, 'VCC 3.3–5 V', 'red') + p(`M188 50h-4${G(184, 50)}`)
     + p('M100 14v10') + box(92, 24, 16, 16) + t(97, 35, '+', 'b') + p('M100 40v14') + t(112, 32, 'BZ1 active buzzer', 's') + t(112, 41, 'about 2.3 kHz', 's')
     + '<circle cx="100" cy="70" r="12"/>' + p('M106 63v14M100 54v10l6 3M106 73l-6 3v11M101 84l-1 3 3-1') + p(`M100 87v4${G(100, 91)}`)
     + p(`M188 64h-22${R(136, 64)}M136 64h-22v6h-8`) + t(140, 58, 'R1 1 kΩ', 's') + t(70, 74, 'Q1', 'b') + t(64, 84, 'NPN', 's')
     + t(8, 140, 'I/P HIGH → Q1 switches on → the buzzer sounds.', 's') + t(8, 150, 'Boards with an S8550 (PNP) beep on LOW instead.', 's')),
-
   dht11_mod: svg('DHT11 module', 150, p('M40 14h136', 'rail') + t(40, 10, 'VCC 3.3–5 V', 'red')
     + hdr(196, 40, ['GND', 'DATA', 'VCC']) + p('M188 78h-12v-64') + p(`M188 50h-2${G(186, 50)}`)
     + box(60, 50, 50, 60, 'DHT11') + t(106, 62, 'VCC', 's r') + t(106, 78, 'DATA', 's r') + t(106, 102, 'GND', 's r')

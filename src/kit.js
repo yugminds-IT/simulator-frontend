@@ -36,6 +36,7 @@ export const PARTS = {
   dht11_mod: { blurb: 'Reads air temperature and humidity through the vents in its blue case, and sends both as 40 bits of data over one wire.', features: ['0 to 50 °C (±2 °C), 20 to 90 % humidity (±5 %)', 'One reading per second at most', '10 kΩ pull-up and a power LED on the board', 'Pins on this board: GND, DATA, VCC'] },
   oled_mod: { blurb: 'A 0.96 inch, 128 × 64 pixel OLED screen with an SSD1306 driver. Every pixel makes its own light, so there is no backlight. It talks over I2C: just two signal wires, SDA (data) and SCL (clock).', features: ['128 × 64 pixels; text, numbers and simple drawings', 'I2C address 0x3C (0x3D with the address resistor moved)', 'Runs on 3.3 V or 5 V', 'Pins: GND, VCC, SCL, SDA'] },
   buzzer_mod: { blurb: 'An active buzzer module: the buzzer has its own oscillator, so switching I/P HIGH makes it beep by itself at one fixed tone (about 2.3 kHz).', features: ['One fixed tone: beeps and rhythms, not tunes', 'I/P HIGH = beep, LOW = quiet (S8550 boards are the other way round)', 'Runs on 3.3 to 5 V, louder at 5 V', 'Pins on this board: GND, I/P, VCC'] },
+  buzzer_12mm: { blurb: 'A bare 12 mm active buzzer with two legs. It has its own oscillator inside, so putting + HIGH makes it beep by itself at one fixed tone (about 2.3 kHz).', features: ['Two legs: + (the long one, by the + mark) and −', '+ → a signal pin, − → GND', 'One fixed tone: beeps and rhythms, not tunes', 'Runs on 3.3 to 5 V'] },
   leds: { blurb: 'Five 5 mm LEDs: red, green, yellow, blue and white. Current flows only one way: into the long leg (+, anode) and out of the short leg (−, cathode). Always use a resistor in series.', features: ['Long leg = + (anode); short leg and the flat side of the rim = − (cathode)', 'About 2 V for red, yellow and green, about 3 V for blue and white', '220 to 330 Ω in series keeps the current safe (5 to 20 mA)', 'Lights when its GPIO goes HIGH'] },
   dc_motor: { blurb: 'A small, fast DC motor with a propeller: a fan for your projects. It needs more current than a GPIO can give, so it runs from the L293D motor pins.', features: ['130-size toy motor, about 3 to 6 V', 'Swap its two leads to spin the other way', 'Goes on Left Motor or Right Motor'] },
   jumper_ff: { blurb: 'Female-to-female jumper wires: a socket at both ends. Every module and the ESP32 board in this kit has male pins, so one of these joins any pin to any pin.', features: ['Socket on both ends: push each onto a male pin', 'The kind this kit uses for every connection', '2.54 mm pitch; peel off as many as you need'] },
@@ -65,7 +66,7 @@ export const PORT_LABEL = { bat: 'BAT', rgy: 'RGY', ultrasonic: 'ULTRASONIC', i2
 // Components strip order for kids: what thinks, what senses (inputs), what acts (outputs), what powers and moves, the robot body.
 // Robo Coders ESP32 board kit (rc_board): the board page and the parts it uses, until it gets lessons
 export const RC_PART_GROUPS = [['Brain', ['rc_board', 'esp32']], ['Cables', ['jumper_ff', 'jumper_mf', 'jumper_mm', 'usb_cable']], ['Input', ['fc51', 'ldr_mod', 'hcsr04', 'dht11_mod']],
-  ['Output', ['leds', 'buzzer_mod', 'oled_mod', 'servo']], ['Power & motion', ['tt_motor', 'wheel', 'dc_motor']], ['Robot body', ['chassis']]];
+  ['Output', ['leds', 'buzzer_12mm', 'oled_mod', 'servo']], ['Power & motion', ['tt_motor', 'wheel', 'dc_motor']], ['Robot body', ['chassis']]];
 // how each part joins the ESP32 board (its pin columns: signal inner, GND middle, +5V outer)
 export const RC_NOTE = {
   esp32: 'Sits in the sockets in the middle of the board, USB over the left edge. Each of its pins also comes out on a 3-pin column.',
@@ -78,7 +79,7 @@ export const RC_NOTE = {
   hcsr04: 'Four jumper wires: VCC → +5V, GND → GND, TRIG and ECHO → two signal pins.',
   dht11_mod: 'Three jumper wires: VCC → +5V, GND → GND, DATA → a signal pin.',
   oled_mod: 'Four jumper wires: VCC → +5V, GND → GND, SDA and SCL → two signal pins. D21 and D22, the ESP32\'s usual I2C pins, also drive the motors on this board, so pick two others in the code.',
-  buzzer_mod: 'Three jumper wires: VCC → +5V, GND → GND, I/O → a signal pin.',
+  buzzer_12mm: 'Two jumper wires: + (long leg) → a signal pin, − (short leg) → GND.',
   leds: 'Two jumper wires per LED: long leg (+) → a signal pin, short leg (−) → a GND pin.',
   servo: 'Its 3-wire plug takes three jumper wires: brown → GND, red → +5V, orange → a signal pin.',
   tt_motor: 'Its two leads go onto Left Motor or Right Motor with jumper wires. On the 4-wheel chassis the two left motors share Left Motor and the two right motors share Right Motor.',
@@ -276,11 +277,25 @@ export const JR_LESSONS = [
 const RC_W = (p, v) => ['write', p, v], RC_WAIT = (s) => ['wait', s];
 const RW = (pin, label, role, col, dir, color) => ({ pin, label, role, col, dir, color }); // color: the jumper's colour in the book (default: by role)
 // ESP32 Board kit, Level 1: one lesson per book project (no quiz). A lesson opens wired and running; its wiring is its Build (`<id>-build`).
-const YELLOW = 0xe9b81c, BLACK = 0x1c1c1c, RED = 0xd63a1f, BLUE = 0x1f5fd6, ORANGE = 0xf2a33a, PINK = 0xe86fb8;
+const YELLOW = 0xe9b81c, BLACK = 0x1c1c1c, RED = 0xd63a1f, BLUE = 0x1f5fd6, ORANGE = 0xf2a33a, PINK = 0xe86fb8, PURPLE = 0x4b2a8c;
 const DIST = (n, a, b, c, cond = ['var', 'distance', '<', n]) => ['if', cond, [RC_W(4, a), RC_W(5, b), RC_W(14, c)]]; // red D4, yellow D5, blue D14
 // a motor module's pins are the L293D inputs that steer it (D19, D21 for LEFT MOTOR)
 // a motor lead: soldered to its terminal, a female socket on the LEFT MOTOR pin `at` (1 or 2). Either way round works: swapped, it spins the other way
-const RM = (n, color) => ({ pin: `terminal_${n}`, label: `lead ${n}`, role: 'mot', col: 'motor_l', at: n, color });
+// a bot step: if cond, set D19, D21 (left motor) and D22, D23 (right motor); `els` runs otherwise
+const BOT = (cond, a, b, c, d, els, more = []) => ['if', cond, [RC_W(19, a), RC_W(21, b), RC_W(22, c), RC_W(23, d), ...more], els]; // more: extra blocks after the motors
+// a jumper from the twisted joint of lead n of both motors on one side (the 4WD chassis: two motors in parallel on one header)
+const RJ = (n, color, col = 'motor_l') => ({ ...RM(n, color, col), pin: `join_${n}`, label: `joined lead ${n}` });
+const RM = (n, color, col = 'motor_l') => ({ pin: `terminal_${n}`, label: `lead ${n}`, role: 'mot', col, at: n, color });
+export const RC_MOTOR_HDR = { motor_l: 'LEFT MOTOR', motor_r: 'RIGHT MOTOR' }, RC_MOTOR_NO = { motor_l: 1, motor_r: 2 }; // the board's two motor headers, as printed
+/** Project 3's car parts (2 LDRs, buzzer, twisted motor pairs); Project 6 adds the ultrasonic */
+const LIGHT_CAR = [{ id: 'ldr_mod', model: 'ldr_mod', name: 'Right LDR', lamp: 'Right lamp', car: [95, 40, 180], route: [[52, 30], [52, -44], [-10, -44], [-10, -44, 44]], pinDir: [1, 0, 0], anchor: 'anchor_ldr_mod_ldr', pins: { do: 35 },
+      jumpers: [RW('do', 'DO', 'sig', 'd35', 'in', YELLOW), RW('gnd', 'GND', 'gnd', 'd35', undefined, BLACK), RW('vcc', 'VCC', '5v', 'd35', undefined, RED)] },
+    { id: 'ldr_mod', model: 'ldr_mod', name: 'Left LDR', lamp: 'Left lamp', car: [95, -40, 180], route: [[10, -45, 44]], pinDir: [1, 0, 0], anchor: 'anchor_ldr_mod_ldr', pins: { do: 34 },
+      jumpers: [RW('do', 'DO', 'sig', 'd34', 'in', ORANGE), RW('gnd', 'GND', 'gnd', 'd34', undefined, BLACK), RW('vcc', 'VCC', '5v', 'd34', undefined, RED)] },
+    { id: 'buzzer_12mm', model: 'buzzer_12mm', name: 'Buzzer', car: [-62, 24, 0], buzz: true, low: true, pinDir: [1, 0, 0], anchor: 'anchor_buzzer_12mm_body', pins: { neg: 4 },
+      jumpers: [RW('neg', '− (short leg)', 'sig', 'd4', 'out', BLACK), RW('pos', '+ (long leg)', '5v', 'd4', undefined, RED)] },
+    { id: 'tt_motor', model: 'tt_motor', name: 'Left motors', motor: 'left', beside: 'motor_l', onCar: 'rl', pair: 'fl', wheels: ['fl', 'rl'], solder: true, pins: { 1: 19, 2: 21 }, jumpers: [RJ(1, PURPLE), RJ(2, PINK)] },
+    { id: 'tt_motor', model: 'tt_motor', name: 'Right motors', motor: 'right', beside: 'motor_r', onCar: 'rr', pair: 'fr', wheels: ['fr', 'rr'], solder: true, pins: { 1: 23, 2: 22 }, jumpers: [RJ(1, PURPLE, 'motor_r'), RJ(2, PINK, 'motor_r')] }];
 export const RC_LESSONS = [
   { id: 'rc-blink', rcLesson: true, cardTitle: 'Project 1 · LED blinking', thumb: 'leds', heading: 'Project 1: LED Blinking with ESP32',
     lede: 'Design a simple LED blinking circuit using the ESP32 and control it through block-based coding. The program turns pin 4 on, waits, turns it off, waits, and repeats for ever.',
@@ -393,7 +408,191 @@ export const RC_LESSONS = [
     // the real FC-51: OUT LOW while it sees something (sellers' docs), so "something in front" is OUT = 0; the book (p. 129) says HIGH
     blocks: { notes: ['Project 5: Motion Detection', 'IR sensor: OUT on D34 (0 = something in front, 1 = nothing), VCC on +5V, GND on GND', 'D4: LED (on when something is close)'],
       setup: [['mode', 34, 'input'], ['mode', 4, 'output']], loop: [['if', ['read', 34, 0], [RC_W(4, 1)], [RC_W(4, 0)]]] } },
+  // Level 2 (book: 2, ids rc2-…): its own shelf book, lessons and Build list
+  { id: 'rc2-object', book: 2, rcLesson: true, cardTitle: 'Project 1 · Object detector', thumb: 'hcsr04', heading: 'Project 1: Object Detector',
+    lede: 'Build an Object Detection System with an HC-SR04 ultrasonic sensor, an LED, a buzzer and the ESP32 board. When an object comes within 10 cm, the LED lights up and the buzzer sounds an alert.',
+    features: ['Parts: ESP32 board, HC-SR04 ultrasonic sensor, 1 LED, a buzzer (for a sound alert), jumper wires',
+      'HC-SR04: VCC → +5V (purple), TRIG → D13 (pink), ECHO → D12 (orange), GND → GND (black)', 'LED: long leg (+) → D4 (red wire), short leg (−) → GND (black wire)',
+      'Buzzer: + (long leg) → D5 (red wire), − → GND (black wire)', 'Object within 10 cm: LED and buzzer ON · further away: both OFF',
+      'On the real kit: switch the kit OFF before uploading, unplug the USB cable after uploading, then switch it ON and watch'],
+    observation: 'The LED turns ON and the buzzer beeps when an object is detected within 10 cm. When the object moves further away, both turn OFF.',
+    tryIt: 'Drag the car or box towards the sensor (or move the Distance slider below 10 cm): the LED lights and the buzzer beeps. Move it away and both stop.',
+    knowTitle: 'Know your parts',
+    know: ['The HC-SR04\'s T speaker sends a short burst of ultrasound; the R microphone hears the echo bounce back',
+      'TRIG starts a ping; ECHO stays HIGH for as long as the sound takes to go there and back. Distance = that time × the speed of sound ÷ 2',
+      '"distance > 0 and distance < 10" means "something within 10 cm". A reading of 0 means no echo came back, so nothing is there',
+      'The buzzer is active: it has its own oscillator, so + HIGH makes it beep by itself. Its long leg is +',
+      'The LED: long leg (+) to its signal pin, short leg (−) to GND'],
+    params: [{ key: 'cm', label: 'Distance', min: 2, max: 40, step: 1, unit: 'cm', value: 20 }],
+    pinout: [['D13 · signal', 'HC-SR04 TRIG, pink wire'], ['D12 · signal', 'HC-SR04 ECHO, orange wire'], ['+5V (outer pin)', 'HC-SR04 VCC, purple wire'],
+      ['D4 · signal', 'LED long leg (+), red wire'], ['D5 · signal', 'buzzer + (long leg), red wire'], ['GND (middle pins)', 'LED −, buzzer − and HC-SR04 GND, black wires']],
+    specs: [['Sensor', 'HC-SR04, 2 to 400 cm'], ['TRIG / ECHO', 'D13 / D12'], ['LED (D4)', 'ON within 10 cm'], ['Buzzer (D5)', 'beeps within 10 cm'], ['Reading', 'about 10 times a second']],
+    kit: [{ id: 'led', model: 'leds', name: 'Red LED', keep: 'leds_red', pinDir: [1, 0, 0], legs: true, glow: 'leds_red', glowHex: 0xff3020, pins: { 3: 4 },
+      jumpers: [RW('red_anode', 'long leg (+)', 'sig', 'd4', 'out', RED), RW('red_cathode', 'short leg (−)', 'gnd', 'd4', undefined, BLACK)] },
+    // a bare 2-leg active buzzer, left of the board level with D5 as the diagram draws it, legs towards the board
+    { id: 'buzzer_12mm', model: 'buzzer_12mm', name: 'Buzzer', end: true, buzz: true, pinDir: [1, 0, 0], anchor: 'anchor_buzzer_12mm_body', pins: { pos: 5 },
+      jumpers: [RW('pos', '+ (long leg)', 'sig', 'd5', 'out', RED), RW('neg', '− (short leg)', 'gnd', 'd5', undefined, BLACK)] },
+    { id: 'hcsr04', model: 'hcsr04', name: 'Ultrasonic sensor', stand: 11, pinDir: [0, 0, 1], sonar: true, pins: { 1: 13, 2: 12 },
+      jumpers: [RW('vcc', 'VCC', '5v', 'd13', undefined, PURPLE), RW('trig', 'TRIG', 'sig', 'd13', 'out', PINK), RW('echo', 'ECHO', 'sig', 'd12', 'in', ORANGE), RW('gnd', 'GND', 'gnd', 'd12', undefined, BLACK)] }],
+    blocks: { notes: ['Level 2 · Project 1: Object Detector', 'HC-SR04: TRIG on D13, ECHO on D12, VCC on +5V, GND on GND', 'D4: LED    D5: buzzer (both on when an object is within 10 cm)'],
+      setup: [['mode', 13, 'output'], ['mode', 12, 'input'], ['mode', 4, 'output'], ['mode', 5, 'output']],
+      loop: [['setDist', 'distance', 13, 12], ['if', ['and', ['var', 'distance', '>', 0], ['var', 'distance', '<', 10]], [RC_W(4, 1), RC_W(5, 1)], [RC_W(4, 0), RC_W(5, 0)]], RC_WAIT(0.1)] } }, // 0 = no echo: nothing there
+  { id: 'rc2-light-bot', book: 2, rcLesson: true, cardTitle: 'Project 2 · Light detecting bot', thumb: 'ldr_mod', heading: 'Project 2: Light Detecting Bot',
+    lede: 'Build a Light-Detecting Bot with two DC gear motors, the ESP32 board and two LDR (Light Dependent Resistor) sensor modules. The bot follows light: it drives towards it, turns towards the side that sees it, and turns on the spot to search when it is dark all round.',
+    features: ['Parts: ESP32 board, 2 LDR sensor modules, 2 DC gear motors, the motor driver on the Robo Coders board (L293D), jumper wires',
+      'Right LDR: DO → D13 (yellow) · Left LDR: DO → D12 (orange) · each GND → GND (black), VCC → +5V (red)',
+      'Left motor: its two leads → the Left Motor pins (D19, D21) · Right motor: its two leads → the Right Motor pins (D22, D23)',
+      'Light on both: forwards · light on the right only: turn right · light on the left only: turn left · dark on both: turn on the spot to search',
+      'On the real kit: switch the kit OFF before uploading, unplug the USB cable after uploading, then switch it ON and watch'],
+    observation: 'With both lamps on, both motors turn forwards. Switch off the left lamp and only the left motor turns, so the bot turns right towards the light; switch off the right lamp instead and it turns left. With both lamps off, the motors turn opposite ways: the bot spins on the spot looking for light.',
+    tryIt: 'Click a lamp to switch it off (or drag it away): the bot turns towards the lamp that is still on. Switch both off and it spins on the spot to search.',
+    knowTitle: 'Know your parts',
+    know: ['An LDR\'s resistance drops as light gets brighter; each module\'s LM393 turns that into DO: LOW (0) in the light, HIGH (1) in the dark',
+      'Two sensors tell the bot where the light is: both see it → it is ahead; only one sees it → it is on that side',
+      'A motor never goes on an ESP32 pin: the L293D chip on the board drives the Left Motor and Right Motor pins for it',
+      'Left motor forwards: D19 HIGH, D21 LOW. Right motor forwards: D22 HIGH, D23 LOW. Both pins LOW stops a motor',
+      'To turn, one motor runs and the other stops; to spin on the spot, the two run opposite ways'],
+    params: [{ key: 'light', label: 'Room light', min: 0, max: 100, step: 1, unit: '%', value: 20 }], // + a desk lamp on each LDR to drag or switch off
+    pinout: [['D13 · signal (inner pin)', 'right LDR module DO, yellow wire'], ['D12 · signal (inner pin)', 'left LDR module DO, orange wire'], ['GND (middle pins)', 'both LDR modules GND, black wires'], ['+5V (outer pins)', 'both LDR modules VCC, red wires'],
+      ['Left Motor (Motor 1)', 'left motor\'s two leads, purple and pink'], ['Right Motor (Motor 2)', 'right motor\'s two leads, purple and pink']],
+    specs: [['Sensors', '2 LDR modules, DO on D13 (right) and D12 (left)'], ['Both light (0, 0)', 'forwards: D19 HIGH, D21 LOW, D22 HIGH, D23 LOW'], ['Right light only', 'turn right: left motor on, right motor stopped'],
+      ['Left light only', 'turn left: right motor on, left motor stopped'], ['Both dark (1, 1)', 'spin to search: left motor backwards, right motor forwards']],
+    // the two sensors side by side in one row off the D13/D12 edge (shift: mm along the edge), each with its own desk lamp
+    kit: [{ id: 'ldr_mod', model: 'ldr_mod', name: 'Right LDR', lamp: 'Right lamp', near: true, row: 0, shift: 15, pinDir: [1, 0, 0], anchor: 'anchor_ldr_mod_ldr', pins: { do: 13 },
+      jumpers: [RW('do', 'DO', 'sig', 'd13', 'in', YELLOW), RW('gnd', 'GND', 'gnd', 'd13', undefined, BLACK), RW('vcc', 'VCC', '5v', 'd13', undefined, RED)] },
+    { id: 'ldr_mod', model: 'ldr_mod', name: 'Left LDR', lamp: 'Left lamp', near: true, row: 0, shift: 47, pinDir: [1, 0, 0], anchor: 'anchor_ldr_mod_ldr', pins: { do: 12 },
+      jumpers: [RW('do', 'DO', 'sig', 'd12', 'in', ORANGE), RW('gnd', 'GND', 'gnd', 'd12', undefined, BLACK), RW('vcc', 'VCC', '5v', 'd12', undefined, RED)] },
+    { id: 'tt_motor', model: 'tt_motor', name: 'Left motor', motor: 'left', beside: 'motor_l', shift: -26, solder: true, pins: { 1: 19, 2: 21 }, jumpers: [RM(1, PURPLE), RM(2, PINK)] },
+    { id: 'tt_motor', model: 'tt_motor', name: 'Right motor', motor: 'right', beside: 'motor_r', solder: true, pins: { 1: 23, 2: 22 }, jumpers: [RM(1, PURPLE, 'motor_r'), RM(2, PINK, 'motor_r')] }],
+    // our own take on the book's sample: the real module reads 0 in the light, and one if … else if chain so exactly one case runs
+    blocks: { notes: ['Level 2 · Project 2: Light Detecting Bot', 'LDR modules: right DO on D13, left DO on D12 (0 = light, 1 = dark)', 'Left motor: D19, D21 (HIGH, LOW = forwards)    Right motor: D22, D23 (HIGH, LOW = forwards)'],
+      setup: [['mode', 19, 'output'], ['mode', 21, 'output'], ['mode', 22, 'output'], ['mode', 23, 'output'], ['mode', 13, 'input'], ['mode', 12, 'input']],
+      loop: [BOT(['and', ['read', 13, 0], ['read', 12, 0]], 1, 0, 1, 0, [BOT(['and', ['read', 13, 0], ['read', 12, 1]], 1, 0, 0, 0, [BOT(['and', ['read', 13, 1], ['read', 12, 0]], 0, 0, 1, 0, [RC_W(19, 0), RC_W(21, 1), RC_W(22, 1), RC_W(23, 0)])])])] } },
+  { id: 'rc2-light-follower', book: 2, rcLesson: true, car: true, dark: true, cardTitle: 'Project 3 · Light following robot', thumb: 'chassis', heading: 'Project 3: Control Robot Movement Based on Light',
+    lede: 'Program a robot that follows light with two LDR sensors and two motor sides, built on the 4-wheel chassis. With light ahead it drives straight, with light to one side it turns that way, and in the dark it stops. A buzzer sounds while it sees light.',
+    features: ['Parts: ESP32 board, the chassis with its BO motors and wheels, 2 LDR sensor modules, the active buzzer (optional), jumper wires; the motor driver (L293D) is on the board',
+      'Left LDR: DO → D34 (orange) · Right LDR: DO → D35 (yellow) · each GND → GND (black), VCC → +5V (red)',
+      'Buzzer: − (short leg) → D4, + (long leg) → +5V',
+      'Motors, 4 BO motors: on each side, twist one wire of the front motor with one wire of the back motor and put a jumper on the joint → OUT1; the other two wires → OUT2. Left motors → Left Motor (D19, D21), right motors → Right Motor (D22, D23)',
+      'Light on both: forwards · on the right only: turn right · on the left only: turn left · dark on both: stop',
+      'On the real kit: switch the kit OFF before uploading, unplug the USB cable after uploading, then switch it ON and shine a torch'],
+    observation: 'In the dark the robot sits still and quiet. Switch on both lamps (light straight ahead) and all four wheels turn forwards while the buzzer sounds. With only the left lamp on, just the right wheels turn, so the robot swings left towards the light; with only the right lamp on it swings right.',
+    tryIt: 'The robot starts in the dark. Click a lamp and switch it on: the wheels on the other side turn, so the robot turns towards the light, and the buzzer sounds. Switch both on for straight ahead.',
+    knowTitle: 'Know your parts',
+    know: ['Each LDR module\'s DO is LOW (0) in the light and HIGH (1) in the dark: two of them tell the robot where the light is',
+      'D34 and D35 are input-only pins: a good place for sensors',
+      'The buzzer\'s + is on +5V and its − on D4, so it sounds when D4 is LOW and stays quiet when D4 is HIGH',
+      'The two motors on one side are joined wire to wire (in parallel), so they always get the same signal and turn together',
+      'To turn towards the light, the wheels on the far side run and the near side stops',
+      'Both pins of a motor LOW stops it: in the dark the robot waits'],
+    params: [{ key: 'light', label: 'Room light', min: 0, max: 100, step: 1, unit: '%', value: 20 }], // + a lamp in front of each LDR
+    pinout: [['D34 · signal (inner pin)', 'left LDR module DO, orange wire'], ['D35 · signal (inner pin)', 'right LDR module DO, yellow wire'], ['GND (middle pins)', 'both LDR modules GND, black wires'], ['+5V (outer pins)', 'both LDR modules VCC and the buzzer\'s +, red wires'],
+      ['D4 · signal (inner pin)', 'buzzer − (short leg), black wire'], ['Left Motor OUT1 / OUT2', 'left front + back motors, wires twisted in pairs: purple and pink jumpers'], ['Right Motor OUT1 / OUT2', 'right front + back motors, wires twisted in pairs: purple and pink jumpers']],
+    specs: [['Sensors', '2 LDR modules, DO on D34 (left) and D35 (right)'], ['Light ahead (0, 0)', 'forwards: D19 HIGH, D21 LOW, D22 HIGH, D23 LOW; buzzer on'], ['Light on the right', 'turn right: left wheels on, right wheels stopped; buzzer on'],
+      ['Light on the left', 'turn left: right wheels on, left wheels stopped; buzzer on'], ['Dark (1, 1)', 'stop: all motor pins LOW, buzzer off (D4 HIGH)']],
+    // on the chassis's top deck (car: [x, z] mm from its centre, yaw°; front = +x, left = -z): the LDRs at the front corners looking forwards, the buzzer behind the board.
+    // 4 BO motors: on each side, lead 1 of the front and back motors is twisted together and one jumper goes to OUT1, the same for lead 2 → OUT2 (user, 2026-12-13)
+    // route: [x, z, h] mm from the deck centre (h above the deck, else lying on it). The left LDR's wires rise past the board's edge into D34 from the front;
+    // the right LDR's run flat round the front of the board and up its left edge into D35 from behind, so nothing crosses the ESP32;
+    // the side run stays 9 mm off the board's edge, clear of the front wheels' inner faces (z ≈ ±53)
+    kit: LIGHT_CAR,
+    // the book's four ifs, in our style: the real module reads 0 in the light; one if … else if chain; the buzzer sounds whenever light is seen
+    blocks: { notes: ['Level 2 · Project 3: Control Robot Movement Based on Light', 'LDR modules: left DO on D34, right DO on D35 (0 = light, 1 = dark)', 'Buzzer: − on D4, + on +5V (LOW = sound)    Motors: Left D19, D21 · Right D22, D23 (HIGH, LOW = forwards)'],
+      setup: [['mode', 19, 'output'], ['mode', 21, 'output'], ['mode', 22, 'output'], ['mode', 23, 'output'], ['mode', 4, 'output'], ['mode', 35, 'input'], ['mode', 34, 'input']],
+      loop: [BOT(['and', ['read', 35, 0], ['read', 34, 0]], 1, 0, 1, 0, [BOT(['and', ['read', 35, 0], ['read', 34, 1]], 1, 0, 0, 0, [BOT(['and', ['read', 35, 1], ['read', 34, 0]], 0, 0, 1, 0,
+        [RC_W(19, 0), RC_W(21, 0), RC_W(22, 0), RC_W(23, 0), RC_W(4, 1)], [RC_W(4, 0)])], [RC_W(4, 0)])], [RC_W(4, 0)])] } },
+  // Level 2 · Project 4 (book pp. 126–128): the same 4WD car, no sensors. The book's code reads D13 and D12 and picks a move from the pair;
+  // nothing is wired to them (the parts list has no sensor), so they float and read random HIGH/LOW: that is the "random" (our reading of the book, 2026-12-13)
+  // TODO(book): confirm nothing is meant to be plugged into D12 / D13
+  { id: 'rc2-random-bot', book: 2, rcLesson: true, car: true, floating: [13, 12], cardTitle: 'Project 4 · Random movement bot', thumb: 'chassis', heading: 'Project 4: Random Movement Bot',
+    lede: 'Program a robot that wanders in random directions on the 4-wheel chassis. The ESP32 reads two inputs, D13 and D12, and the pair of values picks the move: forward, backward, turn right or turn left.',
+    features: ['Parts: ESP32 board, the chassis with its 4 BO motors and wheels, jumper wires; the motor driver (L293D) is on the board',
+      'Motors: on each side, twist one wire of the front motor with one wire of the back motor and put a jumper on the joint → OUT1; the other two wires → OUT2. Left motors → Left Motor (D19, D21), right motors → Right Motor (D22, D23)',
+      'D13 and D12 are inputs with nothing plugged in: a floating input picks up electrical noise, so it reads HIGH or LOW at random',
+      'D13 HIGH, D12 HIGH: forward · both LOW: backward · D13 HIGH, D12 LOW: turn right · D13 LOW, D12 HIGH: turn left',
+      'On the real kit: switch the kit OFF before uploading, unplug the USB cable after uploading, then switch it ON and watch it explore'],
+    observation: 'The robot never does the same thing for long: it drives forward, backs up, swings right or left, each time D13 and D12 change. Watch IO13 and IO12 in the pin panel flip on their own.',
+    tryIt: 'Press Run and watch the pins: IO13 and IO12 flip between HIGH and LOW by themselves, and each pair of values sets the four motor pins.',
+    knowTitle: 'Know your parts',
+    know: ['An input pin with nothing connected is "floating": it is not held HIGH or LOW, so it reads whatever noise it picks up',
+      'Two inputs give four combinations (HIGH HIGH, LOW LOW, HIGH LOW, LOW HIGH): one move for each',
+      'Both motor pins of a side: HIGH, LOW turns it forwards; LOW, HIGH turns it backwards; both LOW stops it',
+      'To turn right, the left wheels run and the right wheels stop; to turn left, the other way round',
+      'The two motors on one side are joined wire to wire (in parallel), so they always turn together'],
+    pinout: [['D13 · input', 'nothing plugged in (floating)'], ['D12 · input', 'nothing plugged in (floating)'],
+      ['Left Motor OUT1 / OUT2', 'left front + back motors, wires twisted in pairs: purple and pink jumpers'], ['Right Motor OUT1 / OUT2', 'right front + back motors, wires twisted in pairs: purple and pink jumpers']],
+    specs: [['Inputs', 'D13 and D12, floating (random HIGH / LOW)'], ['D13 HIGH, D12 HIGH', 'forward: D19 HIGH, D21 LOW, D22 HIGH, D23 LOW'], ['D13 LOW, D12 LOW', 'backward: D19 LOW, D21 HIGH, D22 LOW, D23 HIGH'],
+      ['D13 HIGH, D12 LOW', 'turn right: left wheels on, right wheels stopped'], ['D13 LOW, D12 HIGH', 'turn left: right wheels on, left wheels stopped']],
+    kit: [{ id: 'tt_motor', model: 'tt_motor', name: 'Left motors', motor: 'left', beside: 'motor_l', onCar: 'rl', pair: 'fl', wheels: ['fl', 'rl'], solder: true, pins: { 1: 19, 2: 21 }, jumpers: [RJ(1, PURPLE), RJ(2, PINK)] },
+      { id: 'tt_motor', model: 'tt_motor', name: 'Right motors', motor: 'right', beside: 'motor_r', onCar: 'rr', pair: 'fr', wheels: ['fr', 'rr'], solder: true, pins: { 1: 23, 2: 22 }, jumpers: [RJ(1, PURPLE, 'motor_r'), RJ(2, PINK, 'motor_r')] }],
+    // the book's four ifs, in our style: one if … else if chain (the last pair, D13 LOW and D12 HIGH, is the else)
+    blocks: { notes: ['Level 2 · Project 4: Random Movement Bot', 'Inputs: D13 and D12, nothing plugged in (they float: random HIGH / LOW)', 'Motors: Left D19, D21 · Right D22, D23 (HIGH, LOW = forwards)'],
+      setup: [['mode', 19, 'output'], ['mode', 21, 'output'], ['mode', 22, 'output'], ['mode', 23, 'output'], ['mode', 13, 'input'], ['mode', 12, 'input']],
+      loop: [BOT(['and', ['read', 13, 1], ['read', 12, 1]], 1, 0, 1, 0, [BOT(['and', ['read', 13, 0], ['read', 12, 0]], 0, 1, 0, 1, [BOT(['and', ['read', 13, 1], ['read', 12, 0]], 1, 0, 0, 0,
+        [RC_W(19, 0), RC_W(21, 0), RC_W(22, 1), RC_W(23, 0)])])])] } },
+  // Level 2 · Project 5 (book pp. 131–133): Spiral Movement Bot. The book's printed code is Project 4's (it reads D13 / D12), which cannot draw a spiral;
+  // the user chose a real spiral from on/off timing (2026-12-13): the left motors always run, the right motors pulse, and the straight part grows each round
+  { id: 'rc2-spiral-bot', book: 2, rcLesson: true, car: true, cardTitle: 'Project 5 · Spiral movement bot', thumb: 'chassis', heading: 'Project 5: Spiral Movement Bot',
+    lede: 'Program a robot that drives in a spiral with no sensors at all, on the 4-wheel chassis. The left motors run all the time; the right motors switch on and off. Each round the right motors stay on a little longer, so the robot turns less and the circles grow.',
+    features: ['Parts: ESP32 board, the chassis with its 4 BO motors and wheels, jumper wires; the motor driver (L293D) is on the board',
+      'Motors: on each side, twist one wire of the front motor with one wire of the back motor and put a jumper on the joint → OUT1; the other two wires → OUT2. Left motors → Left Motor (D19, D21), right motors → Right Motor (D22, D23)',
+      'Both sides on: straight ahead · right side off: the robot curves to the right',
+      'Each repeat block drives straight a little longer (0.1 s, 0.2 s … 0.5 s) between the same 0.4 s curves, so every loop is wider than the last',
+      'On the real kit: switch the kit OFF before uploading, unplug the USB cable after uploading, then switch it ON on an open floor'],
+    observation: 'The robot curls round in a tight circle, then each lap gets a little wider: a spiral growing outwards. After the widest lap it stops for 2 seconds and starts a new spiral.',
+    tryIt: 'Press Run and watch the trail: tight circles first, then wider ones. Change the wait times in the repeat blocks to make the spiral tighter or looser.',
+    knowTitle: 'Know your parts',
+    know: ['When one side turns faster than the other, the robot curves: this is differential drive',
+      'Switching a side on and off quickly makes it slower on average, like a dimmer made of time',
+      'More time straight and the same time curving = a gentler turn = a wider circle',
+      'Both motor pins of a side LOW stops it; HIGH, LOW turns it forwards',
+      'The two motors on one side are joined wire to wire (in parallel), so they always turn together'],
+    pinout: [['Left Motor OUT1 / OUT2', 'left front + back motors, wires twisted in pairs: purple and pink jumpers'], ['Right Motor OUT1 / OUT2', 'right front + back motors, wires twisted in pairs: purple and pink jumpers']],
+    specs: [['Straight', 'D19 HIGH, D21 LOW, D22 HIGH, D23 LOW'], ['Curve right', 'D22 LOW: left wheels on, right wheels stopped, for 0.4 s'],
+      ['Rounds', '5 repeat blocks of 10, straight for 0.1, 0.2, 0.3, 0.4 then 0.5 s'], ['End', 'all motor pins LOW, wait 2 s, start again']],
+    kit: [{ id: 'tt_motor', model: 'tt_motor', name: 'Left motors', motor: 'left', beside: 'motor_l', onCar: 'rl', pair: 'fl', wheels: ['fl', 'rl'], solder: true, pins: { 1: 19, 2: 21 }, jumpers: [RJ(1, PURPLE), RJ(2, PINK)] },
+      { id: 'tt_motor', model: 'tt_motor', name: 'Right motors', motor: 'right', beside: 'motor_r', onCar: 'rr', pair: 'fr', wheels: ['fr', 'rr'], solder: true, pins: { 1: 23, 2: 22 }, jumpers: [RJ(1, PURPLE, 'motor_r'), RJ(2, PINK, 'motor_r')] }],
+    blocks: { notes: ['Level 2 · Project 5: Spiral Movement Bot', 'Left motors always forward; the right motors switch on and off', 'Each repeat drives straight a little longer, so the circles grow: a spiral'],
+      setup: [['mode', 19, 'output'], ['mode', 21, 'output'], ['mode', 22, 'output'], ['mode', 23, 'output']],
+      loop: [...[0.1, 0.2, 0.3, 0.4, 0.5].map((t) => ['repeat', 10, [RC_W(19, 1), RC_W(21, 0), RC_W(22, 1), RC_W(23, 0), RC_WAIT(t), RC_W(22, 0), RC_WAIT(0.4)]]),
+        RC_W(19, 0), RC_W(21, 0), RC_W(22, 0), RC_W(23, 0), RC_WAIT(2)] } },
+  // Level 2 · Project 6 (book pp. 136–137): Buzzer Alert with Obstacle Avoidance and Light Detection. No code page: built from the book's behaviour text (user, 2026-12-13).
+  // Pins: the diagram's LDRs on D34 / D35 and buzzer on D4 (the text's "D4 and D5" contradicts it; the user chose the diagram); HC-SR04 Trig D12, Echo D13 as the text says.
+  // Not in the book (user's choice): the buzzer sounds at an obstacle; light on one side turns towards it and dark stops, as in Project 3
+  { id: 'rc2-buzzer-bot', book: 2, rcLesson: true, car: true, dark: true, cardTitle: 'Project 6 · Buzzer alert robot', thumb: 'chassis', heading: 'Project 6: Buzzer Alert with Obstacle Avoidance and Light Detection',
+    lede: 'Program a robot that follows light and avoids obstacles, on the 4-wheel chassis. Two LDRs find the light, an ultrasonic sensor watches the path, and a buzzer sounds an alert when something is closer than 5 cm.',
+    features: ['Parts: ESP32 board, HC-SR04 ultrasonic sensor, 2 LDR sensor modules, the active buzzer, the chassis with its BO motors and wheels, jumper wires; the motor driver (L293D) is on the board',
+      'Ultrasonic: TRIG → D12, ECHO → D13, VCC → +5V, GND → GND',
+      'Left LDR: DO → D34 · Right LDR: DO → D35 · Buzzer: − (short leg) → D4, + (long leg) → +5V',
+      'Motors, 4 BO motors: on each side, twist one wire of the front motor with one wire of the back motor and put a jumper on the joint → OUT1; the other two wires → OUT2. Left motors → Left Motor (D19, D21), right motors → Right Motor (D22, D23)',
+      'Path clear and light on both LDRs: forwards · obstacle within 5 cm: stop and beep, wait 1 s, turn right for 1 s, then carry on',
+      'On the real kit: switch the kit OFF before uploading, unplug the USB cable after uploading, then switch it ON and shine a torch'],
+    observation: 'With the torch ahead and nothing in the way, the robot drives towards the light. When it gets within 5 cm of a box or a wall it stops, the buzzer beeps, it waits a second, swings right for a second and then carries on following the light.',
+    tryIt: 'Drag the torch behind a box. The robot drives towards the light, stops at the box with a beep, turns right and tries again.',
+    knowTitle: 'Know your parts',
+    know: ['The HC-SR04 sends a sound pulse from TRIG and times its echo on ECHO: the time gives the distance in cm',
+      'Each LDR module\'s DO is LOW (0) in the light and HIGH (1) in the dark',
+      'The buzzer\'s + is on +5V and its − on D4, so it sounds when D4 is LOW',
+      'The obstacle check comes first: safety before following the light',
+      'Turning right for 1 s points the robot away from the obstacle before it moves on'],
+    pinout: [['D12 · signal (inner pin)', 'ultrasonic TRIG, purple wire'], ['D13 · signal (inner pin)', 'ultrasonic ECHO, yellow wire'], ['D34 · signal (inner pin)', 'left LDR module DO, orange wire'], ['D35 · signal (inner pin)', 'right LDR module DO, yellow wire'],
+      ['GND (middle pins)', 'ultrasonic, LDR modules GND, black wires'], ['+5V (outer pins)', 'ultrasonic VCC, LDR modules VCC and the buzzer\'s +, red wires'], ['D4 · signal (inner pin)', 'buzzer − (short leg), black wire'],
+      ['Left Motor OUT1 / OUT2', 'left front + back motors, wires twisted in pairs: purple and pink jumpers'], ['Right Motor OUT1 / OUT2', 'right front + back motors, wires twisted in pairs: purple and pink jumpers']],
+    specs: [['Obstacle (under 5 cm)', 'stop, buzzer on (D4 LOW), wait 1 s, turn right 1 s, buzzer off'], ['Light ahead (0, 0)', 'forwards: D19 HIGH, D21 LOW, D22 HIGH, D23 LOW'],
+      ['Light on the right', 'turn right: left wheels on, right wheels stopped'], ['Light on the left', 'turn left: right wheels on, left wheels stopped'], ['Dark (1, 1)', 'stop: all motor pins LOW']],
+    params: [{ key: 'light', label: 'Room light', min: 0, max: 100, step: 1, unit: '%', value: 20 }, { key: 'cm', label: 'Distance', min: 2, max: 40, step: 1, unit: 'cm', value: 20 }], // + a lamp in front of each LDR
+    kit: [{ id: 'hcsr04', model: 'hcsr04', name: 'Ultrasonic sensor', car: [112, 0, 0], stand: true, sonar: true, pinDir: [-1, 0, 0], pins: { 1: 12, 2: 13 },
+      jumpers: [RW('vcc', 'VCC', '5v', 'd12', undefined, RED), RW('trig', 'TRIG', 'sig', 'd12', 'out', PURPLE), RW('echo', 'ECHO', 'sig', 'd13', 'in', YELLOW), RW('gnd', 'GND', 'gnd', 'd13', undefined, BLACK)] },
+      // the LDRs out at the front corners (z ±62, not ±40) so the ultrasonic between them, its toy car and the two lamps each get room
+      ...LIGHT_CAR.map((m) => (m.model === 'ldr_mod' ? { ...m, car: [m.car[0], Math.sign(m.car[1]) * 62, m.car[2]] } : m))],
+    blocks: { notes: ['Level 2 · Project 6: Buzzer alert robot', 'Ultrasonic: TRIG D12, ECHO D13 · LDRs: left D34, right D35 (0 = light) · Buzzer − on D4 (LOW = sound)', 'Motors: Left D19, D21 · Right D22, D23 (HIGH, LOW = forwards)'],
+      setup: [['mode', 19, 'output'], ['mode', 21, 'output'], ['mode', 22, 'output'], ['mode', 23, 'output'], ['mode', 4, 'output'], ['mode', 12, 'output'], ['mode', 13, 'input'], ['mode', 35, 'input'], ['mode', 34, 'input']],
+      loop: [['setDist', 'distance', 12, 13], RC_W(4, 1),
+        ['if', ['and', ['var', 'distance', '>', 0], ['var', 'distance', '<', 5]],
+          [RC_W(19, 0), RC_W(21, 0), RC_W(22, 0), RC_W(23, 0), RC_W(4, 0), RC_WAIT(1), RC_W(19, 1), RC_W(21, 0), RC_W(22, 0), RC_W(23, 0), RC_WAIT(1), RC_W(4, 1)],
+          [BOT(['and', ['read', 35, 0], ['read', 34, 0]], 1, 0, 1, 0, [BOT(['and', ['read', 35, 0], ['read', 34, 1]], 1, 0, 0, 0, [BOT(['and', ['read', 35, 1], ['read', 34, 0]], 0, 0, 1, 0,
+            [RC_W(19, 0), RC_W(21, 0), RC_W(22, 0), RC_W(23, 0)])])])]]] } },
 ];
-const RC_AT = { sig: (w) => `${w.col.toUpperCase()} (inner pin)`, gnd: () => 'GND (middle pin)', '5v': () => '+5V (outer pin)', mot: (w) => `LEFT MOTOR pin ${w.at} (Motor 1)` };
+const RC_AT = { sig: (w) => `${w.col.toUpperCase()} (inner pin)`, gnd: () => 'GND (middle pin)', '5v': () => '+5V (outer pin)', mot: (w) => `${RC_MOTOR_HDR[w.col]} pin ${w.at} (Motor ${RC_MOTOR_NO[w.col]})` };
 /** one Steps line per jumper wire, in wiring order */
 export const rcSteps = (l) => [...l.kit.flatMap((m) => m.jumpers.map((w) => `${m.name} ${w.label} → ${RC_AT[w.role](w)}.`)), 'Plug in the USB cable, upload, and press Run to watch it run.'];

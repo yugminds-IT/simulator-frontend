@@ -1,3 +1,4 @@
+import { Box3, Plane, Vector3 } from 'three';
 import '@fontsource/barlow-condensed/500.css';
 import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
@@ -5,7 +6,7 @@ import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/figtree';
 import './style.css';
-import { PARTS, PART_LABELS, steps, RC_LESSONS, rcSteps, BOOK_BUILD, JR_PORT, moduleName, portName, withBattery, partGroup, PART_GROUPS, JR_LESSONS, JR_BUILD, JR_PARTS, JR_PART_GROUPS, JR_NOTE, JR_INVERTED, jrName, jrSteps, jrWithBattery, cablePins, RC_PARTS, RC_PART_GROUPS, RC_NOTE } from './kit.js';
+import { PARTS, PART_LABELS, steps, RC_LESSONS, rcSteps, BOOK_BUILD, JR_PORT, moduleName, portName, withBattery, partGroup, PART_GROUPS, JR_LESSONS, JR_BUILD, JR_PARTS, JR_PART_GROUPS, JR_NOTE, JR_INVERTED, jrName, jrSteps, jrWithBattery, cablePins, RC_PARTS, RC_PART_GROUPS, RC_NOTE, RC_MOTOR_HDR, RC_MOTOR_NO } from './kit.js';
 import { renderBlocks, toCpp, cppWithLines, run, usedPins as blockPins } from './blocks.js';
 import { createMonitor } from './serial.js';
 import { renderScratchHome, scratchIds, scratchStates } from './scratch.js';
@@ -37,7 +38,7 @@ import { createObstacleRig, OBSTACLES, reading } from './obstacle.js';
 import { createLampRig, LAMP_MAX } from './lamp.js';
 import { createIrRig, IR_THINGS, IR_MAX } from './irrig.js';
 import { createLineRig, lineSensors, lineStep } from './line.js';
-import { ARENAS, COURSE_OF, buildArena, makeTrail, inStop, gateAt, frontMarker, carFrame, carPoints, blocked, sonar as sonarCm, onTape, sensorsAt, drawMap, makeBeam } from './arena.js';
+import { ARENAS, COURSE_OF, makeTorch, seesTorch, TORCH, buildArena, makeTrail, inStop, gateAt, frontMarker, carFrame, carPoints, blocked, sonar as sonarCm, onTape, sensorsAt, drawMap, makeBeam } from './arena.js';
 import { flowSvg, flowActive } from './flow.js';
 import { PIN_INFO, PART_INFO, GPIO_PIN, PIN_GPIO, TAG_NOTE, ESP32_DECALS, ESP32_SCHEMATIC, RC_SCHEMATIC } from './esp32.js';
 import { PART_SCHEMATICS } from './schematics.js';
@@ -165,7 +166,7 @@ async function boot() {
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { if (tab !== b.dataset.tab) sfx.move(); tab = b.dataset.tab; store.set('tab', tab); renderTab(); }));
   document.querySelectorAll('[data-code]').forEach((b) => b.addEventListener('click', () => { if (view !== b.dataset.code) sfx.move(); view = b.dataset.code; store.set('codeView', view); renderCode(); }));
   document.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => {
-    if (kitRc) { const n = b.dataset.nav; location.hash = n === 'build' ? `#/rc/build/${store.get('buildrc/', buildsOf()[0].id)}` : n === 'parts' ? `#/rc/part/${shownParts()[0] ?? 'rc_board'}` : `#/rc/lesson/${store.get('lastrc', RC_LESSONS[0].id)}`; return; }
+    if (kitRc) { const n = b.dataset.nav; location.hash = n === 'build' ? `#/rc/build/${store.get(`buildrc/${rcBook > 1 ? rcBook : ''}`, buildsOf()[0].id)}` : n === 'parts' ? `#/rc/part/${shownParts()[0] ?? 'rc_board'}` : `#/rc/lesson/${store.get(lastKey(), lessonsOf()[0].id)}`; return; }
     if (kitJr) { location.hash = b.dataset.nav === 'parts' ? `#/jr/part/${shownParts()[0] ?? 'jr_board'}` : b.dataset.nav === 'build' ? `#/jr/build/${store.get('jrBuild', JR_BUILD[0].id)}` : `#/jr/lesson/${store.get('jrLast', JR_LESSONS[0].id)}`; return; }
     const n = b.dataset.nav, list = lessonList();
     location.hash = n === 'parts' ? (lvl ? `#/${pfx()}part/${shownParts()[0] ?? ''}` : '#/kit') : n === 'build' ? `#/${pfx()}build/${store.get('buildStep', 'parts')}`
@@ -182,6 +183,15 @@ async function boot() {
     else if (li) assembly.seek(+li.dataset.i);
   });
   $('#run').addEventListener('click', () => { if (running || uploading) { sfx.back(); return stopSim(); } if (assembly?.go?.()) { sfx.start(); return guideTask(); } if (assembly && !assembly.done()) assembly.skip(); if (powered()) sfx.start(); startSim(); });
+  { // the buzzer button: mute just the buzzer (it keeps vibrating in 3D); remembered
+    const b = $('#buzz'), paint = () => {
+      b.setAttribute('aria-pressed', String(buzzMuted)); b.classList.toggle('on', buzzMuted);
+      b.title = buzzMuted ? 'Buzzer muted: click to hear it again' : 'Mute the buzzer'; b.setAttribute('aria-label', b.title);
+      b.innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" />${buzzMuted ? '<path d="M16 9l5 6M21 9l-5 6" />' : '<path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />'}</svg>`;
+    };
+    paint();
+    b.addEventListener('click', () => { buzzMuted = !buzzMuted; store.set('buzzMute', buzzMuted); paint(); jrBeep(!!jrBeep.want); running?.hw.resound?.(); });
+  }
   { const m = $('#mute'); m.setAttribute('aria-pressed', String(muted())); m.addEventListener('click', () => { const x = !muted(); setMuted(x); m.setAttribute('aria-pressed', String(x)); if (!x) sfx.move(); }); }
   $('#expand').addEventListener('click', () => toggleExpand());
   ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach((ev) => $('.src').addEventListener(ev, () => { userScrolledAt = Date.now(); }, { passive: true }));
@@ -239,9 +249,11 @@ async function route() {
   const dash = location.hash.match(/^#\/(admin|teach)(?:\/(.*))?$/); // staff dashboards
   if (location.hash === '#/assign' || (dash && (!isStaff() || (dash[1] === 'admin') !== (session().user.role === 'admin')))) return location.replace(isStaff() ? dashHref() : '#/');
   const [, pre, kind, id] = location.hash.match(/^#\/(jr\/|rc\/|l[123]\/|scratch\/)?(lesson|part|build)\/([\w-]+)/) || [];
-  kitJr = pre === 'jr/'; kitRc = pre === 'rc/'; jrBuild = kitJr && kind === 'build'; lvl = +(pre?.match(/^l(\d)/)?.[1] || 0);
-  const carPhase = /\/build\/[\w-]+\/l3-(?!chassis)[\w-]+/.test(location.hash); // a car lesson's Chassis step: still the lesson
-  const guide = lvl === 3 && kind === 'build' && !(id === 'l3-chassis' || id?.endsWith('-build')); // L3's chassis build guide
+  kitJr = pre === 'jr/'; kitRc = pre === 'rc/';
+  if (kitRc && kind !== 'part') { const l = RC_LESSONS.find((x) => x.id === (location.hash.match(/\/build\/[\w-]+\/(rc\d?-[\w-]+)$/)?.[1] || id?.replace(/-build$/, ''))); if (l) rcBook = l.book || 1; } // a lesson or its Build picks the book; part pages keep it
+  jrBuild = kitJr && kind === 'build'; lvl = +(pre?.match(/^l(\d)/)?.[1] || 0);
+  const carPhase = /\/build\/[\w-]+\/(l3-(?!chassis)|rc\d?-)[\w-]+/.test(location.hash); // a car lesson's Chassis step: still the lesson
+  const guide = (lvl === 3 && kind === 'build' && !(id === 'l3-chassis' || id?.endsWith('-build'))) || (kitRc && carPhase); // L3's chassis build guide, or an ESP32 car lesson's Chassis step // L3's chassis build guide
   listBuild = kind === 'build' && !carPhase; // the Build section: its strip lists the builds
   const page = location.hash.match(/^#\/(kit|levels|robotics|coding|jr|rc|ai|level\/([123]))$/); // kit box, book shelf or one book's page
   if (pre === 'scratch/') return location.replace('#/scratch'); // Scratch is the book's chapters (#/scratch/chN); old lesson links go to its page
@@ -257,7 +269,8 @@ async function route() {
   if (!kitJr && !kitRc && !lvl && (kind || page?.[1] === 'kit')) return location.replace(kind === 'build' ? `#/l3/build/${id}` : '#/levels'); // Robo Coders lives in the books (old Classic / kit box links)
   stopSim();
   assembly?.stop(); assembly = null; whys = []; guideReset(); dropAway(); // a new page starts its guided build from the Start card
-  rig?.dispose(); rig = null; lamp?.dispose(); lamp = null; irRig?.dispose(); irRig = null; irWave(false); line?.dispose(); line = null; stage.setDrag(null); obstacleDrive(false); stage.setPills(false);
+  $('#buzz').hidden = true; // shown again by a page whose kit has a buzzer
+  rig?.dispose(); rig = null; lamp?.dispose(); lamp = null; lamp2?.dispose(); lamp2 = null; irRig?.dispose(); irRig = null; irWave(false); line?.dispose(); line = null; stage.setDrag(null); obstacleDrive(false); stage.setPills(false);
   if (arena) closeDrivePanel();
   arena = null; held.length = 0; stage.setFence(null); $('#arena').hidden = true; $('#stage').classList.remove('arena-on'); $('#phases').hidden = true;
   const atHome = !kind; // '#/', '#' or no hash: the kit picker
@@ -266,7 +279,7 @@ async function route() {
   if (!atHome) $('#home').replaceChildren(); // a stale home page (e.g. Scratch Chapter 1's own app bar) must not catch $('.panel') etc.
   document.body.classList.toggle('kit-jr', kitJr);
   document.body.classList.toggle('kit-rc', kitRc);
-  $('.brand h1').innerHTML = kitRc ? 'ESP32 <span>Board</span>' : kitJr ? 'Jr. Explorer <span>Kit</span>' : lvl ? `Tech Explorers <span>Level ${lvl}</span>` : 'Robo Coders <span>Kit box</span>';
+  $('.brand h1').innerHTML = kitRc ? `ESP32 <span>Board${rcBook > 1 ? ` · Level ${rcBook}` : ''}</span>` : kitJr ? 'Jr. Explorer <span>Kit</span>' : lvl ? `Tech Explorers <span>Level ${lvl}</span>` : 'Robo Coders <span>Kit box</span>';
   document.body.classList.toggle('no-build', !(kitJr || kitRc || lvl)); // Build is its own section in every kit and book
   $('.mark').href = kitJr ? '#/jr' : kitRc ? '#/rc' : lvl ? `#/level/${lvl}` : '#/kit';
   const scratch = location.hash.match(/^#\/scratch(?:\/([\w-]+))?$/); // Scratch Coding: its own module, no kit
@@ -277,7 +290,7 @@ async function route() {
     if (lockedMsg) { notice($('#home'), lockedMsg); lockedMsg = ''; }
     return;
   }
-  if (guide) { buildFor = location.hash.match(/\/build\/[\w-]+\/(l3-[\w-]+)/)?.[1] || null; if (!buildFor) return location.replace(`#/l3/build/${id}/l3-chassis`); return routeBuild(id); } // old links: the book's Chassis assembly
+  if (guide) { buildFor = location.hash.match(/\/build\/[\w-]+\/((?:l3|rc\d?)-[\w-]+)/)?.[1] || null; if (!buildFor) return location.replace(`#/l3/build/${id}/l3-chassis`); return routeBuild(id); } // old links: the book's Chassis assembly
   if (mode === 'build') leaveBuild();
   if (kind === 'part' && (partOrder().includes(id) || (lvl && byId(id) && id !== 'jr_board'))) { mode = 'parts'; item = { ...byId(id), part: true, jr: kitJr && id === 'jr_board', rc: kitRc && id === 'rc_board' }; if (lvl) markSeen(id); } // a book can open any kit part (from Explore your kit)
   else if (kitJr) {
@@ -291,14 +304,14 @@ async function route() {
     mode = 'lessons';
     const list = lessonList();
     if (!list.length) return location.replace(lvl ? `#/level/${lvl}` : '#/kit');
-    const key = listBuild ? `build${pfx()}` : lastKey();
+    const key = listBuild ? `build${pfx()}${kitRc && rcBook > 1 ? rcBook : ''}` : lastKey();
     item = list.find((l) => l.id === id) || list.find((l) => l.id === store.get(key)) || list[0];
     if (item.chassisBuild) return location.replace('#/l3/build/parts/l3-chassis');
     store.set(key, item.id);
     if (location.hash !== `#/${pfx()}${kindWord()}/${item.id}`) history.replaceState(null, '', `#/${pfx()}${kindWord()}/${item.id}`);
     prog = structuredClone(edits[item.id] || item.blocks);
     buildFor = null;
-    if (item.chassis) { // car lessons go circuit → chassis (build guide) → drive (arena); the tape slider and the obstacle slider are replaced by the arena
+    if (item.chassis || (item.car && !listBuild)) { // car lessons go circuit → chassis (build guide) → drive (arena); the tape slider and the obstacle slider are replaced by the arena
       if (lastLesson && lastLesson !== item.id && phaseNav !== item.id) store.set(`phase:${item.id}`, 'circuit'); // coming from another lesson: start at step 1 (a reload or a step change keeps your place)
       const phase = item.buildOf ? 'circuit' : store.get(`phase:${item.id}`, 'circuit');
       item = { ...item, phase, params: item.params?.filter((p) => p.key !== 'drift' && !(phase === 'drive' && p.key === 'cm')) };
@@ -348,34 +361,40 @@ async function route() {
     setupSensor(SENSORS[item.id] ? root.getObjectByName(item.id) : null, item.id);
     if (PART_DECALS[item.id] && !SENSORS[item.id]) stage.decals(root.getObjectByName(item.id), PART_DECALS[item.id]); // ESP32 Board kit modules: board printing only
   } else if (item.rcLesson) { // ESP32 Board kit lesson: the board on its battery box, modules on the desk in front, one jumper per step
-    const kit = await stage.loadKit({ board: modelUrl('rc_board'), esp32: modelUrl('esp32') }, [], { board: 'rc_board', espYaw: Math.PI / 2 });
+    const car = item.car && item.phase !== 'circuit' ? { chassis: modelUrl('chassis'), wheel: modelUrl('wheel'), tt_motor: modelUrl('tt_motor') } : {}; // the board on the 4WD chassis
+    const kit = await stage.loadKit({ board: modelUrl('rc_board'), esp32: modelUrl('esp32'), ...car }, [], { board: 'rc_board', espYaw: Math.PI / 2 });
     if (current !== item) return;
-    const mods = await stage.rcBench(kit, item.kit.map((m) => ({ ...m, url: modelUrl(m.model) })));
+    const mods = await stage.rcBench(kit, item.kit.map((m) => ({ ...m, url: modelUrl(m.model) })), item.phase === 'circuit' && modelUrl('chassis')); // Circuit: the car's parts on the desk
     if (current !== item) return;
     rcNode = kit.base.getObjectByName('rc_board');
     sensorDecals(rcNode, 'rc_board'); // the printed pin names (D13, GND, …) you wire by
     mods.forEach((m) => { if (PART_DECALS[m.model]) stage.decals(m.root.getObjectByName(m.model), PART_DECALS[m.model]); });
     if (import.meta.env.DEV) { window.__stage = stage; window.__rcNode = rcNode; } // dev-only: browser checks
-    kitInfo = { esp: kit.esp, modules: mods, group: kit.group };
+    kitInfo = { esp: kit.esp, modules: mods, group: kit.group, carBody: kit.chassis, ...(item.phase === 'drive' && { chassis: kit.chassis }) }; // carBody, not chassis: the Level 3 arena code reads kitInfo.chassis (only the Drive step wants it)
     setupBase(null); setupTb(null); setupEsp(kit.esp.getObjectByName('esp32'));
     stage.hitAreas(rcNode, /^rc_board_hdr_/, [2.4, 11, 7.6]);
     const color = { '5v': 0xd63a1f, gnd: 0x1c1c1c }, SIG = [0xe8781c, 0xe9b81c, 0x2e9e4f, 0x1f6fd6];
     let k = 0;
-    rcWires = mods.flatMap((m) => m.jumpers.map((w) => ({ ...w, mod: m,
-      jumper: stage.jumper(stage.find(m.root, `anchor_${m.model}_${w.pin}`) ?? m.root, rcTo(w), w.color ?? color[w.role] ?? SIG[k++ % SIG.length], m.pinDir, m.solder) })));
+    const lane = (m, i) => m.via?.map((p) => { const q = p.clone(), d = (i - 1) * 0.0026; q.x += d; q.z += d; return q; }); // a routed module's wires side by side, 2.6 mm apart
+    rcWires = mods.flatMap((m) => m.jumpers.map((w, i) => ({ ...w, mod: m,
+      jumper: stage.jumper(stage.find(m.root, `anchor_${m.model}_${w.pin}`) ?? m.root, rcTo(w), w.color ?? color[w.role] ?? SIG[k++ % SIG.length], m.pinDir, m.solder, lane(m, i)) })));
     const us = mods.find((m) => m.sonar);
     if (us && item.params?.some((p) => p.key === 'cm')) { // a box to measure, in front of the HC-SR04; drag it or use the slider
       rig = createObstacleRig(kit.group, us.root, stage.find(us.root, `anchor_${us.model}_transmitter`), stage.find(us.root, `anchor_${us.model}_receiver`), us.face, true, 3); // 3 mm per cm: the 2–40 cm range spread out
       if (import.meta.env.DEV) window.__rig = rig; // dev-only: browser checks
       rig.set(store.get('obstacle', 'box')); rig.dist(20); stage.refit(); rig.dist(param('cm'));
     }
-    const lm = mods.find((m) => m.model === 'ldr_mod');
-    if (lm && item.params?.some((p) => p.key === 'light')) { // a desk lamp shining on the LDR module, as in Tech Explorers
-      lamp = createLampRig(kit.group, lm.root.getObjectByName('anchor_ldr_mod_ldr'), kit.base);
-      Object.assign(lamp, { ldr: lm.root, port: `IO${lm.pins.do}`, model: lm.model, callout: lm.anchor });
-      stage.glow(lm.root, 'ldr_mod_led_power', true, 0xff3b30, 'anchor_ldr_mod_led_power', 6); // power LED: on while the board is on
-      if (import.meta.env.DEV) window.__lamp = lamp; // dev-only: browser checks
-      lamp.on(store.get('lampOn', true)); lamp.dist(LAMP_MAX); stage.refit(); lamp.dist(store.get('lampCm', 18));
+    const lms = mods.filter((m) => m.model === 'ldr_mod');
+    if (lms.length && item.params?.some((p) => p.key === 'light') && item.phase !== 'drive') { // a desk lamp shining on each LDR module, as in Tech Explorers
+      [lamp, lamp2] = lms.map((lm, i) => {
+        const L = createLampRig(kit.group, lm.root.getObjectByName('anchor_ldr_mod_ldr'), kit.base, i ? 'lamp2' : 'lamp'), k = i ? '2' : '';
+        Object.assign(L, { ldr: lm.root, mod: lm, port: `IO${lm.pins.do}`, model: lm.model, callout: lm.anchor, key: k, tag: `lamp${k}`, title: lm.lamp || 'Desk lamp' });
+        stage.glow(lm.root, 'ldr_mod_led_power', true, 0xff3b30, 'anchor_ldr_mod_led_power', 6); // power LED: on while the board is on
+        L.on(!item.dark && store.get(`lampOn${k}`, true)); L.dist(LAMP_MAX); // dark: the lesson opens with the lamps off
+        return L;
+      });
+      if (import.meta.env.DEV) window.__lamp = lamp, window.__lamp2 = lamp2; // dev-only: browser checks
+      stage.refit(); lamps().forEach((L) => L.dist(store.get(`lampCm${L.key}`, 18)));
     }
     const im = mods.find((m) => m.model === 'fc51');
     if (im && item.params?.some((p) => p.key === 'ircm')) { // a hand (or a card) in front of the FC-51, as in Tech Explorers
@@ -387,13 +406,16 @@ async function route() {
     }
     const cmMax = item.params?.find((p) => p.key === 'cm')?.max;
     stage.setDrag((o) => { // drag the obstacle, the lamp or the hand along the desk
-      const r = rig && o.name === 'obstacle_body' ? rig : lamp && o.name === 'lamp_body' ? lamp : irRig && o.name === 'ir_target' ? irRig : null, at = r?.grab(stage.ray);
-      return at ? (ray) => (r === rig ? setObstacleCm(Math.min(cmMax, at(ray))) : r === irRig ? (irWave(false), setIrCm(at(ray))) : setLampCm(at(ray))) : null;
+      const r = rig && o.name === 'obstacle_body' ? rig : lamps().find((L) => o.name === `${L.tag}_body`) ?? (irRig && o.name === 'ir_target' ? irRig : null), at = r?.grab(stage.ray);
+      return at ? (ray) => (r === rig ? setObstacleCm(Math.min(cmMax, at(ray))) : r === irRig ? (irWave(false), setIrCm(at(ray))) : setLampCm(at(ray), r)) : null;
     });
     whys = []; if (!wireSelf() && !guided()) fillWhys(); assembly = rcAssembly(rcWires);
+    if (item.phase === 'circuit') deskFront(kit, true);
+    if (item.phase === 'drive') setupArena(kit); // the car is built: into the arena, program running
+    buzzButton();
     if (listBuild) assembly.seek(0); else { assembly.skip(); startSim(true); } // a lesson opens wired and running; wiring is in Build
-    rcCallouts(!listBuild); // the Build asks the student to find the LED's long leg first
-    if (lamp) lampUpdate();
+    if (item.phase !== 'drive') rcCallouts(!listBuild); // the Build asks the student to find the LED's long leg first
+    lamps().forEach((L) => lampUpdate(L));
     if (irRig) handUpdate();
   } else if (item.jr) {
     const kit = await stage.loadKit({ board: modelUrl('jr_board') }, jrWithBattery(item.kit).map((m) => ({ ...m, url: modelUrl(m.id) })), { board: 'jr_board' });
@@ -406,7 +428,7 @@ async function route() {
     setupBase(null); setupTb(null); setupEsp(null);
     setupSensor(kit.base.getObjectByName('jr_board'), 'jr_board');
     jr.kit = kit.modules;
-    startAssembly(kit);
+    startAssembly(kit); buzzButton();
     stage.setCallouts([
       { root: kit.base, anchor: 'anchor_jr_board_u1', title: 'Jr. board', body: 'IPn switches OPn.' },
       ...kit.modules.map((m) => ({ root: m.root, anchor: MAIN_ANCHOR[m.id], title: jrName(m), body: m.port.startsWith('cn') ? (m.port === 'cn3' ? 'BAT (CN3)' : m.port === 'cn2' ? 'LEFT MOTOR (CN2)' : 'RIGHT MOTOR (CN1)') : m.port.toUpperCase() })),
@@ -460,6 +482,7 @@ async function route() {
     handUpdate();
     if (item.phase === 'circuit') deskFront(kit);
     if (item.phase === 'drive') { setupArena(kit); assembly.skip(); } // the car is built: straight into the arena, program running
+    buzzButton();
     renderPhases();
     if (item.chassis && item.params?.some((p) => p.key === 'drift')) { line = createLineRig(kit.group, kit.chassis); line.set(param('drift')); kitInfo.noDrive = true; } // the tape moves, not the car
   } else {
@@ -511,7 +534,7 @@ function showRcBooks() { // #/rc: the ESP32 Board kit books (Level 1 = the board
   if (mode === 'build') leaveBuild();
   mode = 'home';
   scrollTo(0, 0);
-  fillShots(renderLauncher($('#home'), { key: 'rcbooks', heading: 'Choose your book', items: rcItems({ done, rcLast: store.get('lastrc') }), back: '#/robotics', backLabel: 'All kits' }));
+  fillShots(renderLauncher($('#home'), { key: 'rcbooks', heading: 'Choose your book', items: rcItems({ done, rcLast: store.get('lastrc'), rcLast2: store.get('lastrc2') }), back: '#/robotics', backLabel: 'All kits' }));
 }
 function showAi() { // #/ai: the AI & ML books (Level 1 is the AI lessons we have)
   if (mode === 'build') leaveBuild();
@@ -795,6 +818,7 @@ function onPart(name) {
   if (baseNode && name.startsWith('base_') && focusBase(name.slice(5))) return;
   if (tbNode && name.startsWith('tb6612_') && focusTb(name.slice(7))) return;
   if (rig && /^obstacle/.test(name)) return focusObstacle();
+  if (lamp2 && /^lamp2/.test(name)) return focusLamp(lamp2);
   if (lamp && /^lamp/.test(name)) return focusLamp();
   if (irRig && name === 'ir_target') return focusIr();
   if (sensorNode && name.startsWith(`${sensorId}_`) && focusSensor(name)) return;
@@ -1062,7 +1086,17 @@ function jrInputs() {
   });
 }
 let jrAudio = null, jrOsc = null;
+/** a floating input (nothing plugged in, Project 4): it reads noise, so each pin holds a random HIGH / LOW for 0.4–1.6 s, then picks again */
+const floatPins = {};
+function floatRead(g) {
+  const f = (floatPins[g] ||= { v: 0, until: 0 }), now = performance.now();
+  if (now >= f.until) { f.v = +(Math.random() < 0.5); f.until = now + 400 + Math.random() * 1200; }
+  return f.v;
+}
+// ponytail: a fair coin per pin; a real floating ESP32 pin leans one way and follows your hand nearby
+let buzzMuted = store.get('buzzMute', false); // the buzzer button: silence the buzzer only (other sounds stay)
 function jrBeep(on) { // the kit buzzer is active: a steady ~2.3 kHz tone while its OP socket is on
+  jrBeep.want = on; on = on && !buzzMuted;
   try {
     if (on && !jrOsc) { jrAudio ||= new AudioContext(); const gn = jrAudio.createGain(); gn.gain.value = 0.035; jrOsc = jrAudio.createOscillator(); jrOsc.type = 'square'; jrOsc.frequency.value = 2300; jrOsc.connect(gn).connect(jrAudio.destination); jrOsc.start(); }
     if (!on && jrOsc) { jrOsc.stop(); jrOsc = null; }
@@ -1295,13 +1329,19 @@ function focusObstacle() {
 }
 
 // --- light-sensor lesson: a desk lamp on the LDR. lamp lux (1/d²) + room lux → LDR ohms → AO volts → ADC counts ---
-let lamp = null, line = null; // line: the line-follower tape (line.js)
+let lamp = null, lamp2 = null, line = null; // lamp2: a second lamp, on a second LDR module; line: the line-follower tape (line.js)
+const lamps = () => [lamp, lamp2].filter(Boolean);
+const lampOne = () => lamp; // a default for functions whose own `lamp` parameter shadows this one
 
 // --- Level 3 car lessons: circuit → chassis → drive. The drive step puts the built car in a walled test arena (arena.js) ---
 const DESK_MOTORS = ['motor_l1', 'motor_l2', 'motor_r1', 'motor_r2'].map((port) => ({ id: 'tt_motor', port })); // circuit step: the 4 motors on the desk
 /** circuit step: each project's parts sit where they will go on the car. Sensors on the front edge (-z), battery at the rear; the motors already sit at their corners */
 const deskSpot = (m) => (m.id === 'tt_motor' ? { z: /1$/.test(m.port) ? -58 : 58 } : { ultrasonic: { edge: 'front', x: 0 }, button: { edge: 'rear', x: 45 }, ir: { edge: 'front', x: m.port === 'd36' ? -24 : 24 }, battery: { edge: 'rear', x: -30 } }[m.id]); // as on the car: motors CN6 / CN7 at the front corners, CN19 / CN8 at the back; battery rear-left, push button rear-right
-function deskFront(kit) { // the "Front of the car" arrow on the desk, ahead of the front-most part (measured at rest: the assembly may be flying them in)
+function deskFront(kit, ahead = false) { // the "Front of the car" arrow on the desk, ahead of the front-most part (measured at rest: the assembly may be flying them in)
+  if (ahead) { // ESP32 kit: the car's front is +x, past the LDRs
+    const b = new Box3().setFromObject(kit.group), m = frontMarker(); m.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+    m.position.set(b.max.x + 0.04, 0.0005, (b.min.z + b.max.z) / 2); kit.group.add(m); return;
+  }
   let z = 0;
   const reach = (r) => { kit.group.updateMatrixWorld(true); r.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); z = Math.min(z, o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).min.z); } }); };
   reach(kit.base);
@@ -1334,7 +1374,7 @@ function renderPhases() {
   nav.hidden = !lesson;
   if (!lesson) return;
   let html;
-  if (lesson.chassis) {
+  if (lesson.chassis || lesson.car) {
     const now = PHASES.findIndex(([k]) => k === (mode === 'build' ? 'chassis' : item.phase)), fin = phasesDone(id);
     html = PHASES.map(([k, t, sub], i) => `<button type="button" data-ph="${k}" class="${i === now ? 'now' : fin.has(k) ? 'done' : ''}"${i === now ? ' aria-current="step"' : ''}>`
       + `<i>${i !== now && fin.has(k) ? ic('check') : i + 1}</i><span><b>${t}</b><small>${sub}</small></span></button>`).join('')
@@ -1347,7 +1387,7 @@ function flowNext(to) {
   const id = mode === 'build' ? buildFor : item.id, L = id === 'l3-chassis' ? lessonsOf() : lessonList(), li = id === 'l3-chassis' ? 0 : L.findIndex((l) => l.id === id); // the chassis Build leads into the first car lesson
   if (to === 'chassis') { markPhase(id, 'circuit'); return goPhase(id, 'chassis'); }
   if (to === 'drive') { markPhase(id, 'chassis'); return goPhase(id, 'drive'); }
-  if (L[li]?.chassis) markPhase(id, 'drive');
+  if (L[li]?.chassis || L[li]?.car) markPhase(id, 'drive');
   if (TE_QUIZ[id] && !done.has(id)) { markPhase(id, 'learn'); location.hash = `#/l${lvl}/quiz/${id}`; return; } // Learn done: on to its quiz
   if (!done.has(id)) toggleDone(id);
   const nx = L[li + 1];
@@ -1358,18 +1398,24 @@ async function goPhase(id, ph) {
     if (mode === 'build') return;
     buildMod ||= await import('./build.js');
     const S = buildMod.stepsFor(buildMod.PROJECTS[id]), next = S.find((x) => x.id !== 'parts' && checksOf(x).length < x.checks.length) || S.at(-1);
-    location.hash = `#/l3/build/${next.id}/${id}`; return;
+    location.hash = `#/${pfx()}build/${next.id}/${id}`; return;
   }
   store.set(`phase:${id}`, ph); phaseNav = id;
-  const h = `#/l3/lesson/${id}`;
+  const h = `#/${pfx()}lesson/${id}`;
   if (location.hash === h) route(); else location.hash = h;
+}
+/** the buzzer button shows when this page's kit has a buzzer: in the view toolbar, or with the camera buttons in the arena */
+function buzzButton() {
+  const b = $('#buzz');
+  b.hidden = !kitInfo?.modules?.some((m) => m.buzz || /buzzer/.test(m.id || ''));
+  (arena ? $('.ah-tools') : $('.viewbar')).append(b);
 }
 function setupArena(kit) {
   const g = kit.group, { car, origin } = carFrame(g, kit.chassis), A = ARENAS[COURSE_OF[item.id] || 'obstacle'], map = buildArena(A);
   map.position.copy(origin); map.userData.fx = true; // stage drops it with the next model
   g.attach(map); stage.refit(0.8); map.remove(map.userData.room); stage.scene.attach(map); // frame the whole course, then leave it behind when the car drives
-  arena = { A, car, origin, sonarOn: kit.modules.some((m) => m.id === 'ultrasonic'), start: [g.position.clone(), g.rotation.y],
-    motor: [0, 0], hand: false, mode: 'program', logged: '', loggedAt: 0, bump: 0, chase: false, ctx: $('#arena canvas').getContext('2d'), html: '', corners: 0, spinning: false, laps: 0, away: false, trail: A.square ? makeTrail() : null, map, bus: A.road ? newBus() : null };
+  arena = { A, car, origin, sonarOn: kit.modules.some((m) => m.id === 'ultrasonic') || !!kitInfo?.modules?.some((m) => m.model === 'hcsr04'), start: [g.position.clone(), g.rotation.y],
+    motor: [0, 0], hand: false, mode: 'program', logged: '', loggedAt: 0, bump: 0, chase: false, ctx: $('#arena canvas').getContext('2d'), html: '', corners: 0, spinning: false, laps: 0, away: false, trail: A.square || A.wander || A.spiral ? makeTrail() : null, map, bus: A.road ? newBus() : null };
   if (arena.trail) map.add(arena.trail.line);
   stage.setFence((x, z, th) => {
     const hit = blocked(carPoints({ x: x - origin.x, z: z - origin.z, th }, car), A), now = performance.now();
@@ -1381,6 +1427,21 @@ function setupArena(kit) {
   const course = COURSE_OF[item.id] || 'obstacle', fmt = (v) => +v.toFixed(2);
   $('#ah-title').textContent = A.title; $('#amap-size').textContent = `Arena · ${fmt(A.x[1] - A.x[0])} × ${fmt(A.z[1] - A.z[0])} m`;
   $('#af-svg').innerHTML = flowSvg(course); arena.course = course; arena.lit = null;
+  if (A.torch) { // the light follower: a torch you drag over the floor; each LDR's spot on the car, in the car's own frame
+    const put = ([x, z]) => { const o = arena.torchObj; g.updateMatrixWorld(true); o.position.copy(g.worldToLocal(new Vector3(origin.x + x, origin.y, origin.z + z))); o.quaternion.copy(g.quaternion).invert(); };
+    arena.torch = [...A.torch]; arena.torchObj = makeTorch(); g.add(arena.torchObj); put(arena.torch); // in the car's group (the only one that takes clicks), held still on the floor every frame
+    arena.putTorch = (t) => { if (t) arena.torch = t; put(arena.torch); };
+    g.updateMatrixWorld(true);
+    arena.eyes = kitInfo.modules.filter((m) => m.model === 'ldr_mod').map((m) => { const p = g.worldToLocal(stage.find(m.root, 'anchor_ldr_mod_ldr').getWorldPosition(new Vector3())); return { m, u: p.x - car.cx, v: p.z - car.cz, left: m.pins.do === 34 }; });
+    const floor = new Plane(new Vector3(0, 1, 0), -origin.y);
+    stage.setDrag((o) => { // pick the torch up anywhere on it: it keeps that grip, so it moves with the pointer instead of jumping under it
+      const q0 = o.name === 'torch_body' && stage.ray.intersectPlane(floor, new Vector3()), t0 = [...arena.torch];
+      return q0 ? (ray) => { const q = ray.intersectPlane(floor, new Vector3()); if (!q) return;
+        const x = Math.min(A.x[1] - 0.05, Math.max(A.x[0] + 0.05, t0[0] + q.x - q0.x)), z = Math.min(A.z[1] - 0.05, Math.max(A.z[0] + 0.05, t0[1] + q.z - q0.z));
+        arena.putTorch([x, z]); } : null;
+    });
+    stage.setCallouts([{ obj: arena.torchObj.userData.tip, anchor: 'torch', title: 'Torch', body: 'Drag me: the car follows the light', icon: 'bulb' }]); // the only label: where to grab
+  }
   const us = kit.modules.find((m) => m.id === 'ultrasonic');
   if (us) { // the sound cone in 3D, at the sensor's height
     arena.beam = makeBeam(g, us.root, car, map); map.add(arena.beam.obj);
@@ -1392,6 +1453,10 @@ function setupArena(kit) {
   if (import.meta.env.DEV) { window.__arena = arena; window.__pose = arenaPose; window.__car = g; }
 }
 const GOALS = { // what each course asks of the car
+  spiral: 'No sensors: the program alone steers. The left wheels always run and the right wheels switch on and off; each round they stay on longer, so the car turns less and the orange trail grows into a spiral. Hit Reset to start again in the middle.',
+  wander: 'Nothing is plugged into D13 and D12, so they float and read random HIGH or LOW. Watch the car wander: every new pair of values is a new move. The orange trail shows everywhere it has been. Hit Reset to put it back in the middle.',
+  alert: 'Your program follows the light and watches the path. Drag the torch behind a box: the car drives towards the light, and within 5 cm of the box it stops, beeps, waits 1 s and turns right for 1 s. Now the light is off to its side, so it waits in the dark: drag the torch where it can see it, and it drives round the box to the light.',
+  light: 'Your program drives towards the light. Drag the torch across the floor: the car turns towards it and follows. Take the torch away (more than 70 cm, or behind the car) and it stops in the dark.',
   obstacle: 'Let your program drive: it should steer away from every block and wall without touching. Then take the wheel and try it yourself.',
   line: 'Put the car on the tape and let your program follow it all the way round. Push it off with the arrows and watch it find the line again.',
   pattern: 'Your program should drive the blue square and stop where it started. The orange trail shows where it really went: tune the 0.5 s turn until the square closes.',
@@ -1485,22 +1550,32 @@ function arenaDrive(L, R) { // the D-pad / keys: you take the wheel (the program
   ['fr', 'rr'].forEach((w) => stage.spin(kitInfo.chassis, `chassis_wheel_${w}`, -R * k));
   stage.drive(kitInfo.group, L * k, R * k);
 }
+/** the light follower's eyes: does this LDR module see the torch right now (true pose)? */
+function eyeSees(e, p = arenaPose()) {
+  const c = Math.cos(p.th), s = Math.sin(p.th), { cx, cz } = arena.car, u = cx + e.u, v = cz + e.v;
+  return seesTorch(p.x + u * c + v * s, p.z - u * s + v * c, p.th + (e.left ? 1 : -1) * TORCH.aim * Math.PI / 180, arena.torch);
+}
 function arenaTick() {
   if (!arena) return;
+  arena.putTorch?.(); // the car moved: keep the torch where it stands
   const a = arena, A = a.A, p = arenaPose(), s = sensorsAt(p, a.car), d = a.sonarOn ? sonarCm(...s.sonar, p.th, A) : null, [cx, cz] = s.centre;
   const fromStart = Math.hypot(cx, cz);
   if (fromStart > 0.5) a.away = true;
   if (a.away && fromStart < 0.1) { a.laps++; a.away = false; } // back at the start line (line follower)
   a.trail?.add(cx, cz);
   const still = !a.motor[0] && !a.motor[1], bus = a.bus && busTick(a, p, s.centre, still);
-  drawMap(a.ctx, A, p, a.car, { ray: d, trail: a.trail?.pts, stops: bus?.stops });
+  drawMap(a.ctx, A, p, a.car, { ray: d, trail: a.trail?.pts, stops: bus?.stops, torch: a.torch });
   const arrow = (v) => `<i class="wh">${ic(v > 0 ? 'up' : v < 0 ? 'down' : 'stop')}</i>`, dot = (on, t) => `<i class="ir${on ? ' on' : ''}">${t}</i>`, who = driveMode();
-  const lineL = A.track && onTape(...s.irL, A.track), lineR = A.track && onTape(...s.irR, A.track);
+  const eye = (left) => { const e = a.eyes?.find((x) => x.left === left); return !!e && eyeSees(e, p); };
+  const lineL = A.track ? onTape(...s.irL, A.track) : A.wander ? !!floatPins[13]?.v : A.torch && eye(true), lineR = A.track ? onTape(...s.irR, A.track) : A.wander ? !!floatPins[12]?.v : A.torch && eye(false); // the light follower: its LDRs; the wanderer: what D13 / D12 read
   const now = performance.now(); if (lineL) a.seenL = now; if (lineR) a.seenR = now; // the eye needs ~¼ s: a sensor flicking on and off 20× a second reads as lit
   const turned = Math.round((-p.th * 180) / Math.PI);
   const rows = [...(d != null ? [['Distance', d.toFixed(1), 'cm']] : []), ['Speed', who === 'program' ? 100 : who === 'stop' ? 0 : $('#ar-speed').value, '%'],
     ['Mode', { program: 'Program', manual: 'Manual', stop: 'Stopped' }[who]],
     ...(A.track ? [['Line sensors', `${dot(now - a.seenL < 250, 'L')}${dot(now - a.seenR < 250, 'R')}`], ['Laps', a.laps]] : []),
+    ...(A.wander ? [['D13 · D12', `${+lineL} · ${+lineR}`], ['Move', steady(a, 'moveShown', lineL && lineR ? 'Forward' : !lineL && !lineR ? 'Backward' : lineL ? 'Turn right' : 'Turn left')]] : []),
+    ...(A.torch ? [['Light seen', `${dot(now - a.seenL < 250, 'L')}${dot(now - a.seenR < 250, 'R')}`], ['To the torch', Math.round(Math.hypot(a.torch[0] - cx, a.torch[1] - cz) * 100), 'cm']] : []),
+    ...(A.spiral ? [['Move', steady(a, 'moveShown', a.motor[0] && a.motor[1] ? 'Straight' : a.motor[0] ? 'Curve right' : 'Stopped')], ['Turned', turned, '°'], ['From start', Math.round(fromStart * 100), 'cm']] : []),
     ...(A.square ? [['Corners', a.corners], ['Turned', turned, '°'], ['From start', Math.round(fromStart * 100), 'cm']] : []),
     ...(bus ? bus.rows : []),
     ['Wheels', steady(a, 'wheelsShown', `L ${arrow(a.motor[0])} R ${arrow(a.motor[1])}`)]];
@@ -1509,7 +1584,7 @@ function arenaTick() {
   if (a.beam) a.beam.set(Math.min(d, 150) / 100, d < 399, d); // drawn on the car you see, which eases after the true pose
   paintFlow(who, d, lineL, lineR);
   paintMode(who);
-  const log = bus ? bus.log : d != null ? `Distance: ${d.toFixed(0)} cm` : A.track ? `Line: L ${+lineL} · R ${+lineR} · laps ${a.laps}` : A.square ? `Turned ${turned}° · ${a.corners} corners · ${Math.round(fromStart * 100)} cm from the start` : '';
+  const log = bus ? bus.log : d != null ? `Distance: ${d.toFixed(0)} cm` : A.wander && who === 'program' ? `D13 ${+lineL} · D12 ${+lineR} → ${lineL && lineR ? 'forward' : !lineL && !lineR ? 'backward' : lineL ? 'turn right' : 'turn left'}` : A.torch ? `Light: L ${+lineL} · R ${+lineR} · torch ${Math.round(Math.hypot(a.torch[0] - cx, a.torch[1] - cz) * 100)} cm` : A.track ? `Line: L ${+lineL} · R ${+lineR} · laps ${a.laps}` : A.square ? `Turned ${turned}° · ${a.corners} corners · ${Math.round(fromStart * 100)} cm from the start` : '';
   if (log && log !== a.logged && performance.now() - a.loggedAt > 1500) { a.logged = log; a.loggedAt = performance.now(); serialLine(log, 'tele'); } // like the real car's telemetry, when something changed
   if (html !== a.html) { a.html = html; $('#arena-tele').innerHTML = html; }
   if (arena.chase) { // camera rides behind the car
@@ -1529,7 +1604,7 @@ function steady(a, key, v, ms = 500) {
 function paintFlow(who, d, lineL, lineR) {
   const a = arena;
   if (a.motor[0] || a.motor[1]) a.lastMove = a.motor[0] * a.motor[1] < 0 ? 'turn' : 'fwd';
-  const lit = steady(a, 'flowShown', who === 'program' ? flowActive(a.course, { L: a.motor[0], R: a.motor[1], near: d != null && d < 20, lineL, lineR, pressed: !!pushCarButton.down, last: a.lastMove }).join() : '').split(','), key = who + lit;
+  const lit = steady(a, 'flowShown', who === 'program' ? flowActive(a.course, { L: a.motor[0], R: a.motor[1], cm: d, near: d != null && d < 20, lineL, lineR, pressed: !!pushCarButton.down, last: a.lastMove }).join() : '').split(','), key = who + lit;
   if (key === a.lit) return;
   a.lit = key;
   $('#af-svg').querySelectorAll('[data-n]').forEach((n) => n.classList.toggle('on', lit.includes(n.dataset.n)));
@@ -1611,16 +1686,16 @@ function focusIr() {
   handUpdate();
   return true;
 }
-function ldrNow() {
-  const lux = roomLux(param('light')) + lamp.lux(), { r, v } = ldrAt(lux, LDR_VCC);
+function ldrNow(L = lamp) {
+  const lux = roomLux(param('light')) + L.lux(), { r, v } = ldrAt(lux, LDR_VCC);
   return { lux, r, v, n: adcCounts(v), bright: v < LDR_VCC / 2 }; // S LED: the comparator, trimmer at mid travel
 }
-function setLampCm(cm) { lamp.dist(Math.round(cm)); store.set('lampCm', lamp.st.cm); lampUpdate(); }
-function lampUpdate() {
-  const k = ldrNow(), ohms = k.r >= 1000 ? `${(k.r / 1000).toFixed(k.r < 1e4 ? 1 : 0)} kΩ` : `${Math.round(k.r)} Ω`;
+function setLampCm(cm, L = lamp) { L.dist(Math.round(cm)); store.set(`lampCm${L.key ?? ''}`, L.st.cm); lampUpdate(L); }
+function lampUpdate(lamp = lampOne()) {
+  const k = ldrNow(lamp), ohms = k.r >= 1000 ? `${(k.r / 1000).toFixed(k.r < 1e4 ? 1 : 0)} kΩ` : `${Math.round(k.r)} Ω`;
   const b = lamp.beam(), where = b > 0.99 ? 'sensor in the beam' : b > 0 ? 'sensor at the beam edge' : 'sensor outside the beam';
-  stage.setCalloutText('lamp', `${lamp.st.cm} cm · ${lamp.st.on ? where : 'off'} · drag me`);
-  if (!running) stage.setCalloutText(lamp.callout ?? MAIN_ANCHOR.ldr, lamp.model ? `DO → D34 · reads ${+!k.bright} (${k.bright ? 'bright' : 'dark'})` : `${lamp.port} ≈ ${k.n} · ${k.bright ? 'bright' : 'dark'}`); // the market module: DO only, LOW in bright light
+  stage.setCalloutText(lamp.tag ?? 'lamp', `${lamp.st.cm} cm · ${lamp.st.on ? where : 'off'} · drag me`);
+  if (!running) stage.setCalloutText(lamp.callout ?? MAIN_ANCHOR.ldr, lamp.model ? `DO → ${lamp.port.replace('IO', 'D')} · reads ${+!k.bright} (${k.bright ? 'bright' : 'dark'})` : `${lamp.port} ≈ ${k.n} · ${k.bright ? 'bright' : 'dark'}`, lamp.mod?.root); // the market module: DO only, LOW in bright light
   stage.glow(lamp.ldr, `${lamp.model ?? 'ldr'}_led_signal`, k.bright, lamp.model ? 0x34d058 : 0xffc21a, `anchor_${lamp.model ?? 'ldr'}_led_signal`, 6); // DO LED: on in bright light
   const c = document.querySelector('.lbox');
   if (!c) return;
@@ -1628,17 +1703,17 @@ function lampUpdate() {
   c.querySelector('.read').innerHTML = `Light on the LDR <b>${Math.round(k.lux).toLocaleString('en-US')} lux</b> → LDR <b>${ohms}</b> → AO <b>${k.v.toFixed(2)} V</b> → D35 <b>${k.n}</b>${k.v > 3.3 ? ' (clipped: above 3.3 V)' : ''}` +
     `<br>${lamp.st.on ? where[0].toUpperCase() + where.slice(1) : 'Lamp off'} · S LED <b class="${k.bright ? 'hi' : ''}">${k.bright ? 'on (bright)' : 'off (dark)'}</b>`;
 }
-function focusLamp() {
-  stage.focus(lamp.anchor.parent.children[0], { title: 'Desk lamp', anchor: lamp.anchor, html: `<p>The shade points one way and lights a patch of desk. While the LDR is inside that beam it gets the lamp's light; move the lamp back and the sensor ends up outside the beam, in the dark.</p>
+function focusLamp(lamp = lampOne()) {
+  stage.focus(lamp.anchor.parent.children[0], { title: lamp.title ?? 'Desk lamp', anchor: lamp.anchor, html: `<p>The shade points one way and lights a patch of desk. While the LDR is inside that beam it gets the lamp's light; move the lamp back and the sensor ends up outside the beam, in the dark.</p>
     <div class="gasbox lbox">
     <label>Lamp distance <input type="range" min="${lamp.st.min}" max="${LAMP_MAX}" value="${lamp.st.cm}" data-k="lcm"><output data-o="lcm"></output></label>
     <label class="chk"><input type="checkbox" data-a="lon"${lamp.st.on ? ' checked' : ''}> Lamp switched on</label>
     <p class="read small"></p>
     <p class="small muted">More light → the LDR's resistance drops → AO is pulled down → a smaller number. The distance is along the desk, from under the lamp head to the sensor. Or drag the lamp in the scene.</p></div>` });
   const c = document.querySelector('.lbox');
-  c.querySelector('[data-k="lcm"]').addEventListener('input', (e) => setLampCm(+e.target.value));
-  c.querySelector('[data-a="lon"]').addEventListener('change', (e) => { lamp.on(e.target.checked); store.set('lampOn', e.target.checked); lampUpdate(); });
-  lampUpdate();
+  c.querySelector('[data-k="lcm"]').addEventListener('input', (e) => setLampCm(+e.target.value, lamp));
+  c.querySelector('[data-a="lon"]').addEventListener('change', (e) => { lamp.on(e.target.checked); store.set(`lampOn${lamp.key ?? ''}`, e.target.checked); lampUpdate(lamp); });
+  lampUpdate(lamp);
   return true;
 }
 
@@ -2090,12 +2165,12 @@ const cap = (t) => t[0].toUpperCase() + t.slice(1);
 function rcCallouts(legs) { // an LED's own label points at its body, not a leg (that would give the answer away)
   const many = kitInfo.modules.filter((m) => m.legs).length > 1; // two LEDs: say whose leg
   const box = rig ? [{ obj: rig.anchor, anchor: 'obstacle', title: OBSTACLES[rig.st.kind][0], body: `${param('cm')} cm · drag it closer`, part: 'obstacle_rig', icon: 'thermo' }]
-    : lamp ? [{ obj: lamp.anchor, anchor: 'lamp', title: 'Desk lamp', body: '', part: 'lamp_rig', icon: 'bulb' }]
+    : lamp ? lamps().map((L) => ({ obj: L.anchor, anchor: L.tag ?? 'lamp', title: L.title ?? 'Desk lamp', body: '', part: 'lamp_rig', icon: 'bulb' }))
     : irRig ? [{ obj: irRig.anchor, anchor: 'ir_target', title: IR_THINGS[irRig.st.kind][0], body: '', part: 'ir_target' }] : [];
   stage.setCallouts(box.concat(kitInfo.modules.flatMap((m) => (m.legs && legs
     ? m.meaning ? [{ root: m.root, anchor: `anchor_${m.keep}`, title: `${m.name}: ${m.meaning}`, body: m.jumpers.map((w) => `${w.label.split(' (')[0]} → ${w.role === 'sig' ? w.col.toUpperCase() : 'GND'}`).join(' · ') }] // a meter LED: what it means
     : m.jumpers.map((w) => ({ root: m.root, anchor: `anchor_${m.model}_${w.pin}`, title: many ? `${m.name.replace(/ LED$/, '')} ${w.label}` : cap(w.label), body: `${w.pin.endsWith('anode') ? 'anode' : 'cathode'} → ${w.role === 'sig' ? `${w.col.toUpperCase()} signal pin` : 'GND pin'}` }))
-    : [{ root: m.root, anchor: m.legs ? `anchor_${m.keep}` : m.anchor ?? `anchor_${m.model}_${m.jumpers[0].pin}`, title: m.name, body: m.legs ? 'Which leg is the long one?' : m.motor ? 'its 2 leads → LEFT MOTOR (Motor 1)' : m.jumpers.filter((w) => w.role === 'sig').map((w) => `${w.label} → ${w.col.toUpperCase()}`).join(' · ') }]))));
+    : [{ root: m.root, anchor: m.legs ? `anchor_${m.keep}` : m.anchor ?? `anchor_${m.model}_${m.jumpers[0].pin}`, title: m.name, body: m.legs ? 'Which leg is the long one?' : m.motor ? `its 2 leads → ${RC_MOTOR_HDR[m.beside]} (Motor ${RC_MOTOR_NO[m.beside]})` : m.jumpers.filter((w) => w.role === 'sig').map((w) => `${w.label} → ${w.col.toUpperCase()}`).join(' · ') }]))));
 }
 // Build, before an LED's first wire: "Meet the LED". The panel tells which leg is which; the student finds the long (+) leg in 3D.
 let legPick = null;
@@ -2126,7 +2201,7 @@ function rcWait(i) {
   wirePort = [rcNode, w.role === 'mot' ? `rc_board_${w.col}` : `rc_board_hdr_${w.col}`];
   targetGlow(true);
   stage.showTip(choosing ? ''
-    : w.role === 'mot' ? `<b>${esc(w.mod.name)} ${esc(w.label)}</b><small>drag the wire onto the glowing LEFT MOTOR pins</small>`
+    : w.role === 'mot' ? `<b>${esc(w.mod.name)} ${esc(w.label)}</b><small>drag the wire onto the glowing ${RC_MOTOR_HDR[w.col]} pins</small>`
     : `<b>${esc(w.mod.name)} ${esc(w.label)}</b><small>drag the wire onto the ${w.role === 'sig' ? esc(w.col.toUpperCase()) : 'glowing'} column, ${RC_ROLE[w.role]}</small>`);
   dropAway();
   if (choosing) { picker = stage.pinPicker(rcNode, w.col, w.mod); framed = true; }
@@ -2189,7 +2264,7 @@ const partName = (m) => (item.jr && m.id !== 'battery' ? jrName(m) : moduleName(
 const portLabel = (m) => (item.jr ? JR_PORT[m.port] : portName(m.port));
 /** 2–3 things this build teaches, read off its parts */
 function learnPoints(mods) {
-  if (item.rcLesson) { const motor = mods.some((m) => m.motor); return [...(mods.some((m) => m.legs) ? ['An LED has a long leg (+, anode) and a short leg (−, cathode): + goes to the signal pin, − to GND'] : []), ...(motor ? ['A motor goes on LEFT MOTOR, never on an ESP32 pin: the L293D drives it, D19 and D21 steer it'] : []), ...(mods.some((m) => m.sonar) ? ['The HC-SR04 needs 4 wires: VCC → +5V, GND → GND, TRIG and ECHO → two signal pins'] : []), ...(mods.some((m) => m.model === 'ldr_mod') ? ['The LDR module needs 3 wires: DO → D34 (an input pin), GND → GND, VCC → +5V'] : []), ...(mods.some((m) => m.model === 'fc51') ? ['The IR sensor needs 3 wires: OUT → D34 (an input pin), GND → GND, VCC → +5V'] : []), 'Every module pin gets its own jumper wire, from the pin to the board', 'Each board column has three pins: the signal (inner), GND (middle) and +5V (outer)', ...(motor ? [] : ['D19, D21, D22 and D23 also drive the motors, so this project keeps off them'])].slice(0, 3); }
+  if (item.rcLesson) { const motor = mods.some((m) => m.motor); return [...(mods.some((m) => m.legs) ? ['An LED has a long leg (+, anode) and a short leg (−, cathode): + goes to the signal pin, − to GND'] : []), ...(motor ? [`A motor goes on its MOTOR pins, never on an ESP32 pin: the L293D drives it (${mods.filter((m) => m.motor).map((m) => (m.motor === 'left' ? 'D19, D21 steer LEFT MOTOR' : 'D23, D22 steer RIGHT MOTOR')).join('; ')})`] : []), ...(mods.some((m) => m.sonar) ? ['The HC-SR04 needs 4 wires: VCC → +5V, GND → GND, TRIG and ECHO → two signal pins'] : []), ...(mods.some((m) => m.model === 'ldr_mod') ? [`The LDR module needs 3 wires: DO → ${mods.filter((m) => m.model === 'ldr_mod').map((m) => `D${m.pins.do}`).join(' / ')} (an input pin), GND → GND, VCC → +5V`] : []), ...(mods.some((m) => m.model === 'fc51') ? ['The IR sensor needs 3 wires: OUT → D34 (an input pin), GND → GND, VCC → +5V'] : []), 'Every module pin gets its own jumper wire, from the pin to the board', 'Each board column has three pins: the signal (inner), GND (middle) and +5V (outer)', ...(motor ? [] : ['D19, D21, D22 and D23 also drive the motors, so this project keeps off them'])].slice(0, 3); }
   const sizes = [...new Set(mods.map((m) => cablePins(m)).filter(Boolean))].sort(), cable = `Which JST cable each part takes (${sizes.map((n) => `${n}-pin`).join(', ')}): one wire for every pin on the part`;
   if (item.jr) return [cable, mods.some((m) => /^op/.test(m.port)) ? 'Inputs go in the bottom row (IP1–IP4), outputs in the top row (OP1–OP4), and IP1 switches OP1' : 'Inputs go in the bottom row: IP1 to IP4',
     mods.some((m) => m.id === 'tt_motor') ? 'Motors go on LEFT MOTOR (CN2) and RIGHT MOTOR (CN1)' : 'The battery plugs into BAT (CN3), and SW1 switches the board on'];
@@ -2243,6 +2318,7 @@ function cableSvg(colors) {
 function tryThis() {
   if (item.jr || !item.blocks) return '';
   const js = JSON.stringify(item.blocks.loop || []), w = js.match(/\["wait",(\d*\.?\d+)\]/g)?.map((x) => +x.match(/[\d.]+/)[0]).find((t) => t >= 0.5);
+  if (item.rcLesson && item.tryIt) return item.tryIt;
   if (item.rcLesson && item.kit.some((m) => m.model === 'fc51')) return 'Drag the hand towards the IR sensor (or move Hand distance below 8 cm): the LED on D4 comes on. Click the hand to try a white or a black card.';
   if (item.rcLesson && item.kit.some((m) => m.model === 'ldr_mod')) return 'Click the desk lamp and switch it off (or drag it away, or turn Room light down): the LED on D4 comes on in the dark.';
   if (item.rcLesson && item.kit.some((m) => m.sonar)) return 'Drag the car or box towards the sensor (or move the Distance slider) and watch the LEDs: blue under 15 cm, yellow under 10 cm, red under 5 cm.';
@@ -2254,8 +2330,8 @@ function tryThis() {
 function doneCard(next) {
   const rows = item.rcLesson
     ? [...new Set(rcWires.map((w) => w.mod))].map((mod) => { // one row per part: an LED's two legs, a sensor's four pins
-      const ws = rcWires.filter((w) => w.mod === mod), cols = [...new Set(ws.map((w) => (w.role === 'mot' ? 'LEFT MOTOR' : w.col.toUpperCase())))], PIN = { sig: 'signal', gnd: 'GND', '5v': '+5V', mot: 'LEFT MOTOR' };
-      const where = ws.map((w) => (w.role === 'mot' ? `${w.label} on LEFT MOTOR pin ${w.at}` : `${w.label} on ${cols.length > 1 ? `${w.col.toUpperCase()} ` : 'the '}${PIN[w.role]} pin`)).join(', ').replace(/^./, (c) => c.toUpperCase());
+      const ws = rcWires.filter((w) => w.mod === mod), cols = [...new Set(ws.map((w) => (w.role === 'mot' ? RC_MOTOR_HDR[w.col] : w.col.toUpperCase())))], PIN = { sig: 'signal', gnd: 'GND', '5v': '+5V' };
+      const where = ws.map((w) => (w.role === 'mot' ? `${w.label} on ${RC_MOTOR_HDR[w.col]} pin ${w.at}` : `${w.label} on ${cols.length > 1 ? `${w.col.toUpperCase()} ` : 'the '}${PIN[w.role]} pin`)).join(', ').replace(/^./, (c) => c.toUpperCase());
       return { part: mod.name, colors: ws.map((w) => (w.color != null ? `#${w.color.toString(16).padStart(6, '0')}` : w.role === '5v' ? '#d63a1f' : w.role === 'gnd' ? '#1c1c1c' : '#e8781c')), port: cols.join(', '),
         pin: mod.motor ? 'pins 1 + 2' : cols.length === 1 ? ws.map((w) => PIN[w.role]).join(' + ') : '', why: `${where}. ${ws.filter((w) => w.role === 'sig').map(rcWhy).join(' ')}${mod.motor ? ` ${rcWhy(ws[0])}` : ''}`.trim() };
     })
@@ -2299,7 +2375,7 @@ function guideTask() {
     ask(asking && `Wire ${i + 1} of ${n} · ${w.mod.name} ${w.label}`, 'Which board pin does it go to?', 'Click Signal, GND or +5V over the glowing column.');
     box.innerHTML = i < 0 || !w ? '<p>Pushing the wire on…</p>'
       : guide.cableFor !== i ? `${title}<p>Answer on the 3D view: pick its pin over the glowing column.</p>`
-      : w.role === 'mot' ? `${title}<p>A motor never goes on an ESP32 pin. Drag the lead's end onto the glowing <b>LEFT MOTOR</b> (Motor 1) pins: the L293D drives the motor from there.</p>`
+      : w.role === 'mot' ? `${title}<p>A motor never goes on an ESP32 pin. Drag the lead's end onto the glowing <b>${RC_MOTOR_HDR[w.col]}</b> (Motor ${RC_MOTOR_NO[w.col]}) pins: the L293D drives the motor from there.</p>`
       : `${title}<p>Now drag the wire's end onto ${w.role === 'sig' ? `the inner pin of the <b>${esc(w.col.toUpperCase())}</b> column` : `the ${RC_ROLE[w.role]} of the glowing column`}.</p>`;
     return;
   }
@@ -2364,7 +2440,7 @@ function meter() {
 function fillWhys() { if (item.rcLesson) rcWires.forEach((w, i) => { whys[i] ||= rcWhy(w); }); else wireKit?.modules.forEach((m, i) => { whys[i] ||= whyLine(m, wireKind()); }); }
 /** the asm bar: self = wire it yourself (start over, manual), auto = wire it for me (from here, or replay when done), skip */
 function wireMode(a) {
-  if (a !== 'self') guide.helped = true;
+  if (a !== 'self') { guide.helped = true; if (guide.legs === 'ask') { guide.legs = 'done'; dropAway(); ask(null); } } // wired for them: the LED question goes too
   if (a === 'skip') { assembly.skip(); fillWhys(); startSim(); }
   else if (a === 'self') { store.set('wireMode', 'self'); whys = []; if (item.rcLesson) { assembly = rcAssembly(rcWires); assembly.seek(0); } else startAssembly(wireKit); }
   else { store.set('wireMode', 'auto'); fillWhys(); assembly.st.manual = false; targetGlow(false); assembly.done() ? assembly.seek(0) : assembly.auto(); }
@@ -2454,10 +2530,10 @@ function renderTab() {
   } else if (tab === 'steps') {
     if (item.part) {
       const cable = +item.id.match(/^jst(\d)$/)?.[1]; // a cable is used wherever a module needs that many pins
-      const uses = kitRc ? RC_LESSONS.filter((l) => ['rc_board', 'esp32', 'usb_cable'].includes(item.id) || item.id.startsWith('jumper_') || l.kit.some((m) => m.model === item.id)) : cable ? (kitJr ? JR_LESSONS.filter((l) => l.kit.some((m) => cablePins(m) === cable)) : bookPool().filter((l) => (l.kit.length || l.chassis ? withBattery(l.kit) : l.kit).some((m) => cablePins(m) === cable)))
+      const uses = kitRc ? RC_LESSONS.filter((l) => ['rc_board', 'esp32', 'usb_cable'].includes(item.id) || item.id.startsWith('jumper_') || l.kit.some((m) => m.model === item.id) || (l.car && ['chassis', 'wheel'].includes(item.id))) : cable ? (kitJr ? JR_LESSONS.filter((l) => l.kit.some((m) => cablePins(m) === cable)) : bookPool().filter((l) => (l.kit.length || l.chassis ? withBattery(l.kit) : l.kit).some((m) => cablePins(m) === cable)))
         : kitJr ? JR_LESSONS.filter((l) => item.id === 'jr_board' || jrWithBattery(l.kit).some((m) => m.id === item.id))
         : bookPool().filter((l) => (l.kit.length || l.chassis ? withBattery(l.kit) : l.kit).some((m) => m.id === item.id) || ['base', 'esp32'].includes(item.id) || (l.chassis && ['chassis', 'tt_motor', 'wheel', 'tb6612'].includes(item.id)));
-      el.innerHTML = '<h2>Used in</h2>' + (uses.length ? `<div class="chips">${uses.map((l) => `<a href="#/${kitJr ? 'jr/' : kitRc ? 'rc/' : `l${l.level || lvl}/`}lesson/${l.id}">${esc(l.level ? `Level ${l.level} · ${l.cardTitle}` : l.cardTitle)}</a>`).join('')}</div>` : '<p class="muted">No lesson uses this part yet.</p>');
+      el.innerHTML = '<h2>Used in</h2>' + (uses.length ? `<div class="chips">${uses.map((l) => `<a href="#/${kitJr ? 'jr/' : kitRc ? 'rc/' : `l${l.level || lvl}/`}lesson/${l.id}">${esc(l.level || l.book ? `Level ${l.level || l.book} · ${l.cardTitle}` : l.cardTitle)}</a>`).join('')}</div>` : '<p class="muted">No lesson uses this part yet.</p>');
     }
   } else if (tab === 'pinout') {
     const rows = item.part
@@ -2496,7 +2572,7 @@ function renderCode() {
     store.set('values', values);
     inp.nextElementSibling.textContent = `${inp.value} ${item.params.find((p) => p.key === inp.dataset.key).unit || ''}`;
     if (rig && inp.dataset.key === 'cm') setObstacleCm(+inp.value);
-    if (lamp && inp.dataset.key === 'light') lampUpdate();
+    if (inp.dataset.key === 'light') lamps().forEach((L) => lampUpdate(L));
     if (inp.dataset.key === 'ircm') { irWave(false); setIrCm(+inp.value); }
     if (line && inp.dataset.key === 'drift') line.set(+inp.value);
   }));
@@ -2582,21 +2658,29 @@ async function startSim(keepSerial) {
     param,
     distance: arena?.sonarOn ? () => { stage.settleCar(); const p = arenaPose(); return Math.max(2, sonarCm(...sensorsAt(p, arena.car).sonar, p.th, arena.A) + (Math.random() - 0.5) * 0.6); } : rig ? () => { const d = reading(rig.st.kind, rig.st.cm); rig.ping(d > 0); stage.setCalloutText('obstacle', d ? `${d.toFixed(0)} cm` : 'no echo'); return d; } : null,
     analog: lamp ? (m) => { if (m.id !== 'ldr') return null; const n = Math.max(0, Math.min(4095, ldrNow().n + Math.round((Math.random() - 0.5) * 16))); stage.setCalloutText(MAIN_ANCHOR.ldr, `${lamp.port} reads ${n}`); return n; } : null,
-    digital: (m) => (arena?.A.track && m.id === 'ir' ? (stage.settleCar(), +onTape(...sensorsAt(arenaPose(), arena.car)[m.port === 'd36' ? 'irL' : 'irR'], arena.A.track)) // the arena's tape: 1 over black
+    digital: (m) => (arena?.eyes && m.model === 'ldr_mod' ? (stage.settleCar(), +!eyeSees(arena.eyes.find((e) => e.m === m))) // the torch: DO LOW while it sees the light
+      : arena?.A.track && m.id === 'ir' ? (stage.settleCar(), +onTape(...sensorsAt(arenaPose(), arena.car)[m.port === 'd36' ? 'irL' : 'irR'], arena.A.track)) // the arena's tape: 1 over black
       : irRig && m.model === 'fc51' ? +!irRig.hit() // the real FC-51: OUT LOW while it sees something
       : irRig && m.id === 'ir' ? +irRig.hit() // Tech Explorers L2: D34 reads 1 while the module sees something (book p. 144)
-      : lamp && m.model === 'ldr_mod' ? +!ldrNow().bright // the market LM393 module: DO LOW in bright light, HIGH in the dark
+      : lamp && m.model === 'ldr_mod' ? +!ldrNow(lamps().find((L) => L.mod === m) ?? lamp).bright // the market LM393 module: DO LOW in bright light, HIGH in the dark
       : lamp && m.id === 'ldr' ? +ldrNow().bright // DO = 1 in bright light (Tech Explorers L2, p. 127)
       : line && m.id === 'ir' ? lineSensors(line.drift)[m.port === 'd36' ? 0 : 1] : null), // line follower: left IR on D36, right on D35
     motor: (mo) => { if (arena) setArenaMotor(+mo.a || 0, +mo.b || 0); if (line) { line.a = +mo.a || 0; line.b = +mo.b || 0; } },
     serial: serialLine,
+    quiet: () => buzzMuted,
+    floating: (g) => (item.floating?.includes(g) ? floatRead(g) : null),
     step(st) { active?.classList.remove('active'); active = blockMap.get(st); active?.classList.add('active'); markLine(st); },
     pin(g, v) {
       if (item.rcLesson) {
         rcLevel[g] = v;
+        if (arena && kitInfo.chassis && [...RC_MOTOR.left, ...RC_MOTOR.right].includes(g)) { // the Drive step: the L293D's pins drive the car (left forward: D19 HIGH, right forward: D22 HIGH)
+          const side = (P) => { const [a, b] = P.map((q) => !!rcLevel[q]); return a === b ? 0 : a ? 1 : -1; }, L = side(RC_MOTOR.left), R = -side(RC_MOTOR.right);
+          setArenaMotor(L, R); stage.drive(kitInfo.group, L, R);
+        }
         kitInfo.modules.forEach((m) => {
           if (m.glow && m.pins[3] === g) stage.glow(m.root, m.glow, v, m.glowHex ?? 0xff3020, m.glow, 12); // the plain LED on its pin
-          if (m.motor && RC_MOTOR[m.motor].includes(g)) { const [a, b] = RC_MOTOR[m.motor].map((p) => !!rcLevel[p]); stage.spin(m.root, 'tt_motor_shaft', a === b ? 0 : a ? 1 : -1); } // L293D: one HIGH, one LOW turns it
+          if (m.buzz && Object.values(m.pins).includes(g)) { const on = !v === !!m.low; stage.vibrate(m.root, `${m.model}_body`, on, m.anchor); jrBeep(on); } // active buzzer: beeps while its pin is HIGH (low: − on the pin, + on 5V: beeps while LOW)
+          if (m.motor && RC_MOTOR[m.motor].includes(g)) { const [a, b] = RC_MOTOR[m.motor].map((p) => !!rcLevel[p]), d = a === b ? 0 : a ? 1 : -1; stage.spin(m.root, 'tt_motor_shaft', d); if (m.twin) stage.spin(m.twin, 'tt_motor_shaft', d); if (kitInfo.carBody) m.wheels?.forEach((w) => stage.spin(kitInfo.carBody, `chassis_wheel_${w}`, (m.motor === 'left' ? -1 : 1) * d)); } // wheels: forwards = -1, as in the arena // L293D: one HIGH, one LOW turns it
         });
       }
       if (espNode && GPIO_PIN[g]) { stage.glow(espNode, `esp32_pin_${GPIO_PIN[g]}`, v, 0xff8a2a, `anchor_esp32_${GPIO_PIN[g]}`, 5); pinGlow.add(g); }
@@ -2629,6 +2713,7 @@ function stopSim() {
   if (!running) return;
   clearInterval(running.tick);
   running.hw.stop();
+  jrBeep(false); kitInfo?.modules?.forEach((m) => { if (m.buzz) stage.vibrate(m.root, `${m.model}_body`, false); });
   running.clear();
   pinGlow.forEach((g) => stage.glow(espNode, `esp32_pin_${GPIO_PIN[g]}`, false));
   pinGlow.clear();
@@ -2670,10 +2755,11 @@ function drawSignals(history, now = 0) {
 
 // --- lesson / component strip --------------------------------------------------------------------
 /** component ids in the kids' order: brain, inputs, outputs, power & motion, robot body */
+let rcBook = 1; // ESP32 Board kit: which book (Level 1 or 2) the lessons and Build lists show
 let kitJr = false, kitRc = false, jrBuild = false, listBuild = false, lvl = 0; // lvl: Tech Explorers book 1–3, 0 = Classic. which kit the page is in: Robo Coders (ESP32) or Jr. Explorer (no code); Jr build guide or lessons.
-const NOT_KIT = ['jr_board', 'rc_board', 'cat', 'fc51', 'ldr_mod', 'hcsr04', 'dht11_mod', 'oled_mod', 'buzzer_mod', 'leds', 'dc_motor', 'jumper_ff', 'jumper_mf', 'jumper_mm', 'usb_cable']; // other kits' parts stay out of the Robo Coders books // models that are not Robo Coders kit parts
+const NOT_KIT = ['jr_board', 'rc_board', 'cat', 'fc51', 'ldr_mod', 'hcsr04', 'dht11_mod', 'oled_mod', 'buzzer_mod', 'buzzer_12mm', 'leds', 'dc_motor', 'jumper_ff', 'jumper_mf', 'jumper_mm', 'usb_cable']; // other kits' parts stay out of the Robo Coders books // models that are not Robo Coders kit parts
 const KIT_CHAPTER = { id: 'kit', kitbox: true, part: true, cardTitle: 'Explore your kit', name: 'Explore your kit', thumb: 'base', kit: [], blocks: { setup: [], loop: [] } };
-const lessonsOf = () => (kitRc ? RC_LESSONS : kitJr ? JR_LESSONS : lvl ? [KIT_CHAPTER, ...levelLessons(lvl)] : []); // every book starts with Explore your kit
+const lessonsOf = () => (kitRc ? RC_LESSONS.filter((l) => (l.book || 1) === rcBook) : kitJr ? JR_LESSONS : lvl ? [KIT_CHAPTER, ...levelLessons(lvl)] : []); // every book starts with Explore your kit
 // Build: the set-up builds, then one wiring build per lesson that uses parts (same record, its own id and progress)
 const CHASSIS_CARD = { id: 'l3-chassis', chassisBuild: true, cardTitle: 'Chassis assembly', thumb: 'chassis', kit: [], blocks: { setup: [], loop: [] } }; // opens the chassis guide
 const asBuild = (l) => ({ ...l, id: `${l.id}-build`, lessonId: l.id, buildOf: true, setup: !l.jr, try: l.jr ? l.try : 'Watch it run, then code it in the lesson.' }); // Build ends at SW1 on; the code is the lesson's job
@@ -2681,7 +2767,7 @@ const buildsOf = () => [...(kitRc ? [] : kitJr ? JR_BUILD : lvl === 3 ? [CHASSIS
 const lessonList = () => (listBuild ? buildsOf() : lessonsOf()); // the list of the section you're in
 const bookPool = () => (lvl ? lessonsOf() : allLessons()); // "Used in": this book, or every book from the kit box
 const pfx = () => (kitRc ? 'rc/' : kitJr ? 'jr/' : lvl ? `l${lvl}/` : ''); // route prefix: Jr kit, a book, or Classic
-const lastKey = () => (kitRc ? 'lastrc' : lvl ? `last${lvl}` : 'last');
+const lastKey = () => (kitRc ? `lastrc${rcBook > 1 ? rcBook : ''}` : lvl ? `last${lvl}` : 'last');
 const kindWord = () => (listBuild ? 'build' : 'lesson');
 const groupOf = (id) => { if (!kitJr && !kitRc) return partGroup(id); const G = kitRc ? RC_PART_GROUPS : JR_PART_GROUPS, i = G.findIndex(([, ids]) => ids.includes(id)); return i < 0 ? [99, 'Other', 0] : [i, G[i][0], G[i][1].indexOf(id)]; };
 const bookParts = (n) => manifest.map((m) => m.id).filter((id) => !NOT_KIT.includes(id) && (!n || levelParts(n).includes(id))).sort((a, b) => { const [ga, , ia] = partGroup(a), [gb, , ib] = partGroup(b); return ga - gb || ia - ib; });

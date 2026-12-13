@@ -1,0 +1,6 @@
+# RoboCoders Simulator by YugMinds. Search engines and AI assistants are welcome.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://simulator.yugminds.org/sitemap.xml

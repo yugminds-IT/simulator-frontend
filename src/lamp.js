@@ -9,7 +9,7 @@ const MM = 0.001, SCALE = 1.0 * MM, D2R = Math.PI / 180;
 export const LAMP_CD = 150;                  // ponytail: a typical LED desk lamp, on its beam axis (≈ 1 000 lux at 35 cm), not a measured part
 export const LAMP_MAX = 70;                  // cm along the desk
 export const AIM = 60 * D2R, INNER = 18 * D2R, OUTER = 28 * D2R; // shade tilt below horizontal; full-light and edge-of-beam half angles
-const HB = 32;                               // bulb height above the desk, cm (drawn mm)
+const HB0 = 32;                              // bulb height above the desk, cm (drawn mm)
 
 /** how much of the beam reaches a point `h` cm along the desk and `dy` cm below the bulb: 1 inside, 0 outside, smooth across the edge */
 export function beamAt(h, dy) {
@@ -34,7 +34,8 @@ function rod(a, b, r, m) { // a cylinder from a to b (mm)
 }
 
 /** Adds a desk lamp beside the LDR (`ldr` = the LDR's anchor), on the side away from `board`, shining back toward it. */
-export function createLampRig(group, ldr, board) {
+export function createLampRig(group, ldr, board, name = 'lamp') { // name: its meshes are `${name}_body` (a second lamp: 'lamp2')
+  const up = ldr.getWorldPosition(new THREE.Vector3()).y / SCALE, HB = up > 20 ? up + 24 : HB0; // on the desk: 32 cm; a sensor up on a robot's deck: a taller lamp, bulb 24 cm above it
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
   const at = ldr.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
@@ -48,7 +49,7 @@ export function createLampRig(group, ldr, board) {
   const add = (o) => { lamp.add(o); return o; }, v = (x, y, z) => new THREE.Vector3(x, y, z);
   add(new THREE.Mesh(new THREE.CylinderGeometry(10, 11, 3, 40), body)).position.y = 1.5;
   add(new THREE.Mesh(new THREE.CylinderGeometry(3, 3.5, 2, 20), body)).position.y = 3.6;
-  const elbow = v(0, 26, -7), head = v(0, HB + 5, REACH - 5);
+  const elbow = v(0, HB - 6, -7), head = v(0, HB + 5, REACH - 5);
   add(rod(v(0, 4, 0), elbow, 1.1, metal)); add(rod(elbow, head, 1.1, metal));
   for (const p of [v(0, 4.5, 0), elbow, head]) add(new THREE.Mesh(new THREE.SphereGeometry(2, 16, 12), red)).position.copy(p);
   const aimLocal = v(0, -Math.sin(AIM), Math.cos(AIM));
@@ -59,7 +60,7 @@ export function createLampRig(group, ldr, board) {
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 2.5, 24), red), globe = new THREE.Mesh(new THREE.SphereGeometry(4.2, 20, 14), bulbMat);
   cap.position.y = 3.8; globe.position.y = -4.5; shade.add(cap, globe); // (add() returns the parent, so place the children first)
   lamp.scale.setScalar(MM);
-  lamp.traverse((o) => { if (o.isMesh) { o.name = 'lamp_body'; o.castShadow = true; } });
+  lamp.traverse((o) => { if (o.isMesh) { o.name = `${name}_body`; o.castShadow = true; } });
 
   const holder = new THREE.Group(), anchor = new THREE.Object3D(), target = new THREE.Object3D();
   anchor.name = 'lamp_rig';

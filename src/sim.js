@@ -12,7 +12,7 @@ const LED_COLOR = { red: 0xff2a1a, yellow: 0xffc21a, green: 0x22ff55 };
 export function createHw(stage, kit, io) {
   const pins = new Map(), history = [], wake = new Set(), warned = new Set(), pressed = new Set();
   const t0 = performance.now();
-  let stopped = false, audio = null, osc = null;
+  let stopped = false, audio = null, osc = null, tone = 0; // tone: what the buzzer is playing (Hz), so muting it and back resumes it
   const scr = { on: false, rows: [], x: 0, y: 0 }; // OLED buffer for the RC Studio oled blocks
   const now = () => performance.now() - t0;
   const warn = (key, msg) => { if (!warned.has(key)) { warned.add(key); io.serial(msg, 'warn'); } };
@@ -35,11 +35,12 @@ export function createHw(stage, kit, io) {
   }
 
   function sound(freq) {
+    tone = freq;
     try {
       audio ||= new AudioContext();
       osc?.stop();
       osc = null;
-      if (!freq) return;
+      if (!freq || io.quiet?.()) return; // quiet: the student muted the buzzer (it still vibrates in 3D)
       osc = audio.createOscillator();
       const g = audio.createGain();
       osc.type = 'square'; osc.frequency.value = freq; g.gain.value = 0.025;
@@ -82,6 +83,7 @@ export function createHw(stage, kit, io) {
 
   const sense = (g) => hw.sense(g);
   const hw = {
+    resound: () => sound(tone), // the buzzer's mute switch changed
     history, pins, now,
     stopped: () => stopped,
     step: io.step,
@@ -109,7 +111,7 @@ export function createHw(stage, kit, io) {
     },
     sense(gpio) {
       const m = on(gpio)[0]?.m;
-      if (!m) return 0;
+      if (!m) return io.floating?.(gpio) ?? 0; // nothing plugged in: a lesson may let it float (random noise)
       const own = io.digital?.(m); if (own != null) return own; // lessons with a light source supply the LDR's DO
       if (m.id === 'button' || m.id === 'touch') return pressed.has(gpio) ? 1 : 0; // touch: default jumpers, OUT HIGH while touched
       return ANALOG_PARAM[m.id] ? +(io.param(ANALOG_PARAM[m.id]) > 50) : 0;

@@ -1511,6 +1511,36 @@
     "status": "draft"
   },
   {
+    "id": "buzzer_12mm",
+    "name": "Active buzzer (12 mm)",
+    "file": "models/buzzer_12mm.glb",
+    "source": "models/buzzer_12mm.blend",
+    "dimensions_mm": {
+      "w": 24.55,
+      "d": 12.12,
+      "h": 12.12,
+      "source": "datasheet",
+      "ref": "12085 active buzzer \u00d812 x 8.5, 7.6 mm pin spacing (typical); common market part, typical sizes (no kit drawing yet)"
+    },
+    "anchors": [
+      "anchor_buzzer_12mm_body",
+      "anchor_buzzer_12mm_pos",
+      "anchor_buzzer_12mm_neg"
+    ],
+    "interface": "digital (+ HIGH: beep)",
+    "voltage": "TODO",
+    "pins": {
+      "anchor_buzzer_12mm_pos": "+ (long leg): signal pin",
+      "anchor_buzzer_12mm_neg": "\u2212 (short leg): GND"
+    },
+    "todo": [
+      "leg lengths 16 / 13 mm assumed",
+      "the white wash seal sticker on the face is not modelled",
+      "body height 8.5 or 9.5 mm depending on make"
+    ],
+    "status": "draft"
+  },
+  {
     "id": "leds",
     "name": "5 mm LEDs (5 colours)",
     "file": "models/leds.glb",

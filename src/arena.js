@@ -18,7 +18,12 @@ export const ARENAS = {
   // push button: forward only, so the course tests timing. Stop fully inside each stop in order; wait while the level-crossing barrier is down
   manual: { title: 'Bus route', x: [-0.3, 2.3], z: [-0.42, 0.42], boxes: [], road: 0.34,
     stops: [[0.42, 0.78, 'Stop 1'], [0.98, 1.34, 'Stop 2'], [1.84, 2.3, 'Depot']], // x from, x to, name; the depot runs up to the end wall, so pulling right in still counts
-    gate: { x: 1.6, period: 7, lower: 3.5, shut: 4, isDown: false } }, // seconds into each period: the arm starts down at `lower`, blocks the road from `shut`
+    gate: { x: 1.6, period: 7, lower: 3.5, shut: 4, isDown: false } },
+  spiral: { title: 'Spiral floor', x: [-1.2, 1.2], z: [-1.2, 1.2], boxes: [], spiral: true }, // ESP32 kit Project 5: an open floor; the trail draws the spiral
+  wander: { title: 'Wander floor', x: [-1.0, 1.4], z: [-1.0, 1.0], boxes: [], wander: true }, // ESP32 kit Project 4: an open floor; the trail shows where it went
+  alert: { title: 'Torch & boxes', x: [-0.5, 1.9], z: [-1.0, 1.0], boxes: [[0.45, 0.0, 0.1, 0.34, 0.08, 0xd6a56c], [1.1, -0.6, 0.2, 0.16, 0.12, 0xe2b77f]], torch: [0.66, 0] }, // ESP32 kit Project 6: follow the torch, stop and turn at a box
+  light: { title: 'Torch chase', x: [-0.5, 1.9], z: [-1.0, 1.0], boxes: [], torch: [0.55, 0] }, // ESP32 kit: drag the torch, the car's two LDRs follow its light
+ // seconds into each period: the arm starts down at `lower`, blocks the road from `shut`
 };
 export const ARENA = ARENAS.obstacle;
 export const SONAR_MAX = 400; // HC-SR04 range, cm
@@ -189,7 +194,7 @@ export function makeTrail(max = 6000) {
 }
 
 /** top-down map: walls, blocks, marks, trail, the car and (if it has one) its sonar line */
-export function drawMap(ctx, A, pose, car, { ray, trail, stops } = {}) {
+export function drawMap(ctx, A, pose, car, { ray, trail, stops, torch } = {}) {
   const { width: cw, height: ch } = ctx.canvas, W = A.x[1] - A.x[0], D = A.z[1] - A.z[0], k = Math.min(cw / W, ch / D);
   const X = (x) => (x - A.x[0]) * k, Z = (z) => (z - A.z[0]) * k;
   const poly = (pts, close) => { ctx.beginPath(); pts.forEach(([x, z], i) => (i ? ctx.lineTo(X(x), Z(z)) : ctx.moveTo(X(x), Z(z)))); if (close) ctx.closePath(); };
@@ -209,6 +214,10 @@ export function drawMap(ctx, A, pose, car, { ray, trail, stops } = {}) {
     ctx.beginPath(); ctx.moveTo(X(A.gate.x), Z(-h - 0.02)); ctx.lineTo(X(A.gate.x), Z(h + 0.04)); ctx.stroke(); ctx.setLineDash([]);
   }
   A.boxes.forEach(([x, z, w, d, , c]) => { ctx.fillStyle = `#${c.toString(16).padStart(6, '0')}`; ctx.fillRect(X(x - w / 2), Z(z - d / 2), w * k, d * k); });
+  if (torch) { // the torch's reach, and the torch
+    ctx.fillStyle = 'rgba(251,191,36,0.18)'; ctx.beginPath(); ctx.arc(X(torch[0]), Z(torch[1]), TORCH.reach * k, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(X(torch[0]), Z(torch[1]), 6, 0, Math.PI * 2); ctx.fill();
+  }
   if (trail?.length > 1) { ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; poly(trail); ctx.stroke(); }
   const s = sensorsAt(pose, car);
   if (ray != null) { // the ultrasonic line, to what it sees
@@ -218,6 +227,36 @@ export function drawMap(ctx, A, pose, car, { ray, trail, stops } = {}) {
   const p = carPoints(pose, car); // [hx,hz] [hx,-hz] [-hx,hz] [-hx,-hz] …
   ctx.fillStyle = '#0a1f4d'; poly([p[0], p[2], p[3], p[1]], true); ctx.fill();
   ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(X(s.sonar[0]), Z(s.sonar[1]), 3, 0, Math.PI * 2); ctx.fill(); // the front
+}
+
+export const TORCH = { reach: 0.7, cone: 70, aim: 25 }; // an LDR sees the torch up to 70 cm away within 70° of its own axis (a bare LDR sees wide); the two eyes look 25° out to each side, so a torch held beside the car still turns it
+/** does an LDR at (x, z), looking along th (+aim to its side), see the torch at [tx, tz]? Arena coords, forward = (cos th, -sin th) */
+export function seesTorch(x, z, th, [tx, tz]) {
+  const dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz);
+  if (d > TORCH.reach || d < 1e-3) return false;
+  const off = Math.atan2(-dz, dx) - th, a = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) * 180 / Math.PI;
+  return a < TORCH.cone;
+}
+// ponytail: a sharp on/off cone, no brightness falloff; the LM393's trimmer threshold would blur its edge on a real car
+/** the torch: held at hand height shining down, a bright spot under it. Every mesh is named torch_body (the drag handle); userData.tip: where its label points */
+export function makeTorch() {
+  const g = new THREE.Group(), name = (m) => { m.name = 'torch_body'; return m; };
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,236,150,0.95)'); gr.addColorStop(0.45, 'rgba(255,214,90,0.45)'); gr.addColorStop(1, 'rgba(255,214,90,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+  const spot = name(new THREE.Mesh(new THREE.CircleGeometry(0.13, 48), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })));
+  spot.rotation.x = -Math.PI / 2; spot.position.y = 0.001; spot.renderOrder = 2;
+  const H = 0.11, dark = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.45, metalness: 0.3 });
+  const body = name(new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.12, 24), dark)); body.position.y = H + 0.075;
+  const head = name(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.017, 0.035, 24), dark)); head.position.y = H;
+  const lens = name(new THREE.Mesh(new THREE.CircleGeometry(0.021, 24), new THREE.MeshBasicMaterial({ color: 0xfff6c8 }))); lens.rotation.x = Math.PI / 2; lens.position.y = H - 0.0185;
+  const beam = name(new THREE.Mesh(new THREE.ConeGeometry(0.075, H, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })));
+  beam.position.y = H / 2 - 0.018;
+  const light = new THREE.PointLight(0xffe2a0, 0.6, 0.9); light.position.y = H - 0.03;
+  const tip = new THREE.Object3D(); tip.position.y = H + 0.14; // its label sits on top
+  g.add(spot, body, head, lens, beam, light, tip); g.userData.tip = tip;
+  return g;
 }
 
 /** the car's footprint in its own frame (from the chassis + wheels) and the arena origin under its centre, in world coords */
@@ -245,4 +284,4 @@ export function frontMarker(w = 0.15) {
 }
 
 /** which course each car lesson drives on */
-export const COURSE_OF = { 'l3-pattern': 'pattern', 'l3-manual': 'manual', 'l3-obstacle': 'obstacle', 'l3-line': 'line' };
+export const COURSE_OF = { 'l3-pattern': 'pattern', 'l3-manual': 'manual', 'l3-obstacle': 'obstacle', 'l3-line': 'line', 'rc2-light-follower': 'light', 'rc2-random-bot': 'wander', 'rc2-spiral-bot': 'spiral', 'rc2-buzzer-bot': 'alert' }; // rc2: the ESP32 Board kit's car

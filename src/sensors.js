@@ -547,6 +547,17 @@ export const SENSORS = {
     part: Object.fromEntries([['red', 'Red'], ['green', 'Green'], ['yellow', 'Yellow'], ['blue', 'Blue'], ['white', 'White']].map(([c, n]) => [c, [`${n} LED`,
       `A 5 mm LED. Current flows only one way: into the long leg (+, anode) and out of the short leg (−, cathode, the flat side of the rim). Inside, the small post is the anode and the big cup is the cathode, holding the tiny chip that glows. Always put a resistor in series, or it takes too much current and burns out.`]])),
   },
+  buzzer_12mm: { // bare 12 mm active buzzer, two legs (Level 2, Project 1)
+    buzz: true, active: true, hz: 2300,
+    focus: { body: ['body', 'seam', 'opening', 'back', 'mark'] }, anchor: {},
+    key: (k) => ({ seam: 'body', opening: 'body', back: 'body', mark: 'body', leg_pos: 'pos', leg_neg: 'neg' })[k] || k,
+    part: {
+      body: ['12 mm active buzzer', 'Sealed can with its own oscillator inside, so it only needs power to sound: one fixed tone of about 2.3 kHz. That is why it can beep but cannot play a tune (a passive buzzer can). The + on the back marks the positive leg.'],
+      pos: ['+ leg (long)', 'Goes to the signal pin. HIGH = beep, LOW = quiet.'],
+      neg: ['− leg (short)', 'Goes to GND.'],
+    },
+    decals: [],
+  },
   buzzer_mod: { // active buzzer: its own oscillator, one fixed tone
     buzz: true, active: true, hz: 2300,
     focus: { buzzer: ['body', 'seam', 'opening', 'mark'], header: ['header', 'header_pin_1', 'header_pin_2', 'header_pin_3'] }, anchor: {},

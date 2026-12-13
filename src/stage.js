@@ -181,7 +181,7 @@ export function createStage(el) {
   controls.enableDamping = true;
   controls.screenSpacePanning = true;
 
-  let content = null, home = null, callouts = [], showTags = true, hl = null, wires = [], pills = false, pillPref = false, focused = null;
+  let content = null, home = null, callouts = [], showTags = true, hl = null, wires = [], pills = false, pillPref = false, focused = null, crowd = false; // crowd: the side cards don't fit this stage, so the names sit on the parts as pills
   const card = el.querySelector('#focus');
   const fx = new Map(); // key -> (t) => void, per-frame effects
   const state = new WeakMap(); // node -> saved material/position/halo
@@ -195,6 +195,7 @@ export function createStage(el) {
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   }
   new ResizeObserver(() => { resize(); layoutTags(); }).observe(el);
+  new MutationObserver(() => layoutTags()).observe(el, { attributes: true, attributeFilter: ['class'] }); // 'live' (the running badge) moves the narrow-stage label stacks
 
   function setContent(obj, fit = 1.25) {
     if (content) scene.remove(content);
@@ -240,7 +241,7 @@ export function createStage(el) {
       await mountWheels(chassis, models.wheel, models.tt_motor);
       g.updateMatrixWorld(true);
       base.position.y = wp(chassis.getObjectByName('anchor_chassis_mount')).y;
-      base.rotation.y = -Math.PI / 2; // the board's front edge (ESP32 end, -z on the desk) faces the car's front (+x), as in the build guide
+      base.rotation.y = rows ? 0 : -Math.PI / 2; // the board's front edge (ESP32 end, -z on the desk) faces the car's front (+x), as in the build guide; rc_board: its Left Motor edge (-z) on the car's left
     }
     g.updateMatrixWorld(true);
     const lift = new THREE.Vector3(0, 2.5 * MM, 0); // male-header spacer sits on the socket
@@ -490,24 +491,31 @@ export function createStage(el) {
     });
     layoutTags();
   }
-  const setCalloutText = (anchor, text) => { const c = callouts.find((x) => x.anchor === anchor); if (c) c.tag.querySelector('span').textContent = text; };
+  // root: two alike modules (the car's two LDRs) share an anchor name
+  const setCalloutText = (anchor, text, root = null) => { const c = callouts.find((x) => x.anchor === anchor && (!root || x.root === root)); if (c) c.tag.querySelector('span').textContent = text; };
 
   function layoutTags() {
     if (!content || !callouts.length || !el.clientWidth || !el.clientHeight) return; // nothing to lay out while the 3D view is hidden
+    crowd = false; layoutKey = ''; tagLayer.classList.remove('compact');
     tagLayer.classList.toggle('pills', pills);
     if (pills) return;
-    callouts.forEach((c) => { c.tag.style.left = ''; });
+    callouts.forEach((c) => { c.tag.style.left = ''; c.tag.style.visibility = ''; });
     const W = el.clientWidth, H = el.clientHeight;
     const sides = { l: [], r: [] };
     for (const c of callouts) { c.p = project(c.obj); sides[c.p.x < W / 2 ? 'l' : 'r'].push(c); }
     while (sides.l.length - sides.r.length > 1) sides.r.push(sides.l.splice(sides.l.reduce((m, it, i, a) => (it.p.x > a[m].p.x ? i : m), 0), 1)[0]);
     while (sides.r.length - sides.l.length > 1) sides.l.push(sides.r.splice(sides.r.reduce((m, it, i, a) => (it.p.x < a[m].p.x ? i : m), 0), 1)[0]);
     const card = el.querySelector('#schematic');
+    const top0 = W < 600 && el.classList.contains('live') ? 48 : 8; // narrow stage: the stacks start under the "Program running" badge
+    const roomOf = (side) => (side === 'r' && card && !card.hidden ? card.offsetTop - 8 + 56 : H);
+    // small stage (phone, TV at 960×540): name-only cards, then pills, before the cards pile up over each other and the model
+    const fits = () => Object.entries(sides).every(([side, items]) => items.reduce((s, c) => s + c.tag.offsetHeight + 6, top0) <= (W < 600 ? H * 0.45 : roomOf(side) - 56));
+    if (!fits()) { tagLayer.classList.add('compact'); if (!fits()) { crowd = true; tagLayer.classList.remove('compact'); tagLayer.classList.add('pills'); return; } }
     for (const [side, items] of Object.entries(sides)) {
       items.sort((a, b) => a.p.y - b.p.y);
-      const room = side === 'r' && card && !card.hidden ? card.offsetTop - 8 + 56 : H; // keep right-side labels above the schematic card
+      const room = roomOf(side); // keep right-side labels above the schematic card
       const gap = room / (items.length + 1);
-      let stack = 8; // narrow stage: stack tags in the top corners so they don't cover the model
+      let stack = top0; // narrow stage: stack tags in the top corners so they don't cover the model
       items.forEach((c, i) => {
         c.tag.dataset.side = side;
         if (W < 600) { c.tag.style.top = `${stack}px`; stack += c.tag.offsetHeight + 6; return; }
@@ -517,10 +525,12 @@ export function createStage(el) {
   }
 
   let layoutKey = '', layoutFor = null;
+  const pillsOn = () => pills || crowd;
   function drawLeaders() {
     if (!el.clientWidth || !el.clientHeight) return; // hidden 3D view: no lines to draw
     const rect = el.getBoundingClientRect();
     let html = '';
+    const pills = pillsOn(); // shadows the user's choice here: crowded stages draw pills too
     if (pills && callouts.some((c) => c.zone)) { // mat labels keep their size relative to the mat: smaller (to 70%) when the mat is drawn smaller
       const a = controls.target.clone().project(camera), b = controls.target.clone().add(new THREE.Vector3(0.1, 0, 0)).project(camera);
       const k = Math.min(1, Math.max(0.7, Math.abs(b.x - a.x) / 2 * el.clientWidth / 78)), v = `${(12.5 * k).toFixed(1)}px`; // 78 px per 100 mm: the default view at 1440 wide
@@ -536,7 +546,7 @@ export function createStage(el) {
         const z = c.zone.map((v) => v.clone().project(camera)), xs = z.map((q) => (q.x + 1) / 2 * el.clientWidth).sort((a, b) => a - b), ys = z.map((q) => (1 - q.y) / 2 * el.clientHeight).sort((a, b) => a - b);
         return { L0: xs[1] + 3, L1: xs[2] - w - 3, T0: ys[1] + 3, T1: ys[2] - h - 3 }; // inner box of the (perspective) zone
       };
-      const placed = [], pos = new Map();
+      const placed = [], pos = new Map(), floor = Math.min(el.clientHeight - 8, ...[...el.querySelectorAll(':scope > .viewbar, :scope > .hint')].filter((x) => x.offsetParent && getComputedStyle(x).display !== 'none').map((x) => x.offsetTop - 4)); // pills stay above the hint and the view bar
       const lay = (order) => { // greedy: each label below its item, pushed down past earlier ones; one that leaves its zone takes the nearest free spot inside
         const base = placed.length, mine = new Map();
         let fails = 0;
@@ -559,10 +569,20 @@ export function createStage(el) {
             }
             if (best) [l, t] = best; else { l = lc; t = t0; drop(); fails++; } // ponytail: no room at this zoom; stay between the side lines, clear of other labels
           } else if (zb && (zb.L1 < zb.L0 || zb.T1 < zb.T0)) fails++;
+          else if (!zb && t + h > floor) { // pushed past the bottom: try right then left of the part, below then above it, the others pushing it on; no room anywhere → hide the name (its dot stays)
+            const rise = () => { for (let hit = true; hit;) { hit = false; for (const o of placed) if (l < o.r && o.l < l + w && t < o.b && o.t < t + h) { t = o.t - h - 1; hit = true; } } };
+            const xs = [l, Math.max(4, p.x - w - 12)];
+            let ok = false;
+            for (const x of xs) {
+              l = x; t = t0; drop(); if (t + h <= floor) { ok = true; break; }
+              t = p.y - h - 10; rise(); if (t >= 4) { ok = true; break; }
+            }
+            if (!ok) { mine.set(c, [l, t, w, h, true]); continue; }
+          }
           placed.push({ l, r: l + w, t, b: t + h }); mine.set(c, [l, t, w, h]);
         }
         placed.length = base; // trial only: the caller keeps the best
-        return { mine, fails, rects: [...mine.values()].map(([l, t, w, h]) => ({ l, r: l + w, t, b: t + h })) };
+        return { mine, fails, rects: [...mine.values()].filter((v) => !v[4]).map(([l, t, w, h]) => ({ l, r: l + w, t, b: t + h })) };
       };
       const row = (a, b) => Math.round(a.p.y / 24) - Math.round(b.p.y / 24) || a.p.x - b.p.x;
       const groups = new Map(); // zones don't share space: lay out zone by zone, each in whichever of a few orders fits all its labels
@@ -576,7 +596,7 @@ export function createStage(el) {
         }
         placed.push(...best.rects); best.mine.forEach((v, c) => pos.set(c, v));
       }
-      pos.forEach(([l, t], c) => { c.tag.style.left = `${l}px`; c.tag.style.top = `${t}px`; });
+      pos.forEach(([l, t, , , off], c) => { c.tag.style.left = `${l}px`; c.tag.style.top = `${t}px`; c.tag.style.visibility = off ? 'hidden' : ''; });
     }
     for (const { c, p } of items) if (!c.below && !c.tag.hidden) html += `<circle cx="${p.x}" cy="${p.y}" r="5.5" fill="${c.color}" class="ring"/>`;
     for (const c of callouts) {
@@ -1079,21 +1099,53 @@ export function createStage(el) {
     return best;
   }
   // ESP32 Board kit lessons: modules in a row on the desk in front of the board, then one jumper wire per connection
-  async function rcBench(kit, mods) {
+  async function rcBench(kit, mods, frameUrl = null) { // frameUrl (the chassis): no car yet, its parts lie on the desk where they will sit on it
     const bb = new THREE.Box3().setFromObject(kit.base), out = [];
     const at = (name) => kit.base.getObjectByName(name)?.getWorldPosition(new THREE.Vector3());
     const mid = (bb.min.z + bb.max.z) / 2, rows = { 1: 0, '-1': 0 }, ledX = {}; // parts go on the board side their pins are on (or m.side), one row each
     let x = bb.min.x;
+    let deck = kit.chassis && wp(kit.chassis.getObjectByName('anchor_chassis_mount')); // the car's top deck (front = +x, left = -z)
+    let ghost = null; // desk: the chassis (not shown) gives the motors' corners
+    if (!deck && frameUrl) {
+      ghost = (await getModel(frameUrl)).clone(true); ghost.updateMatrixWorld(true);
+      const a = wp(ghost.getObjectByName('anchor_chassis_mount')); deck = new THREE.Vector3(a.x, bb.min.y, a.z);
+    }
+    const deskMotor = async (nm, url) => { // a motor on the desk at its chassis corner, pulled 45 mm further out so the sensors and wires stay clear
+      const mo = (await getModel(url)).clone(true);
+      mo.position.copy(wp(ghost.getObjectByName(`anchor_chassis_motor_mount_${nm}`)));
+      mo.position.z += Math.sign(mo.position.z) * 45 * MM;
+      mo.rotation.y = nm[0] === 'r' ? Math.PI : 0; // gearbox toward the bumper, can toward the middle, as on the car
+      kit.group.add(mo); mo.updateMatrixWorld(true);
+      mo.position.y += bb.min.y - new THREE.Box3().setFromObject(mo).min.y;
+      return mo;
+    };
     for (const m of mods) {
+      if (m.onCar) { // a motor already on the chassis; pair: the other motor on that side, wired in parallel with it
+        const root = ghost ? await deskMotor(m.onCar, m.url) : kit.chassis.getObjectByName(`chassis_motor_${m.onCar}`), twin = m.pair && (ghost ? await deskMotor(m.pair, m.url) : kit.chassis.getObjectByName(`chassis_motor_${m.pair}`));
+        if (twin) twistLeads(root, twin, kit.group, deck.y, [1, 2].map((k) => at(`anchor_rc_board_${m.beside}_pin${k}`)));
+        out.push({ ...m, root, twin, wires: {} });
+        continue;
+      }
       const root = (await getModel(m.url)).clone(true);
       if (m.keep) [...root.getObjectByName(m.model).children].filter((o) => !o.name.includes(m.keep)).forEach((o) => o.removeFromParent()); // one part of a set (one LED from the bag)
       kit.group.add(root);
-      const hdr = m.beside && at(`anchor_rc_board_${m.beside}`), sig = (m.legs || m.stand || m.near) && m.jumpers.find((w) => w.role === 'sig'), col = sig && at(`anchor_rc_board_hdr_${sig.col}`);
+      const hdr = m.beside && at(`anchor_rc_board_${m.beside}`), sig = (m.legs || m.stand || m.near || m.end) && m.jumpers.find((w) => w.role === 'sig'), col = sig && at(`anchor_rc_board_hdr_${sig.col}`);
       const side = m.side || (col && col.z > mid ? 1 : -1), off = (b, mm) => (side > 0 ? bb.max.z + mm * MM - b.min.z : bb.min.z - mm * MM - b.max.z); // past that edge of the board
+      if (deck && m.car) { // on the car's top deck: [x, z] mm from its centre, turned `yaw` degrees
+        // the HC-SR04 stands on the deck's front edge: its face (+Y) looks forwards (+x), pins (+Z) up
+        if (m.model === 'hcsr04') root.rotation.set(-Math.PI / 2, -Math.PI / 2, 0, 'YXZ'); else root.rotation.y = (m.car[2] || 0) * Math.PI / 180;
+        root.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(root);
+        root.position.set(deck.x + m.car[0] * MM - (b.min.x + b.max.x) / 2, deck.y - b.min.y, deck.z + m.car[1] * MM - (b.min.z + b.max.z) / 2);
+        const via = m.route?.map(([x, z, h = 1]) => new THREE.Vector3(deck.x + x * MM, deck.y + h * MM, deck.z + z * MM)); // its wires' route over the deck
+        out.push({ ...m, root, wires: {}, via, ...(m.model === 'hcsr04' && { face: new THREE.Vector3(1, 0, 0) }) }); // the HC-SR04 pings straight ahead (+x), past the car's nose
+        continue;
+      }
       if (hdr) { // a motor: off the board's edge right by its header (LEFT MOTOR), terminals (its back end) towards the board, as in the book
         root.rotation.y = Math.PI / 2; root.updateMatrixWorld(true);
         const b = new THREE.Box3().setFromObject(root), out2 = Math.sign(hdr.z - (bb.min.z + bb.max.z) / 2) || -1; // the side the header is on
-        root.position.set(hdr.x - (b.min.x + b.max.x) / 2, bb.min.y - b.min.y, out2 < 0 ? bb.min.z - 25 * MM - b.max.z : bb.max.z + 25 * MM - b.min.z);
+        root.position.set(hdr.x - (b.min.x + b.max.x) / 2 + (m.shift || 0) * MM, bb.min.y - b.min.y, // shift: mm along the board edge, clear of a module beside it
+           out2 < 0 ? bb.min.z - 25 * MM - b.max.z : bb.max.z + 25 * MM - b.min.z);
         out.push({ ...m, root, wires: {} });
         continue;
       }
@@ -1113,10 +1165,17 @@ export function createStage(el) {
         out.push({ ...m, root, wires: {}, face: new THREE.Vector3(1, 0, 0) });
         continue;
       }
+      if (col && m.end) { // off the board's left (USB) end, level with its column, pins turned towards the board (the buzzer, as the book draws it)
+        root.rotation.y = m.pinDir?.[0] < 0 ? Math.PI : 0; root.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(root);
+        root.position.set(bb.min.x - 25 * MM - b.max.x, bb.min.y - b.min.y, col.z - (b.min.z + b.max.z) / 2);
+        out.push({ ...m, root, wires: {} });
+        continue;
+      }
       if (col && m.near) { // a module (the LDR): off its column's edge of the board, its socket (local +x) turned towards the board
         root.rotation.y = side * Math.PI / 2; root.updateMatrixWorld(true);
         const b = new THREE.Box3().setFromObject(root);
-        root.position.set(col.x - (b.min.x + b.max.x) / 2, bb.min.y - b.min.y, off(b, 30 + 22 * rows[side]++));
+        root.position.set(col.x - (b.min.x + b.max.x) / 2 + (m.shift || 0) * MM, bb.min.y - b.min.y, off(b, 30 + 22 * (m.row ?? rows[side]++))); // shift / row: two sensors side by side in one row
         out.push({ ...m, root, wires: {} });
         continue;
       }
@@ -1135,6 +1194,26 @@ export function createStage(el) {
     kit.group.updateMatrixWorld(true);
     frame();
     return out;
+  }
+  /** two motors on one side in parallel, as the kit does it: lead n of each motor twisted together into one joint (taped),
+   *  where one jumper goes on (anchor_tt_motor_join_n, on motor `a`) and runs to OUT n of that side's motor header (user, 2026-12-13) */
+  function twistLeads(a, b, group, deckY, pins) {
+    group.updateMatrixWorld(true);
+    [[1, 0xd63a1f], [2, 0x1c1c1c]].forEach(([n, color]) => { // each motor's own red and black leads
+      // the front motor is mounted mirrored, so lead n of the back motor meets the front motor's nearer terminal (its other lead number):
+      // that crossing is what makes both motors turn the wheels the same way
+      const ta = wp(find(a, `anchor_tt_motor_terminal_${n}`)), tb = [1, 2].map((k) => wp(find(b, `anchor_tt_motor_terminal_${k}`))).sort((p, q) => p.distanceTo(ta) - q.distanceTo(ta))[0];
+      const p = pins[n - 1], j = new THREE.Vector3(p.x + (n === 1 ? -5 : 5) * MM, deckY + 2 * MM, p.z + Math.sign(p.z) * 16 * MM); // on the top deck, out past the board beside OUT n; the two joints 10 mm apart
+      const below = new THREE.Vector3(j.x, (ta.y + deckY) / 2, j.z); // the leads come up through the deck under the joint
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.45 });
+      for (const t of [ta, tb]) {
+        const lead = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([t, t.clone().lerp(below, 0.5), below, j]), 24, 0.5 * MM, 6), mat);
+        lead.raycast = () => {}; lead.castShadow = true; group.add(lead);
+      }
+      const tape = new THREE.Mesh(new THREE.CylinderGeometry(1.5 * MM, 1.5 * MM, 7 * MM, 12), new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.8 })); // electrical tape over the twisted joint
+      tape.position.copy(j); tape.rotation.x = Math.PI / 2; tape.raycast = () => {}; group.add(tape);
+      const anc = new THREE.Object3D(); anc.name = `anchor_tt_motor_join_${n}`; anc.position.copy(a.worldToLocal(j.clone().add(new THREE.Vector3(0, 1.5 * MM, 0)))); a.add(anc); // the jumper leaves the top of the joint
+    });
   }
   /** one 3-pin rc_board column (local mm, pins along z): middle = GND, the pin nearer the board centre = signal, the other = +5V */
   function rcPins(node, col) {
@@ -1160,7 +1239,7 @@ export function createStage(el) {
   }
   /** a female–female jumper: a Dupont socket over each pin and a soft arc between; grow(k) draws it 0…1.
    *  a: the module pin (its anchor), aDir: the way that pin points (default up); b: a board header pin (up, socket down on the spacer) */
-  function jumper(a, b, color, aDir = null, solder = false) { // solder: a's end is soldered on (a motor terminal), no socket there
+  function jumper(a, b, color, aDir = null, solder = false, via = null) { // solder: a's end is soldered on (a motor terminal), no socket there; via: world points the wire is laid along
     const da = pinDir(a.isVector3 ? null : a, aDir) || UPV;
     [a, b] = [a, b].map((v) => (v.isVector3 ? v : wp(v))); // a pin position or its anchor
     const up = UPV, lift = Math.max(16 * MM, a.distanceTo(b) * 0.3);
@@ -1169,7 +1248,14 @@ export function createStage(el) {
     const toB = B.clone().sub(A).setY(0).normalize();
     const leave = aDir && da.y < -0.5 ? [A.clone().addScaledVector(da, 1.5 * MM), A.clone().addScaledVector(da, 2 * MM).addScaledVector(toB, 10 * MM)] // a pin pointing down (the HC-SR04): out of the socket, then low along the desk towards the board
       : aDir ? [A.clone().addScaledVector(da, 5 * MM), A.clone().addScaledVector(da, lift * 0.5).addScaledVector(up, lift * 0.5)] : [A.clone().addScaledVector(up, lift * 0.6)]; // out along the leg, then up
-    const curve = new THREE.CatmullRomCurve3([A, ...leave, A.clone().lerp(B, 0.5).addScaledVector(up, lift), B.clone().addScaledVector(up, lift * 0.6), B], false, 'centripetal');
+    const route = via?.length && [A.clone().addScaledVector(da, 4 * MM), ...via, B.clone().addScaledVector(up, 8 * MM)];
+    const tight = route && route.flatMap((p, i) => { // 3 mm guide points either side of each bend: the wire turns there instead of swinging wide
+      if (i === 0 || i === route.length - 1) return [p];
+      const back = p.clone().sub(route[i - 1]), fwd = route[i + 1].clone().sub(p), kb = Math.min(3 * MM, back.length() / 3), kf = Math.min(3 * MM, fwd.length() / 3);
+      return [p.clone().addScaledVector(back.normalize(), -kb), p, p.clone().addScaledVector(fwd.normalize(), kf)];
+    });
+    const curve = new THREE.CatmullRomCurve3(tight ? [A, ...tight, B] // a routed wire: out of its socket, along the route, straight down onto the pin
+      : [A, ...leave, A.clone().lerp(B, 0.5).addScaledVector(up, lift), B.clone().addScaledVector(up, lift * 0.6), B], false, 'centripetal');
     const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.6 * MM, 6), new THREE.MeshStandardMaterial({ color, roughness: 0.45 }));
     const ends = [sa.mesh, sb.mesh].filter(Boolean);
     tube.castShadow = true; tube.raycast = () => {};
@@ -1402,7 +1488,7 @@ export function createStage(el) {
   })();
   resize();
 
-  return { legTargets, lookAt: (objs) => frameOn(objs, new THREE.Vector3(0, 1, 0.35).normalize()), rcBench, rcPins, jumper, wireDrag, nearestAnchor, rcNearest, hitPoint: () => lastHit, load, loadKit, view, setCallouts, setCalloutText, highlight, showTip, glow, press, vibrate, rotate, spin, drive, setFence: (f) => { fence = f; }, settleCar: () => advanceCar(performance.now()), carPose: poseOf, leash: (ms) => { advanceCar(performance.now()); leash = ms ? performance.now() + ms : 0; }, /* bring the car's pose up to now, for a sensor read */ pulse, find, mountWheels,
+  return { legTargets, lookAt: (objs) => frameOn(objs, new THREE.Vector3(0, 1, 0.35).normalize()), rcBench, rcPins, twistLeads, jumper, wireDrag, nearestAnchor, rcNearest, hitPoint: () => lastHit, load, loadKit, view, setCallouts, setCalloutText, highlight, showTip, glow, press, vibrate, rotate, spin, drive, setFence: (f) => { fence = f; }, settleCar: () => advanceCar(performance.now()), carPose: poseOf, leash: (ms) => { advanceCar(performance.now()); leash = ms ? performance.now() + ms : 0; }, /* bring the car's pose up to now, for a sensor read */ pulse, find, mountWheels,
     cableTray, looseCable, pinPicker, goHome: () => home && fly(home.target, home.pos, 800 * RM), focus, decals, usbCable, hitAreas, move, layoutTags, wet, oled, refit: (fit) => frame(fit), setHome: (t, p) => { home = { target: new THREE.Vector3(...t), pos: new THREE.Vector3(...p) }; controls.minDistance = Math.min(controls.minDistance, home.pos.distanceTo(home.target) * 0.3); view('reset'); }, // a home view of the caller's choosing (the drive arena: close on the car)
     // raw access for the build guide
     show: (obj, fit = 1.1) => setContent(obj, fit), tick: (k, f) => fx.set(k, f), untick: (k) => fx.delete(k), look: (t, p, ms) => fly(t, p, ms),

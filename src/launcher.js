@@ -66,16 +66,20 @@ export function jrItems(p) {
   ];
 }
 
-/** #/rc: the ESP32 Board kit books. Level 1 is the lessons we have; Levels 2 and 3 are still being written. p: { done, rcLast } */
+/** #/rc: the ESP32 Board kit books. Levels 1 and 2 are the lessons we have (lesson `book`); Level 3 is still being written. p: { done, rcLast, rcLast2 } */
 export function rcItems(p = { done: new Set() }) {
-  const got = RC_LESSONS.filter((l) => p.done.has(l.id)).length;
+  const L2 = RC_LESSONS.filter((l) => l.book === 2), L1 = RC_LESSONS.filter((l) => !l.book), got = L1.filter((l) => p.done.has(l.id)).length, got2 = L2.filter((l) => p.done.has(l.id)).length;
+  const n = (k) => `${k} lesson${k === 1 ? '' : 's'}`;
   const soon = (n, ac, theme, blurb) => soonBook({ id: `r${n}`, series: 'ESP32 Board', n, ac, theme, blurb, thumb: 'rc_board+' });
   return [
     { id: 'r1', name: 'Level 1', title: 'Level 1: Meet the board', series: 'ESP32 Board', cover: 1, accent: '#0d9488', thumb: 'rc_board+',
-      tags: [`${RC_LESSONS.length} lesson${RC_LESSONS.length === 1 ? '' : 's'}`, 'Blocks and C++', 'Jumper wires'], blurb: 'Get to know the ESP32 board on its battery box, then wire and code your first projects one at a time.',
-      play: { label: got ? 'Continue' : 'Start', href: `#/rc/lesson/${p.rcLast || RC_LESSONS[0].id}` }, alt: { label: 'Open the board', href: '#/rc/part/rc_board' },
-      meters: [['Lessons done', got, RC_LESSONS.length]], locked: lockText('r1') },
-    soon(2, '#0f766e', 'Motors and sensors', 'Drive the two motors through the L293D and read sensors to make the board react.'),
+      tags: [n(L1.length), 'Blocks and C++', 'Jumper wires'], blurb: 'Get to know the ESP32 board on its battery box, then wire and code your first projects one at a time.',
+      play: { label: got ? 'Continue' : 'Start', href: `#/rc/lesson/${p.rcLast || L1[0].id}` }, alt: { label: 'Open the board', href: '#/rc/part/rc_board' },
+      meters: [['Lessons done', got, L1.length]], locked: lockText('r1') },
+    { id: 'r2', name: 'Level 2', title: 'Level 2: Motors and sensors', series: 'ESP32 Board', cover: 2, accent: '#0f766e', thumb: 'rc_board+',
+      tags: [n(L2.length), 'Sensors and alarms', 'Blocks and C++'], blurb: 'Read sensors and make the board react on its own: lights and a buzzer that warn when something comes close.',
+      play: { label: got2 ? 'Continue' : 'Start', href: `#/rc/lesson/${L2.some((l) => l.id === p.rcLast2) ? p.rcLast2 : L2[0].id}` }, alt: { label: 'Open the board', href: '#/rc/part/rc_board' },
+      meters: [['Lessons done', got2, L2.length]], locked: lockText('r2') },
     soon(3, '#115e59', 'Robot projects', 'Put it all together and build robots that move on their own.'),
   ];
 }

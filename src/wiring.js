@@ -75,7 +75,7 @@ export function rcHint(want, picked) {
   return `This lesson's code uses ${W} for that wire. Put it on ${W} so the wiring and the code match.`;
 }
 /** why one ESP32 Board kit jumper goes where it does */
-export const rcWhy = (w) => (w.role === 'mot' ? 'LEFT MOTOR: the L293D sends the battery\'s current to the motor; D19 and D21 tell it which way.'
+export const rcWhy = (w) => (w.role === 'mot' ? (w.col === 'motor_r' ? 'RIGHT MOTOR: the L293D sends the battery\'s current to the motor; D23 and D22 tell it which way.' : 'LEFT MOTOR: the L293D sends the battery\'s current to the motor; D19 and D21 tell it which way.')
   : w.role === 'gnd' ? 'GND: the module and the board share one ground, so they agree on what 0 V is.'
   : w.role === '5v' ? '+5V powers the module. Every column\'s outer pin carries it.'
   : `${w.col.toUpperCase()} is the pin the program uses for ${w.label}; ${w.dir === 'in' ? 'the board reads it' : 'the board drives it'}.`);

@@ -1799,23 +1799,25 @@ def buzzer_mod():
                 pins={'anchor_buzzer_mod_io': 'I/P: signal from a GPIO', 'anchor_buzzer_mod_vcc': 'VCC: 3.3 to 5 V', 'anchor_buzzer_mod_gnd': 'GND'},
                 todo=['back-side transistor and resistor placed as on common boards (not in the photo)', 'HIGH-to-beep assumed: S8550 (PNP) boards beep on LOW'])
 
-def leds():
-    """Five loose 5 mm LEDs lying side by side, domes toward -X, as in the kit photo (user, 2026-12-06): red, green, yellow,
-    blue, white. Anode (+) leg 28 mm, cathode (-) 26 mm, 2.54 mm apart, each with the small crimp near the lens (typical)."""
-    new('leds')
-    x0, zc = -9.2, 2.9                               # back of the flange; lens axis height = flange radius (resting on the desk)
-    cols = (('red', 16.0, 'led_red'), ('green', 8.0, 'led_green'), ('yellow', 0.0, 'led_yellow'), ('blue', -8.0, 'led_blue'), ('white', -16.0, 'led_white'))
-    for nm, y, m in cols:
-        led5_lens(nm, (x0, y, zc), m, axis='-X')
-        part(f'{nm}_legs', [box((x0 + 28 / 2, y + 1.27, zc), (28, 0.45, 0.45)), box((x0 + 26 / 2, y - 1.27, zc), (26, 0.45, 0.45))] +
-                           [box((x0 + 3.2, y + dy, zc), (0.9, 0.7, 0.7)) for dy in (-1.27, 1.27)], 'metal')   # crimps that hold the legs apart
-        anchor(nm, (x0 - 8.6, y, zc))
-        anchor(f'{nm}_anode', (x0 + 28, y + 1.27, zc), pin=True)
-        anchor(f'{nm}_cathode', (x0 + 26, y - 1.27, zc), pin=True)
+def buzzer_12mm():
+    """Bare 12 mm active buzzer (12085 type: Ø12 x 8.5 body, legs 7.6 mm apart) lying on its side like the loose LEDs, as the
+    Level 2 book draws it (Project 1: + to D5, − to GND). Sound face with its hole toward -X, legs out of the back toward +X:
+    + (longer, by the + mark) at +Y, − at -Y. Self-oscillating, so it beeps at one tone whenever + is HIGH."""
+    new('buzzer_12mm')
+    R, L, zc = 6.0, 8.5, 6.0                         # resting on the desk: axis height = radius
+    part('body', [cyl((0, 0, zc), R, L, 48, 'X')], 'plastic_black')
+    part('seam', [cyl((L / 2 - 2.2, 0, zc), R + 0.06, 0.15, 48, 'X')], 'chip')
+    part('opening', [cyl((-L / 2 - 0.02, 0, zc), 1.0, 0.06, 20, 'X')], 'mesh_dark')
+    part('back', [cyl((L / 2 + 0.02, 0, zc), R - 0.6, 0.06, 48, 'X')], 'chip')                  # potting on the back
+    part('mark', [box((L / 2 + 0.06, 3.8, zc + 2.6), (0.04, 1.4, 0.3)), box((L / 2 + 0.06, 3.8, zc + 2.6), (0.04, 0.3, 1.4))], 'plastic_white')   # the + by the + leg
+    anchor('body', (-L / 2, 0, zc))
+    for nm, y, ln in (('pos', 3.8, 16.0), ('neg', -3.8, 13.0)):
+        part(f'leg_{nm}', [box((L / 2 + ln / 2, y, zc), (ln, 0.6, 0.6))], 'metal')
+        anchor(nm, (L / 2 + ln, y, zc), pin=True)
     save()
-    return dict(name='5 mm LEDs (5 colours)', interface='output (diode)', dimensions_mm=extent('datasheet', '5 mm LED: Ø5 x 8.6 body, Ø5.8 flange; leg lengths typical'),
-                pins={f'anchor_leds_{c}_{k}': f'{c.capitalize()} LED {"anode (+, long leg)" if k == "anode" else "cathode (−, short leg, flat side)"}' for c, _, _ in cols for k in ('anode', 'cathode')},
-                todo=['leg lengths 28 / 26 mm typical', 'the flat on the cathode side of the rim is not modelled', 'no series resistor in the kit list'])
+    return dict(name='Active buzzer (12 mm)', interface='digital (+ HIGH: beep)', dimensions_mm=extent('datasheet', '12085 active buzzer Ø12 x 8.5, 7.6 mm pin spacing (typical); ' + MARKET),
+                pins={'anchor_buzzer_12mm_pos': '+ (long leg): signal pin', 'anchor_buzzer_12mm_neg': '− (short leg): GND'},
+                todo=['leg lengths 16 / 13 mm assumed', 'the white wash seal sticker on the face is not modelled', 'body height 8.5 or 9.5 mm depending on make'])
 
 def dc_motor():
     """Toy DC motor (130 size: can Ø20.4 with flats 15.1 apart, 25 mm long, Ø2 shaft) standing on its plastic end cap with
@@ -1943,7 +1945,7 @@ MODELS = {'esp32': esp32, 'tb6612': tb6612, 'base': base, 'ultrasonic': ultrason
           'button': button, 'touch': touch, 'ir': ir, 'mic': mic, 'soil': soil, 'rain': rain, 'buzzer': buzzer,
           'led': led, 'traffic': traffic, 'oled': oled, 'gas': gas, 'servo': servo, 'battery': battery,
           'tt_motor': tt_motor, 'wheel': wheel, 'chassis': chassis, 'jr_board': jr_board, 'rc_board': rc_board, 'fc51': fc51, 'ldr_mod': ldr_mod, 'hcsr04': hcsr04, 'dht11_mod': dht11_mod, 'oled_mod': oled_mod,
-          'buzzer_mod': buzzer_mod, 'leds': leds, 'dc_motor': dc_motor, 'jumper_ff': lambda: jumper('ff'), 'jumper_mf': lambda: jumper('mf'), 'jumper_mm': lambda: jumper('mm'), 'usb_cable': usb_cable, 'jst2': lambda: jst_cable(2), 'jst3': lambda: jst_cable(3), 'jst4': lambda: jst_cable(4), 'cat': cat}
+          'buzzer_mod': buzzer_mod, 'buzzer_12mm': buzzer_12mm, 'leds': leds, 'dc_motor': dc_motor, 'jumper_ff': lambda: jumper('ff'), 'jumper_mf': lambda: jumper('mf'), 'jumper_mm': lambda: jumper('mm'), 'usb_cable': usb_cable, 'jst2': lambda: jst_cable(2), 'jst3': lambda: jst_cable(3), 'jst4': lambda: jst_cable(4), 'cat': cat}
 
 
 def main():

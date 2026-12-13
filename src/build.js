@@ -4,7 +4,7 @@
 // camera glides over, they arc across) → assemble (they settle into place; cables grow to their ports).
 // The last step drives the finished robot (D-pad / keys / Auto using the ultrasonic distance).
 import * as THREE from 'three';
-import { PARTS as KIT_PARTS, partGroup } from './kit.js';
+import { PARTS as KIT_PARTS, partGroup, RC_LESSONS } from './kit.js';
 import { COURSE_OF } from './arena.js';
 import { isFastener, tighten } from './handson.js';
 import { makeJst, WIRE_COLORS } from './stage.js';
@@ -93,10 +93,66 @@ const CODE_INTRO = {
   obstacle: 'The obstacle program pings the ultrasonic sensor (TRIG D19, ECHO D18) every loop and steers right when something is closer than 20 cm. Upload it over USB, then switch to the battery.',
   line: 'The line-follower program reads D36 and D35 every loop: both 0, drive straight; one on the tape, steer that way; both 1, stop. Upload it over USB, then switch to the battery.',
 };
+// the ESP32 Board kit's light follower (rc2-light-follower) on the same chassis: its own board, sensors and wiring. No battery step: the cells are inside the board's box
+const LIGHT_STEP = {
+  parts: { intro: 'Everything the light-following car needs, and nothing else, laid out on the parts mat. Tick each item off. Hover anything on the mat for its name, or click it for details.',
+    checks: ['2× Acrylic chassis plates, 255 × 148 mm (bottom and top deck are the same part)', '4× TT gear motors (1:48) + 8 motor fixing pieces + 8 M3 × 30 bolts', '4× Wheels, 65 mm',
+      '6× brass standoffs, M3 × 30 · 14 M3 nuts · 6 M3 × 6 screws', '1× ESP32 board on its battery box (two 18650 cells inside)', '2× LDR light sensor modules + 1× buzzer', '1× USB cable',
+      '12× jumper wires: 6 for the LDRs, 2 for the buzzer, 4 for the motors'],
+    bom: [['deck_'], ['motor_', 'bracket_', 'bolt_'], ['wheel_'], ['standoff', 'screw', 'nut_', 'stnut', 'tray'], ['base'], ['sensor_'], ['usb']] },
+  board: { label: 'Board', kicker: 'Build', title: 'Mount the ESP32 board', thumb: 'rc_board',
+    intro: 'The ESP32 board sits on its own battery box: two 18650 cells inside power it, so there is no battery pack to fit. It lies in the middle of the top deck, its LEFT MOTOR header on the car’s left and RIGHT MOTOR on its right.',
+    need: [[1, 'ESP32 board on its battery box', 'base']], subs: [['base']],
+    checks: ['Lay the board in the middle of the top deck, LEFT MOTOR header on the car’s left side.'] }, // TODO(book): how the box is fixed to the deck (tape, Velcro or screws) is not in our sources
+  sensor: { label: 'Sensors', kicker: 'Build', title: 'Add the light sensors & buzzer', thumb: 'ldr_mod',
+    intro: 'Two LDR modules at the front of the top deck are the car’s eyes: the right one on D35, the left one on D34. Each reads LOW while light falls on it. The buzzer at the back sounds while the car sees light.',
+    need: [[2, 'LDR light sensor modules', 'sensor_1'], [1, 'Buzzer', 'sensor_3']], subs: [['sensor_1', 'sensor_2'], ['sensor_3']],
+    checks: ['Fix the two LDR modules at the front corners of the top deck, sensors facing forward.', 'Fix the buzzer at the back, beside the board.'] },
+  wiring: { label: 'Wiring', kicker: 'Build', title: 'Wire it up', thumb: 'tt_motor',
+    intro: 'Each motor has two leads. On each side, twist one lead of the front motor and one of the back motor together and tape the joint: two joints per side. One jumper goes from each joint to that side’s motor header (pins 1 and 2), so the two motors on a side always turn together. Then every sensor wire goes to its pin’s column on the board.',
+    need: [[12, 'Jumper wires', null]],
+    checks: ['Left motors: twist the leads into two joints and jumper them to LEFT MOTOR pins 1 and 2.', 'Right motors: the same, to RIGHT MOTOR pins 1 and 2.',
+      'Right LDR → the D35 column, left LDR → the D34 column (DO, GND, VCC).', 'Buzzer − (short leg) → D4, + (long leg) → 5V.', 'If a side turns the wrong way later, swap its two jumpers on the header.'] },
+  code: { intro: 'The light-follower program reads the two LDRs (D34 left, D35 right) over and over: both see light, drive forward; only one, turn towards it; neither, stop. Upload it over USB, then switch the board on.',
+    checks: ['Connect the USB cable to the ESP32 and upload the sketch.', 'Unplug USB and switch the board on with its own switch.'] },
+};
+const RC_STEP = { // per ESP32-kit car project
+  light: LIGHT_STEP,
+  wander: { // Project 4: the bare car, no sensors (D13 and D12 float)
+    parts: { intro: 'Everything the random-movement car needs, and nothing else, laid out on the parts mat. Tick each item off. Hover anything on the mat for its name, or click it for details.',
+      checks: [...LIGHT_STEP.parts.checks.slice(0, 5), LIGHT_STEP.parts.checks[6], '4× jumper wires for the motors'],
+      bom: [...LIGHT_STEP.parts.bom.slice(0, 5), ['usb']] },
+    board: LIGHT_STEP.board,
+    wiring: { ...LIGHT_STEP.wiring, intro: 'Each motor has two leads. On each side, twist one lead of the front motor and one of the back motor together and tape the joint: two joints per side. One jumper goes from each joint to that side’s motor header (pins 1 and 2), so the two motors on a side always turn together. D13 and D12 stay empty.',
+      need: [[4, 'Jumper wires', null]], checks: [LIGHT_STEP.wiring.checks[0], LIGHT_STEP.wiring.checks[1], 'Leave D13 and D12 empty: the program reads them as they float.', LIGHT_STEP.wiring.checks[4]] },
+    code: { intro: 'The random-movement program reads D13 and D12 over and over. Nothing is plugged into them, so they read random HIGH or LOW, and each pair picks a move: forward, backward, turn right or turn left. Upload it over USB, then switch the board on.',
+      checks: LIGHT_STEP.code.checks },
+  },
+};
+{ // Project 6: Project 3's car plus the ultrasonic sensor at the front (kit order: ultrasonic = sensor_1, LDRs 2 and 3, buzzer 4)
+  const L = LIGHT_STEP;
+  RC_STEP.alert = { ...L,
+    parts: { ...L.parts, intro: L.parts.intro.replace('light-following', 'buzzer-alert'),
+      checks: [...L.parts.checks.slice(0, 5), '1× HC-SR04 ultrasonic sensor + 2× LDR light sensor modules + 1× buzzer', L.parts.checks[6], '16× jumper wires: 4 for the ultrasonic, 6 for the LDRs, 2 for the buzzer, 4 for the motors'] },
+    sensor: { ...L.sensor, title: 'Add the sensors & buzzer', thumb: 'hcsr04',
+      intro: 'The ultrasonic sensor stands at the front edge of the top deck, looking ahead for obstacles. The two LDR modules at the front corners are the car’s eyes: the right one on D35, the left one on D34. The buzzer at the back sounds an alert at an obstacle.',
+      need: [[1, 'HC-SR04 ultrasonic sensor', 'sensor_1'], [2, 'LDR light sensor modules', 'sensor_2'], [1, 'Buzzer', 'sensor_4']], subs: [['sensor_1'], ['sensor_2', 'sensor_3'], ['sensor_4']],
+      checks: ['Stand the ultrasonic sensor at the front edge of the top deck, its two “eyes” facing forward.', ...L.sensor.checks] },
+    wiring: { ...L.wiring, need: [[16, 'Jumper wires', null]], checks: [...L.wiring.checks.slice(0, 2), 'Ultrasonic: TRIG → the D12 column, ECHO → the D13 column, VCC → 5V, GND → GND.', ...L.wiring.checks.slice(2)] },
+    code: { ...L.code, intro: 'The program measures the distance first. Under 5 cm, it stops, beeps, waits 1 s and turns right for 1 s. Otherwise it follows the light with the two LDRs: both see light, forward; only one, turn towards it; neither, stop. Upload it over USB, then switch the board on.' } };
+}
+{ // Project 5: the same bare car as Project 4, with nothing on D13 / D12
+  const W = RC_STEP.wander;
+  RC_STEP.spiral = { ...W, parts: { ...W.parts, intro: W.parts.intro.replace('random-movement', 'spiral') },
+    wiring: { ...W.wiring, intro: W.wiring.intro.replace(' D13 and D12 stay empty.', ''), checks: W.wiring.checks.filter((c) => !c.includes('D13')) },
+    code: { ...W.code, intro: 'The spiral program keeps the left motors on and switches the right motors on and off. Each repeat block drives straight a little longer between the same short curves, so the circles grow. Upload it over USB, then switch the board on.' } };
+}
 const BOM_SENSOR = { manual: ['1× Push button module', ['sensor_']], line: ['2× IR sensor modules', ['sensor_']] };
 /** the steps of one project's build (null = the full robot guide, with its own drive step). key = where its ticks are saved */
 export function stepsFor(project) {
   if (!project) return STEPS;
+  const R = RC_STEP[project]; // an ESP32-kit car: its own board, sensor (if any), wiring and code steps; no battery step (the cells are in the board's box)
+  if (R) return STEPS.flatMap((s) => (s.id === 'drive' || s.id === 'power' || (s.id === 'sensor' && !R.sensor) ? [] : [{ ...s, ...R[s.id], key: R[s.id] ? `${project}/${s.id}` : `car/${s.id}` }]));
   return STEPS.flatMap((s) => {
     let out = s;
     if (s.id === 'drive' || (s.id === 'sensor' && ['pattern', 'chassis'].includes(project)) || (s.id === 'code' && project === 'chassis')) return [];
@@ -183,31 +239,32 @@ const CABLE_STOCK = [[2, 5, -275, 6, 4], [3, 4, -190, null, 0], [4, 3, -105, 4, 
 
 // ---------------------------------------------------------------------------------------------
 export async function createBuild({ stage, getModel, url, project = null }) {
-  const STEPS = stepsFor(project), hasUs = !project || project === 'obstacle';
-  const matZones = MAT_ZONES.filter(([n]) => !project || (n !== 'Output' && (n !== 'Input' || SENSOR_MODEL[project] || hasUs))); // a project's mat: only zones it has parts in
+  const STEPS = stepsFor(project), hasUs = !project || project === 'obstacle', rc = !!RC_STEP[project]; // rc: the ESP32 Board kit's car
+  const matZones = MAT_ZONES.filter(([n]) => !project || (n !== 'Output' && (n !== 'Input' || SENSOR_MODEL[project] || hasUs || RC_STEP[project]?.sensor))); // a project's mat: only zones it has parts in
   const sx = (n) => STEPS.findIndex((s) => (s.base || s.id) === STEP_IDS[n]); // full-guide step number → this build's (-1: not in it)
   const world = new THREE.Group(), robot = new THREE.Group(), desk = new THREE.Group(), deco = new THREE.Group();
   world.add(makeDesk(), makeMat(PM, 'PARTS MAT', true, matZones), makeMat(AM, 'ASSEMBLY MAT', false), desk, deco, robot);
   const wp = (o) => o.getWorldPosition(new THREE.Vector3());
   const A = (root, n) => wp(root.getObjectByName(n));
   const load = async (id) => (await getModel(url(id))).clone(true);
-  const [chassis, base, esp, tb, us, bat, wheelSrc, motorSrc] = await Promise.all(['chassis', 'base', 'esp32', 'tb6612', 'ultrasonic', 'battery', 'wheel', 'tt_motor'].map(load));
+  const [chassis, base, esp, tb, us, bat, wheelSrc, motorSrc] = await Promise.all(['chassis', rc ? 'rc_board' : 'base', 'esp32', 'tb6612', 'ultrasonic', 'battery', 'wheel', 'tt_motor'].map(load));
   { const gone = []; bat.traverse((o) => { if (/^battery_(lead|plug)/.test(o.name)) gone.push(o); }); gone.forEach((o) => o.removeFromParent()); } // the guide draws the cable to BAT itself
 
   // --- the assembled robot, built at the world origin (robot frame); moved to the assembly mat at the end ---
   robot.add(chassis);
   robot.updateMatrixWorld(true);
   const top = wp(chassis.getObjectByName('anchor_chassis_mount'));
-  base.rotation.y = -Math.PI / 2; base.position.copy(top).add(new THREE.Vector3(0, 10 * MM, 0)); robot.add(base); // on 10 mm standoffs
-  robot.updateMatrixWorld(true);
+  if (rc) base.position.set(0, top.y, 0); // the ESP32 board's box flat on the deck, where the lessons put it
+  else { base.rotation.y = -Math.PI / 2; base.position.copy(top).add(new THREE.Vector3(0, 10 * MM, 0)); } // on 10 mm standoffs
+  robot.add(base); robot.updateMatrixWorld(true);
   const lift = new THREE.Vector3(0, 2.5 * MM, 0);
-  for (const [m, a] of [[esp, 'anchor_base_esp32_socket'], [tb, 'anchor_base_tb6612_socket']]) {
-    m.rotation.y = -Math.PI / 2; m.position.copy(wp(base.getObjectByName(a))).add(lift); robot.add(m);
+  for (const [m, a] of rc ? [[esp, 'anchor_rc_board_esp32_socket']] : [[esp, 'anchor_base_esp32_socket'], [tb, 'anchor_base_tb6612_socket']]) {
+    m.rotation.y = rc ? Math.PI / 2 : -Math.PI / 2; m.position.copy(wp(base.getObjectByName(a))).add(lift); robot.add(m); // rc: the ESP32 lies across its board
   }
   // HC-SR04 stands at the front edge, transducers forward, pins down (model X→-Z, Y→X, Z→-Y in three axes)
   us.rotation.y = Math.PI; // carrier flat on the deck, its upright HC-SR04 facing the robot's front (+X), transducers just inside the deck edge
   us.position.set(98 * MM, top.y, 0); if (hasUs) robot.add(us);
-  bat.rotation.y = Math.PI; bat.position.set(-92 * MM, top.y, -24.5 * MM); robot.add(bat); // plug toward BAT
+  bat.rotation.y = Math.PI; bat.position.set(-92 * MM, top.y, -24.5 * MM); if (!rc) robot.add(bat); // plug toward BAT
   robot.updateMatrixWorld(true);
   const motorNodes = {};
   for (const m of MOTORS) { // tt_motor.glb on each motor mount: gearbox toward the bumper, can toward the middle
@@ -227,7 +284,7 @@ export async function createBuild({ stage, getModel, url, project = null }) {
     spinners[m] = spinner; wheelNodes[m] = holder;
   }
   const usb = makeUsb(), usbAt = wp(esp.getObjectByName('anchor_esp32_usb'));
-  usb.position.copy(usbAt); robot.add(usb);
+  usb.position.copy(usbAt); if (rc) usb.rotation.y = Math.PI; robot.add(usb); // rc: the ESP32 is turned the other way
   robot.updateMatrixWorld(true);
 
   // --- hardware: bolts + nuts (motor clamps), screws at every standoff end, 10 mm standoffs under the board ---
@@ -254,7 +311,7 @@ export async function createBuild({ stage, getModel, url, project = null }) {
       obj: put(makeScrew(), new THREE.Vector3(c.x, top.y, c.z), rollPi), bench: screwBench(), approach: [0, 0, 20] });
   });
   robot.updateMatrixWorld(true);
-  [1, 2, 3, 4].forEach((n, i) => {
+  if (!rc) [1, 2, 3, 4].forEach((n, i) => {
     const h = A(base, `base_hole_${n}`), boardTop = base.position.y + 1.6 * MM;
     hw.push({ id: `bstand_${n}`, label: 'Brass standoff, M3 × 10', group: '4× standoff 10', step: 3, delay: 0.6 + i * 0.2, touch: ['deck_top', `bscrew_b_${n}`], spin: 'y', spec: 'standoff', tray: true, benchQ: R90X,
       obj: put(makeStandoff(10), new THREE.Vector3(h.x, top.y, h.z)), bench: [93.5 + i * 7, 220], approach: [0, 0, 30], info: 'Short hexagonal spacer that lifts the base board off the acrylic.' });
@@ -285,13 +342,26 @@ export async function createBuild({ stage, getModel, url, project = null }) {
     });
   }
 
+  const rcKit = rc ? RC_LESSONS.find((l) => COURSE_OF[l.id] === project).kit : [];
+  for (const [k, m] of rcKit.filter((x) => x.car).entries()) { // on the top deck: [x, z, yaw] from its centre, as rcBench lays them in the lesson
+    const o = await load(m.model);
+    // the HC-SR04 stands on the deck's front edge: its face (+Y) looks forwards (+x), pins (+Z) up
+    if (m.model === 'hcsr04') o.rotation.set(-Math.PI / 2, -Math.PI / 2, 0, 'YXZ'); else o.rotation.y = (m.car[2] || 0) * Math.PI / 180;
+    robot.add(o); o.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(o);
+    o.position.set(top.x + m.car[0] * MM - (b.min.x + b.max.x) / 2, top.y - b.min.y, top.z + m.car[1] * MM - (b.min.z + b.max.z) / 2);
+    sensorDefs.push({ id: `sensor_${k + 1}`, label: m.name, model: m.model, group: m.model === 'ldr_mod' ? '2× LDR module' : undefined, step: 4, delay: k * 0.35, touch: ['deck_top'], obj: o,
+      bench: [[-309.5, -195], [-232.5, -195], [-152, -195], [-72, -195]][k], approach: [0, 0, 40], spec: m.model, info: KIT_PARTS[m.model]?.blurb || '', rc: m });
+  }
+  robot.updateMatrixWorld(true);
+
   // --- parts: pivot groups; home = in the robot, bench = on the parts mat (robot-frame coords) ---
   const onPM = (x, y) => B(PM.cx + x, y).sub(ROBOT_AT); // parts-mat mm → robot frame
-  const parts = [...PART_DEFS.filter((d) => hasUs || d.id !== 'ultrasonic'), ...sensorDefs, ...hw].map((d) => ({ ...d, step: d.usb && sx(d.step) < 0 ? STEPS.length : sx(d.step) })).filter((d) => d.step >= 0) /* no Code step: the USB cable stays on the desk */.map((d) => {
+  const parts = [...PART_DEFS.filter((d) => hasUs || d.id !== 'ultrasonic').map((d) => (rc && d.id === 'base' ? { ...d, label: 'ESP32 board on its battery box', short: 'ESP32 board', touch: ['deck_top'], model: 'rc_board', spec: 'rc_board', info: KIT_PARTS.rc_board?.blurb || '' } : d)), ...sensorDefs, ...hw].map((d) => ({ ...d, step: d.usb && sx(d.step) < 0 ? STEPS.length : sx(d.step) })).filter((d) => d.step >= 0) /* no Code step: the USB cable stays on the desk */.map((d) => {
     let objs, pivotAt;
     if (d.obj) { objs = [d.obj]; pivotAt = d.obj.position.clone(); }
     else if (d.nodes) objs = d.nodes.map((n) => chassis.getObjectByName(n)).filter(Boolean);
-    else if (d.model) objs = d.model === 'base' ? [base, esp, tb] : [{ ultrasonic: us, battery: bat }[d.model]];
+    else if (d.model) objs = d.model === 'base' ? [base, esp, tb] : d.model === 'rc_board' ? [base, esp] : [{ ultrasonic: us, battery: bat }[d.model]];
     else if (d.wheel) { objs = [wheelNodes[d.wheel]]; pivotAt = wheelNodes[d.wheel].position.clone(); }
     else if (d.motor) objs = [motorNodes[d.motor]];
     else objs = [usb];
@@ -336,16 +406,41 @@ export async function createBuild({ stage, getModel, url, project = null }) {
     robot.add(m);
     cables.push({ step: sx(step), delay: delay + (n - 1) * 0.08, plug: m }); // shows once its last wire has reached the port
   };
+  const routed = (step, delay, a, b, color, via, dir) => { // a jumper as the lesson lays it: out of the pin, along its route over the deck, straight down onto the header
+    const up = new THREE.Vector3(0, 1, 0), d = dir ? new THREE.Vector3(...dir) : up;
+    const R = [a.clone().addScaledVector(d, 4 * MM), ...(via || [a.clone().lerp(b, 0.5).addScaledVector(up, Math.max(16 * MM, a.distanceTo(b) * 0.3))]), b.clone().addScaledVector(up, 8 * MM)];
+    const tight = R.flatMap((p, i) => { // 3 mm guide points either side of each bend, so the wire turns there
+      if (!via || i === 0 || i === R.length - 1) return [p];
+      const back = p.clone().sub(R[i - 1]), fwd = R[i + 1].clone().sub(p), kb = Math.min(3 * MM, back.length() / 3), kf = Math.min(3 * MM, fwd.length() / 3);
+      return [p.clone().addScaledVector(back.normalize(), -kb), p, p.clone().addScaledVector(fwd.normalize(), kf)];
+    });
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, ...tight, b], false, 'centripetal'), 96, 0.6 * MM, 6);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.45 }));
+    mesh.castShadow = true; mesh.raycast = () => {}; robot.add(mesh);
+    cables.push({ step: sx(step), delay, mesh, count: geo.index.count });
+  };
+  if (rc) {
+    const lr = rcKit.filter((m) => m.onCar), before = new Set(robot.children);
+    lr.forEach((m) => stage.twistLeads(motorNodes[m.onCar], motorNodes[m.pair], robot, top.y, [1, 2].map((n) => stage.rcPins(base, m.beside)[n])));
+    robot.children.filter((o) => !before.has(o)).forEach((o, i) => cables.push({ step: sx(6), delay: 0.2 + i * 0.05, plug: o })); // the twisted, taped leads
+    const ROLE = { '5v': 0xd63a1f, gnd: 0x1c1c1c }, at = (w) => stage.rcPins(base, w.col)[w.at ?? w.role];
+    let n = 0;
+    lr.forEach((m) => m.jumpers.forEach((w) => routed(6, 1.0 + n++ * 0.25, A(motorNodes[m.onCar], `anchor_tt_motor_${w.pin}`), at(w), w.color)));
+    sensorDefs.forEach((d) => d.rc.jumpers.forEach((w, i) => { // a routed module's wires side by side, 2.6 mm apart (as in the lesson)
+      const via = d.rc.route?.map(([x, z, h = 1]) => new THREE.Vector3(top.x + x * MM + (i - 1) * 2.6 * MM, top.y + h * MM, top.z + z * MM + (i - 1) * 2.6 * MM));
+      routed(6, 1.0 + n++ * 0.25, A(d.obj, `anchor_${d.rc.model}_${w.pin}`), at(w), w.color ?? ROLE[w.role] ?? 0xe8781c, via, d.rc.pinDir);
+    }));
+  }
   const pair = (from, to, off = 1.3) => [[from.clone().add(new THREE.Vector3(0, 0, -off * MM)), to[0]], [from.clone().add(new THREE.Vector3(0, 0, off * MM)), to[1]]];
-  sensorDefs.forEach((d, k) => cable(4, 1.3 + k * 0.4, [1, 2, 3].map((n) => [A(d.obj, `anchor_${d.spec}_pin${n}`), A(base, `anchor_base_${d.port}_pin${n}`)]), WIRE_COLORS[3]));
+  if (!rc) sensorDefs.forEach((d, k) => cable(4, 1.3 + k * 0.4, [1, 2, 3].map((n) => [A(d.obj, `anchor_${d.spec}_pin${n}`), A(base, `anchor_base_${d.port}_pin${n}`)]), WIRE_COLORS[3]));
   if (hasUs) cable(4, 1.3, ['pin4', 'pin3', 'pin2', 'pin1'].map((n, i) => [A(us, `anchor_ultrasonic_${n}`), A(base, `anchor_base_ultrasonic_pin${4 - i}`)]), [0xd63a1f, 0xe8781c, 0xe9b81c, 0x1c1c1c]); // carrier XH: VCC, TRIG, ECHO, GND
-  cable(5, 1.3, [[A(bat, 'anchor_battery_positive'), A(base, 'anchor_base_bat_pin1')], [A(bat, 'anchor_battery_negative'), A(base, 'anchor_base_bat_pin2')]], [0xd63a1f, 0x1c1c1c]);
-  [['fl', 'motor_l1'], ['rl', 'motor_l2'], ['fr', 'motor_r1'], ['rr', 'motor_r2']].forEach(([m, port], i) =>
+  if (!rc) cable(5, 1.3, [[A(bat, 'anchor_battery_positive'), A(base, 'anchor_base_bat_pin1')], [A(bat, 'anchor_battery_negative'), A(base, 'anchor_base_bat_pin2')]], [0xd63a1f, 0x1c1c1c]);
+  if (!rc) [['fl', 'motor_l1'], ['rl', 'motor_l2'], ['fr', 'motor_r1'], ['rr', 'motor_r2']].forEach(([m, port], i) =>
     cable(6, i * 0.5, pair(A(chassis, `anchor_chassis_motor_${m}`), [A(base, `anchor_base_${port}_pin1`), A(base, `anchor_base_${port}_pin2`)]), [0xd63a1f, 0x1c1c1c]));
-  sensorDefs.forEach((d, k) => portPlug(4, 1.3 + k * 0.4, d.port, 3));
+  if (!rc) sensorDefs.forEach((d, k) => portPlug(4, 1.3 + k * 0.4, d.port, 3));
   if (hasUs) portPlug(4, 1.3, 'ultrasonic', 4);
-  portPlug(5, 1.3, 'bat', 2);
-  ['motor_l1', 'motor_l2', 'motor_r1', 'motor_r2'].forEach((port, i) => portPlug(6, i * 0.5, port, 2));
+  if (!rc) portPlug(5, 1.3, 'bat', 2);
+  if (!rc) ['motor_l1', 'motor_l2', 'motor_r1', 'motor_r2'].forEach((port, i) => portPlug(6, i * 0.5, port, 2));
   robot.position.copy(ROBOT_AT);
 
   // --- the rest of the parts mat: module grid, cable stock, parts tray ---
@@ -366,7 +461,7 @@ export async function createBuild({ stage, getModel, url, project = null }) {
     lay(it.m, it.x, it.y);
     extra(it.m, it.label, it.info, `module_${it.label.toLowerCase().replace(/\W+/g, '_')}`); Object.assign(extras.at(-1), { cat: 'Modules', features: KIT_PARTS[it.id]?.features, part: it.id }); // own id per kind (the BOM matches the 'module' prefix); a pair shares it
   }
-  const stock = !project ? CABLE_STOCK // a project's mat: just the cables it plugs in (4 motors, plus its sensor's)
+  const stock = rc ? [] : !project ? CABLE_STOCK // a project's mat: just the cables it plugs in (4 motors, plus its sensor's)
     : [[2, 4, -275, 6, 4], ...(sensorDefs.length ? [[3, sensorDefs.length, -190, 4, sensorDefs.length]] : []), ...(hasUs ? [[4, 1, -105, 4, 1]] : [])];
   for (const [n, count, x, useStep0, used] of stock) {
     const useStep = useStep0 == null ? null : sx(useStep0);

@@ -22,6 +22,7 @@ export function bookOfHash(h) {
   const m = h.match(/^#\/(?:l([123])\/|level\/([123])$)/);
   if (m) return `l${m[1] || m[2]}`;
   if (/^#\/jr(\/|$)/.test(h)) return 'jr';
+  if (/^#\/rc\/(lesson|build)\/rc2-/.test(h)) return 'r2'; // Level 2's lessons (ids rc2-…)
   if (/^#\/rc\//.test(h)) return 'r1'; // #/rc itself is the kit's shelf of books
   if (/^#\/scratch(\/|$)/.test(h)) return 'scratch';
   if (/^#\/aiml(\/|$)/.test(h)) return 'a1'; // #/ai itself is the AI books' shelf
@@ -59,7 +60,7 @@ export async function signIn() {
           <div class="lg-acts"><button class="lg-go" type="submit">Sign in</button><button class="lg-back" type="button">Back</button></div>
         </form>
       </main>
-      <footer class="lg-foot"><p class="lg-keys" data-for="title"><kbd>Enter</kbd> start</p><p class="lg-keys" data-for="form"><kbd>Tab</kbd> next <kbd>Enter</kbd> sign in <kbd>Esc</kbd> back</p></footer>`;
+      <footer class="lg-foot"><p class="lg-keys" data-for="title"><kbd>Enter</kbd> start</p><p class="lg-keys" data-for="form"><kbd>Tab</kbd> next <kbd>Enter</kbd> sign in <kbd>Esc</kbd> back</p><span class="lg-links"><a class="lg-about" href="/ai-ml/">AI &amp; ML course</a><a class="lg-about" href="/about/">About the simulator</a></span></footer>`;
     document.body.append(box);
     const demo = attract(box);
     const f = box.querySelector('form'), err = box.querySelector('.lg-err'), btn = f.querySelector('.lg-go'), title = box.querySelector('.lg-title'), mute = box.querySelector('.lx-mute');

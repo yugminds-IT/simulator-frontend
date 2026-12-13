@@ -256,7 +256,8 @@ export function wireMissions(el, onTab) {
     m.querySelectorAll('[data-mp]').forEach((x) => { x.hidden = x.dataset.mp !== b.dataset.mt; });
     onTab?.(b.closest('.ch-scene'), b.dataset.mt);
   };
-  el.addEventListener('click', (e) => {
+  // on the page chapterPage put in el (not el itself, which outlives the route), so an old chapter's tab handlers go with its page
+  el.firstElementChild.addEventListener('click', (e) => {
     const go = e.target.closest('[data-goto]'); if (go) return go.closest('.ch1-mis').querySelector(`[data-mt="${go.dataset.goto}"]`).click();
     const b = e.target.closest('[data-mt]'); if (b) open(b, hush);
   });
