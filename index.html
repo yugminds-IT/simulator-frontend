@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <script>
     /* phones held sideways get the laptop layout: the page is laid out 1280 CSS px wide and the phone shrinks it to fit (taps and drags stay in step, unlike CSS zoom).
-       Held upright they keep the phone layout, which stays readable; turning the phone switches between the two */
+       Held upright they see only "Turn your phone sideways" (style.css). The zoom is given outright and held: an iPhone keeps the upright zoom after turning, which showed the laptop page at full size, cut off */
     if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600) {
       const vp = document.querySelector('meta[name=viewport]'), wide = matchMedia('(orientation: landscape)');
-      const fit = () => { vp.content = wide.matches ? 'width=1280' : 'width=device-width, initial-scale=1'; };
+      const at = (w, k) => `width=${w}, initial-scale=${k}, minimum-scale=${k}, maximum-scale=${k}`;
+      const fit = () => { vp.content = wide.matches ? at(1280, Math.max(screen.width, screen.height) / 1280) : at('device-width', 1); };
       fit(); wide.addEventListener('change', fit);
     }
   </script>
@@ -17,6 +18,10 @@
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://simulator.yugminds.org/" />
   <meta name="theme-color" content="#0a1f4d" />
+  <!-- added to the home screen, it opens full screen with no browser bars (more room on a sideways phone) -->
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Robo Coders" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />

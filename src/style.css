@@ -593,7 +593,7 @@ a.book:hover { transform: translateY(-6px) rotate(-1deg); }
 
 /* desktop: one screen, no page scroll. The lesson path and the guide scroll inside themselves;
    the code card keeps Run, code, pins and serial monitor on screen */
-@media (min-width: 900px) and (min-height: 520px) {
+@media (min-width: 900px) and (min-height: 360px) {
   html, body { overflow: hidden; }
   .app { height: 100vh; height: 100dvh; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
   .stage, .strip { min-height: 0; }
@@ -615,7 +615,7 @@ a.book:hover { transform: translateY(-6px) rotate(-1deg); }
   .brand { flex: 0 1 auto; overflow: hidden; } .brand h1 { font-size: 17px; } .bar { width: 64px; } .app .navbtn { padding: 0 12px; }
 }
 /* short laptop screens (e.g. 1366×768) */
-@media (min-width: 900px) and (min-height: 520px) and (max-height: 820px) {
+@media (min-width: 900px) and (min-height: 360px) and (max-height: 820px) {
   .panel > .code { flex-basis: 56%; }
   .panel > .code .code-head { padding-block: 6px; }
   .panel > .code .serial, .panel > .code .plot { height: min(var(--mon-h), 14vh); }
@@ -661,7 +661,7 @@ a.book:hover { transform: translateY(-6px) rotate(-1deg); }
 @media (min-width: 900px) {
   .app { grid-template-columns: minmax(0, 1fr) minmax(420px, min(35vw, 580px)); grid-template-rows: auto minmax(480px, 1fr) auto; grid-template-areas: 'top top' 'stage panel' 'strip panel'; } /* the lessons row sits under the workbench only; the guide + code panel runs to the bottom */
 }
-@media (min-width: 900px) and (min-height: 520px) { .app { grid-template-rows: auto minmax(0, 1fr) auto; } }
+@media (min-width: 900px) and (min-height: 360px) { .app { grid-template-rows: auto minmax(0, 1fr) auto; } }
 .strip { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-areas: 'head head head' 'prev cards next'; align-items: center; column-gap: 10px; row-gap: 8px; }
 .strip-head { grid-area: head; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .cards-nav { display: contents; }
@@ -781,7 +781,7 @@ a.book:hover { transform: translateY(-6px) rotate(-1deg); }
 .sc-card .kc-art { aspect-ratio: auto; min-height: 15rem; padding-top: 3.25rem; } /* clear of the "New" tag */
 .sc-hero { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
 /* Scratch page on desktop: one screen. Intro on the left, the lesson list on the right in two compact columns */
-@media (min-width: 900px) and (min-height: 520px) {
+@media (min-width: 900px) and (min-height: 360px) {
   .sc-page { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); grid-template-rows: auto minmax(0, 1fr); column-gap: clamp(1rem, 3vw, 2.5rem);
     height: 100vh; height: 100dvh; padding: 0 clamp(1rem, 3vw, 2.5rem) clamp(.75rem, 2vh, 1.5rem); }
   .sc-page > .hwrap { max-width: none; padding-inline: 0; }
@@ -800,7 +800,7 @@ a.book:hover { transform: translateY(-6px) rotate(-1deg); }
   .sc-page .bsec.two { overflow-y: auto; scrollbar-width: thin; } .sc-page .bsec.two .projs { flex: none; overflow: visible; grid-auto-rows: auto; } /* Lessons, then Builds: the column scrolls as one */
   .sc-page .sc-l[data-state="locked"] .proj-txt small { display: block; }
 }
-@media (min-width: 900px) and (min-height: 520px) and (max-height: 800px) { .sc-page .sc-art-wrap > * { zoom: .7; } }
+@media (min-width: 900px) and (min-height: 360px) and (max-height: 800px) { .sc-page .sc-art-wrap > * { zoom: .7; } }
 .sc-hero .kc-art { aspect-ratio: auto; min-height: 16rem; border-radius: 1.5rem; }
 .sc-thumb { --surface: var(--paper); display: grid; justify-items: start; } .sc-thumb .sb { font-size: 6.5px; }
 /* the lessons index: summary, then a card per lesson with its status, Learn steps and quiz */
@@ -1247,7 +1247,7 @@ a.book:hover { transform: translateY(-6px) rotate(-1deg); }
 .dp-body .monitor { flex: 1; display: flex; flex-direction: column; min-height: 0; border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; }
 .dp-body .monitor .mon-grip { display: none; }
 .dp-body .monitor .serial, .dp-body .monitor .plot { flex: 1; min-height: 110px; height: auto; }
-@media (min-width: 900px) and (min-height: 520px) { .panel > .drivep { flex: 1 1 0; } }
+@media (min-width: 900px) and (min-height: 360px) { .panel > .drivep { flex: 1 1 0; } }
 @media (max-width: 600px) {
   .ah-head { top: 10px; left: 10px; } .ah-ico { width: 38px; height: 38px; } .ah-head h3 { font-size: 24px; } .ah-tools { top: 10px; right: 10px; } .ah-tools button { width: 42px; height: 42px; }
   .arena-hud .tele { top: 58px; left: 10px; right: 60px; gap: 5px; } .arena-hud .tele div { min-width: 0; padding: 4px 9px; } .arena-hud .tele dt { font-size: 11px; } .arena-hud .tele dd { font-size: 20px; }
@@ -2252,7 +2252,7 @@ body.at-home .ch-app { display: grid; background: #06142f; }
 .sj-card.locked::before { display: none; } .sj-card.locked .sj-art { filter: grayscale(1); opacity: .45; }
 .home .sj-lock { display: inline-flex; align-items: center; gap: .5rem; margin-top: clamp(.2rem, 1vh, .5rem); font-weight: 600; color: rgb(255 255 255 / .6); }
 .sj-lock svg { width: 1rem; fill: none; stroke: currentColor; stroke-width: 2; }
-@media (max-width: 899px), (max-height: 519px) { /* phones and short windows: the boards stack and the page scrolls */
+@media (max-width: 899px), (max-height: 359px) { /* phones and short windows: the boards stack and the page scrolls */
   .lx.sj { height: auto; min-height: 100dvh; }
   .sj-row { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } .sj-card { grid-row: auto; grid-template-rows: 11rem auto; }
 }
@@ -2455,7 +2455,7 @@ body.at-home .ch-app { display: grid; background: #06142f; }
 .ai-bot.jump { animation: ai-jump .45s 3 ease-out; } @keyframes ai-jump { 50% { translate: 0 -1.6rem; } }
 .ai-bot.hug { animation: ai-hug .6s 2 ease-in-out; } .ai-bot.hug .ai-heart { opacity: 1; animation: ai-hug .6s 2; } @keyframes ai-hug { 50% { scale: 1.15; } }
 @media (prefers-reduced-motion: reduce) { .ai-bot, .ai-cdog, .ai-ears, .ai-phone .ai-scr::after { animation: none !important; transition: none !important; } }
-@media (min-width: 900px) and (min-height: 520px) { /* robot kit books: each card keeps its 3D shot and "Uses" line instead of stretching into an empty box; a long list (Jr. has 11) scrolls in its column */
+@media (min-width: 900px) and (min-height: 360px) { /* robot kit books: each card keeps its 3D shot and "Uses" line instead of stretching into an empty box; a long list (Jr. has 11) scrolls in its column */
   .sc-page.te-page .projs.sc-idx { grid-auto-rows: auto; align-content: start; }
   .sc-page.te-page .proj-in { grid-template-columns: 72px minmax(0, 1fr) auto; padding-block: .45rem; }
   .sc-page.te-page .proj-in .sc-thumb, .sc-page.te-page .proj-txt small { display: block; }
@@ -2910,8 +2910,8 @@ button.c5-tp { cursor: pointer; } button.c5-tp:disabled { cursor: default; } .c5
 /* narrow guide panel (900–1280 px screens): the step bar keeps one row; Next drops its hint, then the step names go (numbers stay) */
 @container (max-width: 520px) { .panel > .phases .go small { display: none; } .panel > .phases .go { min-width: 0; } .panel > .phases .go b { max-width: 120px; } }
 @container (max-width: 440px) { .panel > .phases > button:not(.go) b { display: none; } .panel > .phases > button:not(.go) { padding-right: 3px; } }
-/* very short desktop screens (TV browsers at 960×540, small laptop windows): the guide panel scrolls instead of squeezing the code card shut */
-@media (min-width: 900px) and (min-height: 520px) and (max-height: 640px) {
+/* very short desktop screens (sideways phones, TV browsers at 960×540, small laptop windows): the guide panel scrolls instead of squeezing the code card shut */
+@media (min-width: 900px) and (min-height: 360px) and (max-height: 640px) {
   .panel { overflow-y: auto; scrollbar-width: thin; }
   .panel > .info { flex: 1 0 auto; } .info .tab-body { flex: none; overflow: visible; } /* the lesson text shows in full and the panel scrolls as one, no small scroll box inside it; with no code card (Components, Build) it fills the panel */
   .strip-head h2, .strip-head:not(:has(> .filters:not([hidden]))) { display: none; } /* the top bar already names the lessons or chapter, so the stage gets the room; the Components filters stay */
@@ -2995,3 +2995,13 @@ a.bt-in:hover { border-color: rgb(255 255 255 / .3); }
 }
 @keyframes turnme { 0%, 20% { rotate: 0deg; } 50%, 80% { rotate: -90deg; } 100% { rotate: 0deg; } }
 @media (prefers-reduced-motion: reduce) { .turnme rect { animation: none; } }
+
+/* very short screens (sideways phones in Chrome, whose bars stay on screen: about 375px tall at laptop scale): slimmer bars and cards give the stage the room */
+@media (min-width: 900px) and (min-height: 360px) and (max-height: 480px) {
+  .app { gap: 8px; padding-bottom: 8px; }
+  .top { min-height: 48px; padding-block: 4px; }
+  .cards { padding-block: 2px 4px; }
+  .cards li > * { padding-block: 3px; }
+  .cards li img { width: 40px; height: auto; }
+  .viewbar { zoom: .8; }
+}

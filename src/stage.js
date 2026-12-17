@@ -179,6 +179,7 @@ export function createStage(el) {
   const camera = new THREE.PerspectiveCamera(30, 1, 0.001, 10);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI / 2 - 0.03; // the view stays above the desk: on a touch screen one drag could flip it under the board
   controls.screenSpacePanning = true;
 
   let content = null, home = null, callouts = [], showTags = true, hl = null, wires = [], pills = false, pillPref = false, focused = null, crowd = false; // crowd: the side cards don't fit this stage, so the names sit on the parts as pills

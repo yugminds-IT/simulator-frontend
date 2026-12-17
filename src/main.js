@@ -103,8 +103,8 @@ const tbLogic = { ain1: 0, ain2: 0, bin1: 0, bin2: 0, stby: 1 }; // part-page pl
 const flipped = { switch_motor_v: false, switch_i2c_v: false };
 const SCHEM_IMG = new Set(['button', 'buzzer', 'dht11', 'gas', 'ir', 'ldr', 'led', 'mic', 'rain', 'soil', 'touch', 'traffic']); // the files in public/schematics
 // short screens (sideways phones) keep their own port map choice, and it starts closed there: open, it covers the model. The toolbar button opens it
-const SCHEM_KEY = innerHeight > 640 ? 'schematic' : 'schematic-short';
-let espNode = null, usbPlugged = true, bootHeld = false, showSchem = store.get(SCHEM_KEY, innerHeight > 640);
+const schemKey = () => (innerHeight > 640 ? 'schematic' : 'schematic-short'), schemSaved = () => store.get(schemKey(), innerHeight > 640);
+let espNode = null, usbPlugged = true, bootHeld = false, showSchem = schemSaved();
 const pinGlow = new Set(), portGlow = new Set();
 const done = new Set(store.get('done', []));
 const built = new Set(store.get('built', [])), builtSelf = new Set(store.get('builtSelf', [])); // builds finished (with or without help), and with no help
@@ -143,6 +143,7 @@ if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.hei
   addEventListener('pointerup', () => { document.documentElement.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => {}); }, { once: true });
   $('.turnme-go').hidden = false; // the upright screen offers a button: any tap there turns the screen
 }
+matchMedia('(max-height: 640px)').addEventListener('change', () => item && toggleSchem(schemSaved())); // turning a phone: the port map follows that height's choice
 async function boot() {
   await signIn(); // YugMinds account first: it decides which books open
   await syncProgress();
@@ -874,7 +875,7 @@ const powered = () => ((item.kit?.length || item.chassis) ? basePower : usbPlugg
 function setupEsp(node) {
   espNode = node || null;
   pinGlow.clear();
-  toggleSchem(showSchem);
+  toggleSchem(schemSaved());
   if (!espNode) return;
   stage.decals(espNode, ESP32_DECALS);
   stage.hitAreas(espNode, /^esp32_pin_/);
@@ -884,7 +885,7 @@ function setupEsp(node) {
 const powerLed = () => espNode && stage.glow(espNode, 'esp32_led_power', powered(), 0xff3020, 'anchor_esp32_led_power', 6);
 function toggleSchem(on) {
   showSchem = on;
-  store.set(SCHEM_KEY, on);
+  store.set(schemKey(), on);
   const esp = item.part ? item.id === 'esp32' : item.model === 'esp32' && !(item.kit?.length || item.chassis);
   const base = item.part ? item.id === 'base' : !item.rcLesson && !!(item.kit?.length || item.chassis);
   const drawn = item.rcLesson ? RC_SCHEMATIC : item.part && (item.id === 'rc_board' ? RC_SCHEMATIC : PART_SCHEMATICS[item.id]), gas = item.part && SCHEM_IMG.has(item.id); // drawn in code / image in public/schematics
