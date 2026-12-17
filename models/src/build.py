@@ -27,6 +27,7 @@ PALETTE = {
     'plastic_blue': ((0.05, 0.25, 0.75, 1), 0, 0.5),
     'plastic_lightblue': ((0.25, 0.55, 0.75, 1), 0, 0.6),
     'plastic_grey': ((0.35, 0.35, 0.37, 1), 0, 0.6),
+    'tray': ((0.042, 0.05, 0.062, 1), 0, 0.6),          # the Robo Coders hardware tray, #3a4049
     'metal': ((0.7, 0.7, 0.72, 1), 1, 0.35),
     'gold': ((0.85, 0.6, 0.25, 1), 1, 0.3),
     'copper': ((0.7, 0.35, 0.15, 1), 1, 0.4),
@@ -1251,10 +1252,12 @@ def servo():
                 todo=['lead drawn 40 mm (real SG90 lead ~25 cm)', 'internal gears and motor are illustrative, sizes not measured'])
 
 
-def battery():
+def battery(lead=False):
     """Shrink-wrapped 2-cell pack as in the reference drawing: two small cells side by side under blue film
-    (rounded sides, a shallow groove between the cells, folded film at the ends). No built-in lead: a separate 2-pin JST
-    cable (jst2) joins it to BAT (user, 2026-11-24); lessons draw that cable from the positive/negative anchors."""
+    (rounded sides, a shallow groove between the cells, folded film at the ends). Both the Jr. Explorer and the Robo Coders packs come with
+    their 2-pin JST lead attached (user, 2026-12-17). Plain (lead=False): the lessons draw that lead from the positive/negative anchors to BAT.
+    lead=True: saved as battery_lead, for the viewer, the kit box and the build guide's bench. Its nodes and anchors keep the battery_
+    names, so callouts and cable anchors work on both."""
     new('battery')
     R, CL = 5, 36  # 2 x 10440 (AAA-size, Ø10 x 44) assumed, shortened by the film fold
     film = [cyl((x, 0, R), R, CL, 18, 'Y') for x in (-R, R)] + [box((0, 0, R), (2 * R, CL, 2 * R - 1.2))]  # groove: the middle box is a little thinner
@@ -1264,7 +1267,26 @@ def battery():
     anchor('cells', (0, 0, 2 * R))
     for nm, x in (('positive', R + 1.6), ('negative', R - 1.0)):  # leads leave the top-end corner, red outside
         anchor(nm, (x, CL / 2 + 0.8, 2 * R - 2.5), pin=True)
+    if lead:
+        LL, PL, PH, W = 70.0, 9.5, 4.6, P + 4.9         # wire run, XHP housing length / height / width (2 pins, as jst_cable)
+        y0, yp = CL / 2 + 0.8, CL / 2 + 0.8 + LL        # wires leave the pack's top-end corner; the plug's back face
+        xc = R + 0.3
+        for nm, x, sp, col in (('red', R + 1.6, 1, 'wire_red'), ('black', R - 1.0, -1, 'wire_black')):
+            pts = []
+            for k in range(31):
+                u = k / 30
+                pts.append((x + (xc + sp * P / 2 - x) * u + 5 * math.sin(math.pi * u), y0 + LL * u, 0.7 + (2 * R - 3.2) * (1 - u) ** 4 + (PH / 2 - 0.7) * u ** 6))
+            part(f'lead_{nm}', [tube(pts, 0.7)], col)
+        part('plug', [box((xc, yp + PL / 2, PH / 2), (W, PL, PH)), box((xc, yp + PL - 2.0, PH + 0.45), (2.6, 2.4, 0.9)),
+                      box((xc, yp + 0.6, PH / 2), (W + 0.6, 1.2, PH + 0.4))], 'plastic_white')
+        part('plug_holes', [box((xc + (i - 0.5) * P, yp + PL + 0.01, PH / 2 - 0.3), (1.1, 0.04, 1.4)) for i in range(2)], 'chip')
+        global ID
+        ID = 'battery_lead'
     save()
+    if lead:
+        return dict(name='Battery pack (2-cell) with 2-pin JST lead', interface='power',
+                    dimensions_mm=dict(w=4 * R, d=round(CL + 1.6 + 70 + 9.5, 1), h=2 * R, source='TODO', ref='battery() with its lead; lead length assumed'),
+                    todo=['lead length unconfirmed (70 mm drawn)', 'cell type and size unconfirmed (10440 assumed)'])
     return dict(name='Battery pack (2-cell)', interface='power',
                 dimensions_mm=dict(w=4 * R, d=CL + 1.6, h=2 * R, source='TODO',
                                    ref='shrink-wrapped 2-cell pack from the user reference drawing; 10440 cells assumed for size'),
@@ -1402,14 +1424,8 @@ def kit_plate(L=255, W=148, Bh=50, well=(36, 104), seg=10):
     return pts, R, L / 2 - R
 
 
-def chassis():
-    """4WD acrylic chassis, modelled on the common '4WD smart car chassis' kit (two identical 255 x 148 mm plates,
-    6 M3 x 30 brass standoffs, 8 motor fixing pieces, 8 M3 x 30 bolts + nuts, 4 TT motors, 4 x 65 mm wheels).
-    Front = +X. Left side = +Y (motor channel A), right = -Y (channel B). Origin on the floor, centred.
-    Assembly: motors stand ON the bottom plate; two T-shaped fixing pieces per motor are pushed up from underneath
-    (inner one through a slot, outer one into the notch at the wheel well); two M3 x 30 bolts go through
-    piece, gearbox and piece (heads on the wheel side) with a nut on each; the wheels push onto the shafts."""
-    new('chassis')
+def chassis_plate():
+    """The 4WD plate (both decks are the same part): outline, holes and the numbers chassis() also needs."""
     L, W, Bh, t, gap = 255, 148, 50, 3, 30
     ax = 70                      # wheel axle x (front/back): wheelbase 140
     zc = WHEEL_R                 # axle height
@@ -1436,6 +1452,18 @@ def chassis():
              + [oblong(0, 0, 30, 9)] + [hole(0, sy * 36) for sy in (-1, 1)] + [hole(sx * 20, sy * 64) for sx in (-1, 1) for sy in (-1, 1)]
              + [hole(118, sy * 13) for sy in (-1, 1)]                                        # sensor holder
              + [arc_slot(sx, y0, y1, R - 7) for sx in (-1, 1) for y0, y1 in ((-46, -18), (18, 46))])
+    return outline, holes, L, W, Bh, t, gap, ax, zc, GB, zd, SO, MOT, y_in
+
+
+def chassis():
+    """4WD acrylic chassis, modelled on the common '4WD smart car chassis' kit (two identical 255 x 148 mm plates,
+    6 M3 x 30 brass standoffs, 8 motor fixing pieces, 8 M3 x 30 bolts + nuts, 4 TT motors, 4 x 65 mm wheels).
+    Front = +X. Left side = +Y (motor channel A), right = -Y (channel B). Origin on the floor, centred.
+    Assembly: motors stand ON the bottom plate; two T-shaped fixing pieces per motor are pushed up from underneath
+    (inner one through a slot, outer one into the notch at the wheel well); two M3 x 30 bolts go through
+    piece, gearbox and piece (heads on the wheel side) with a nut on each; the wheels push onto the shafts."""
+    new('chassis')
+    outline, holes, L, W, Bh, t, gap, ax, zc, GB, zd, SO, MOT, y_in = chassis_plate()
     plate = [slab((0, 0, 0), outline, holes, t)]
     part('plate_bottom', plate, 'acrylic', (0, 0, zd - t / 2), key='plate')
     part('plate_top', plate, 'acrylic', (0, 0, zd + gap + t / 2), key='plate')
@@ -1466,6 +1494,180 @@ def chassis():
                                    ref='common 4WD smart-car chassis kit: plates 255 x 148 mm (seller listings), car ~256 x 155 x 66 mm; TT motor 70 x 22 x 18; wheels 65 x 26'),
                 todo=['motors are tt_motor.glb and wheels are wheel.glb, mounted on the motor_mount / axle anchors by the site', 'plate thickness 3 mm assumed (listings say 2-5 mm)', 'cut-out positions drawn from product photos, not a drawing',
                       'fixing-piece shape approximate; TT holes 17.5 mm apart, 20 mm behind the shaft', 'standoffs 30 mm (some kits ship 40 mm)'])
+
+
+KIT_T = [(-9, 0), (9, 0), (9, 5), (5, 5)] + [(5 * math.cos(math.radians(a)), 27 + 5 * math.sin(math.radians(a))) for a in range(0, 181, 30)] + [(-5, 5), (-9, 5)]  # T fixing piece lying flat, crossbar to the front
+
+
+def chassis_kit():
+    """Kit-box view of the 4WD chassis plates, as the Robo Coders box packs them: the two identical decks stacked, the top one
+    shifted 8 mm so the bottom one peeks out. The fixing pieces and the hardware have their own pockets (kit_brackets, kit_tray)."""
+    new('chassis_kit')
+    outline, holes, L, W, *_ = chassis_plate()
+    part('plate_bottom', [slab((0, 0, 0), outline, holes, 3)], 'acrylic', (0, 0, 1.5), key='plate')
+    part('plate_top', [slab((0, 0, 0), outline, holes, 3)], 'acrylic', (8, -8, 4.5), key='plate')
+    save()
+    return dict(name='4WD chassis decks (kit box)', interface='mechanical', dimensions_mm=dict(w=L + 8, d=W + 8, h=6, source='listing', ref='two chassis() plates, stacked'),
+                todo=['kit-box view only'])
+
+
+def kit_brackets(mid, n, cols):
+    """Kit-box pocket of n T fixing pieces lying flat, `cols` to a row."""
+    def build():
+        new(mid)
+        for k in range(n):
+            part(f'bracket_{k + 1}', [slab((0, 0, 0), KIT_T, [circle(0, 20 + dz, 1.6) for dz in (-8.75, 8.75)], 3)], 'acrylic', ((k % cols - (cols - 1) / 2) * 22, -(k // cols) * 36, 1.5), key='tbracket')
+        save()
+        return dict(name=f'{n} motor fixing pieces (kit box)', interface='mechanical', dimensions_mm=dict(w=cols * 22 - 4, d=math.ceil(n / cols) * 36 - 4, h=3, source='listing', ref='chassis() fixing piece'), todo=['kit-box view only'])
+    return build
+
+
+def kit_tray(mid, comps):
+    """Kit-box hardware tray, as the Robo Coders 'Screws + standoffs' tray: one compartment per kind, each kind lying in rows.
+    comps: [(kind, count)] with kind standoff<L> | bolt<L> | nut | screw (M3 x 6). Compartments 55 x 66 mm, walls 12 mm."""
+    def build():
+        new(mid)
+        n, cw = len(comps), 57.5
+        Wt, Dt = n * cw + 2, 70
+        part('tray', [box((0, 0, 1), (Wt, 70, 2)), box((0, 34, 6), (Wt, 2, 12)), box((0, -34, 6), (Wt, 2, 12)), box((Wt / 2 - 1, 0, 6), (2, 70, 12)), box((-Wt / 2 + 1, 0, 6), (2, 70, 12))]
+             + [box((-Wt / 2 + 1 + cw * (i + 1), 0, 5), (1.5, 66, 10)) for i in range(n - 1)], 'tray')
+        for i, (kind, count) in enumerate(comps):
+            cx = -Wt / 2 + 1 + cw * (i + 0.5)
+            if kind == 'nut':
+                ly, px, mk = 6.4, 9, lambda: [slab((0, 0, 0), circle(0, 0, 3.2, 6), [circle(0, 0, 1.6, 8)], 2.4)]
+            else:
+                L = int(kind[len(kind.rstrip('0123456789')):] or 6)
+                if kind.startswith('standoff'):
+                    ly, px, mk = L + 6, 7.5, (lambda L=L: [cyl((0, -3, 3.2), 3.2, L, 6, 'Y'), cyl((0, L / 2, 3.2), 1.5, 6, 8, 'Y')])
+                elif kind.startswith('bolt'):
+                    ly, px, mk = L + 3, 6.2, (lambda L=L: [cyl((0, -L / 2, 2.75), 2.75, 3, 12, 'Y'), cyl((0, 1.5, 2.75), 1.5, L, 8, 'Y')])
+                else:
+                    ly, px, mk = 8, 7.5, lambda: [cyl((0, -3, 2.75), 2.75, 2, 12, 'Y'), cyl((0, 1, 2.75), 1.5, 6, 8, 'Y')]
+            cap = max(1, int(50 // px)); rows = math.ceil(count / cap); per = math.ceil(count / rows)
+            mat_ = 'brass' if kind.startswith('standoff') else 'steel'
+            for k in range(count):
+                r, c = divmod(k, per)
+                x, y = cx + (c - (per - 1) / 2) * px, ((rows - 1) / 2 - r) * (ly + 4)
+                part(f'{kind}_{k + 1}', mk(), mat_, (x, y, 2 + (1.2 if kind == 'nut' else 0)), key=kind)
+        save()
+        return dict(name='Hardware tray (kit box)', interface='mechanical', dimensions_mm=dict(w=round(Wt, 2), d=Dt, h=12, source='listing', ref='counts as the build guides'), todo=['kit-box view only'])
+    return build
+
+
+def chassis_2wd_plate():
+    """The 2WD deck: outline, holes and the numbers chassis_2wd() also needs."""
+    t, gap, GB = 3, 3, TT_GB
+    ax, Bh, W2, Wr = 40, 58, 75, 62    # axle x; half-width at the wheel wells, at the front lobes, at the rear
+    zc = WHEEL_R                       # axle height (wheel on the floor)
+    zm = zc - GB[2] / 2                # motor origin (gearbox bottom)
+    zd = zm + GB[2] + gap              # deck underside: 3 mm clear of the gearbox for the bolt heads
+    top = zd + t
+    gx = ax - 20                       # fixing pieces: the TT holes are 20 mm behind the shaft
+    NOTCH, SLOT = (10.6, 3.4), (10.6, 3.4)
+    y_in = Bh - 4.5 - GB[1]            # inner fixing-piece line (the outer piece sits in the well-edge notch)
+    y_disc = Bh - 3 - GB[1] - 4        # encoder disc: 4 mm in from the gearbox's inner face
+    cx, bx = -88, -35                  # caster swivel x, Jr. board centre x
+    w0, w1 = ax - 38, ax + 38          # wheel well (wheel 65 mm, 5.5 mm clear each end)
+    arc = lambda c0, c1, r, a0, a1, n=6: [(c0 + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)), c1 + r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+    left = ([(-105, 0)] + arc(-85, Wr - 20, 20, 180, 90)                                  # rear edge, rounded corner
+            + [(w0 - 4, Wr), (w0, Bh), (gx - NOTCH[0] / 2, Bh), (gx - NOTCH[0] / 2, Bh - NOTCH[1]), (gx + NOTCH[0] / 2, Bh - NOTCH[1]), (gx + NOTCH[0] / 2, Bh), (w1, Bh), (w1, W2)]
+            + arc(85, W2 - 20, 20, 90, 0) + [(105, 26)] + arc(91, 26, 14, 0, -90, 4) + [(91, 0)])   # front lobe, the notch between the lobes
+    outline = (left + [(x, -y) for x, y in reversed(left)])[::-1]                         # counter-clockwise, as kit_plate
+    outline = [p for i, p in enumerate(outline) if math.dist(p, outline[i - 1]) > 1e-6]
+    hole = lambda x, y, r=1.6: circle(x, y, r, 6 if r < 2 else 12)
+    holes = ([rect(gx, sy * y_in, *SLOT) for sy in (-1, 1)]                                  # inner fixing-piece slots
+             + [rect(ax, sy * y_disc, 28, 4) for sy in (-1, 1)]                              # encoder disc slots
+             + [hole(ax - 53, sy * (Bh - 3 - GB[1] / 2), 4) for sy in (-1, 1)]               # motor wires up through the deck
+             + [hole(cx + sx * 12, sy * 12) for sx in (-1, 1) for sy in (-1, 1)]             # caster
+             + [hole(bx + sx * 37, sy * 22) for sx in (-1, 1) for sy in (-1, 1)]             # Jr. board (M3, 74 x 44)
+             + [hole(98, sy * k) for sy in (-1, 1) for k in (40, 54)] + [hole(x, sy * 50) for x in (-60, -30, 0) for sy in (-1, 1)]  # spares: sensors, accessories
+             + [oblong(8, 0, 26, 8), hole(60, 0, 5)])                                          # wire slot, battery lead
+    L = dict(locals())
+    return tuple(L[k] for k in 't,gap,GB,ax,Bh,W2,zc,zm,zd,top,gx,y_in,y_disc,cx,bx,outline,holes'.split(','))
+
+
+def chassis_2wd_kit():
+    """Kit-box view of the Jr. 2WD deck alone (the caster, discs, fixing pieces and hardware have their own pockets)."""
+    new('chassis_2wd_kit')
+    *_, outline, holes = chassis_2wd_plate()
+    part('plate', [slab((0, 0, 0), outline, holes, 3)], 'acrylic', (0, 0, 1.5))
+    save()
+    return dict(name='2WD chassis deck (kit box)', interface='mechanical', dimensions_mm=dict(w=210, d=150, h=3, source='photo', ref='chassis_2wd() deck'), todo=['kit-box view only'])
+
+
+def chassis_2wd_caster():
+    """Kit-box pocket: the swivel caster on its back (plate down, wheel up)."""
+    new('chassis_2wd_caster')
+    cs = part('caster', [rrect((0, 0, 1), (32, 32, 2), 3)], 'metal')
+    part('caster_swivel', [cyl((0, 0, 5), 12, 6, 20)], 'metal', parent=cs)
+    part('caster_fork', [box((-4, sy * 8.2, 15), (17, 1.6, 22)) for sy in (-1, 1)] + [box((0, 0, 8.7), (16, 18, 1.4))], 'metal', parent=cs)
+    part('caster_wheel', [lathe((-7, 0, 22), [(3, -6), (14, -6), (15, -4.5), (15, 4.5), (14, 6), (3, 6)], 28)], 'nylon', parent=cs)
+    save()
+    return dict(name='Swivel caster (kit box)', interface='mechanical', dimensions_mm=dict(w=32, d=32, h=37, source='photo', ref='chassis_2wd() caster'), todo=['kit-box view only'])
+
+
+def chassis_2wd_discs():
+    """Kit-box pocket: the two 20-slot speed-encoder discs, side by side."""
+    new('chassis_2wd_discs')
+    ang, slots = math.radians(3.5), []
+    for k in range(20):
+        a = 2 * math.pi * k / 20
+        slots.append([(r * math.cos(a + d), r * math.sin(a + d)) for r, d in ((7.5, -ang * 1.6), (11.8, -ang), (11.8, ang), (7.5, ang * 1.6))])
+    for k in range(2):
+        part(f'encoder_{k + 1}', [slab((0, 0, 0), circle(0, 0, 13, 28), slots + [circle(0, 0, 2.7, 10)], 1.5)], 'plastic_grey', ((k - 0.5) * 30, 0, 0.75), key='encoder')
+    save()
+    return dict(name='2 encoder discs (kit box)', interface='mechanical', dimensions_mm=dict(w=56, d=26, h=1.5, source='photo', ref='chassis_2wd() encoder'), todo=['kit-box view only'])
+
+
+def chassis_2wd():
+    """2WD acrylic smart-car chassis, as in the kit photo (user 2026-12-17) and seller listings (car ~220 x 175 x 65 mm, 3 mm deck;
+    2 TT motors, 2 wheels, 2 speed-encoder discs, 4 fixing pieces, 4 M3 x 28 bolts + nuts, a swivel caster). Front = +X: the curved
+    two-lobe end, drive wheels near it; the caster trails under the narrower rear. Left = +Y. Origin on the floor, centred.
+    Unlike chassis() the motors hang UNDER the deck: each T fixing piece is pushed down through the deck (crossbar on top), two
+    pieces clamp a gearbox with two bolts, an encoder disc sits on the inner shaft end, poking up through its slot."""
+    new('chassis_2wd')
+    t, gap, GB, ax, Bh, W2, zc, zm, zd, top, gx, y_in, y_disc, cx, bx, outline, holes = chassis_2wd_plate()
+    part('plate', [slab((0, 0, 0), outline, holes, t)], 'acrylic', (0, 0, zd + t / 2))
+    # fixing piece, upside down from chassis(): crossbar 18 x 5 on the deck, stem 10 wide down past the lower TT hole, round end
+    zl = zm + 12 - 8.75                # lower TT hole
+    T_DN = [(-9, top + 5), (-9, top), (-5, top)] + [(5 * math.cos(math.radians(a)), zl + 5 * math.sin(math.radians(a))) for a in range(180, 361, 30)] + [(5, top), (9, top), (9, top + 5)]
+    T_HOLES = [circle(0, zm + 12 + dz, 1.6) for dz in (-8.75, 8.75)]
+    ang, slots = math.radians(3.5), []
+    for k in range(20):                # 20-slot encoder disc
+        a = 2 * math.pi * k / 20
+        slots.append([(r * math.cos(a + d), zc + r * math.sin(a + d)) for r, d in ((7.5, -ang * 1.6), (11.8, -ang), (11.8, ang), (7.5, ang * 1.6))])
+    for nm, sy in (('fl', 1), ('fr', -1)):
+        y = sy * (Bh - 3 - GB[1] / 2)
+        anchor(f'motor_mount_{nm}', (ax, y, zm))   # tt_motor.glb, mounted by the site: shaft out to the wheel, can toward the rear
+        for side, yy in (('out', sy * (Bh - 1.5)), ('in', sy * y_in)):
+            part(f'bracket_{nm}_{side}', [slab((0, 0, 0), T_DN, T_HOLES, 3, 'XZ')], 'acrylic', (gx, yy, 0), key='tbracket')
+            anchor(f'bracket_{nm}_{side}', (gx, yy, top + 5))
+        for k, dz in enumerate((-8.75, 8.75)):     # bolt heads outside, nuts on the inner piece
+            anchor(f'bolt_{nm}_{k + 1}', (gx, sy * Bh, zm + 12 + dz))
+            anchor(f'nut_{nm}_{k + 1}', (gx, sy * (Bh - 6 - GB[1]), zm + 12 + dz))
+        part(f'encoder_{nm}', [slab((0, 0, 0), circle(0, zc, 13, 28), slots + [circle(0, zc, 2.7, 10)], 1.5, 'XZ')], 'plastic_grey', (ax, sy * y_disc, 0), key='encoder')
+        anchor(f'encoder_{nm}', (ax, sy * y_disc, zc + 13))
+        anchor(f'axle_{nm}', (ax, sy * (Bh + 16), zc))
+        anchor(f'motor_{nm}', (ax - 53, y, zm + GB[2] / 2 + 12.6))   # motor terminals on the end cap
+    # swivel caster ("universal wheel"): plate under the deck, swivel, fork, nylon wheel trailing 7 mm behind the swivel axis
+    zp = zd - 2
+    cs = part('caster', [rrect((cx, 0, zd - 1), (32, 32, 2), 3)], 'metal')
+    part('caster_swivel', [cyl((cx, 0, (39 + zp) / 2), 12, zp - 39, 20)], 'metal', parent=cs)
+    part('caster_fork', [box((cx - 4, sy * 8.2, 26), (17, 1.6, 26)) for sy in (-1, 1)] + [box((cx, 0, 38.4), (16, 18, 1.4))], 'metal', parent=cs)
+    part('caster_wheel', [lathe((cx - 7, 0, 15), [(3, -6), (14, -6), (15, -4.5), (15, 4.5), (14, 6), (3, 6)], 28)], 'nylon', parent=cs)
+    part('caster_axle', [cyl((cx - 7, 0, 15), 1.6, 19, 8, 'Y')], 'metal', parent=cs)
+    anchor('caster', (cx, 0, 0))
+    for k, (sx, sy) in enumerate((sx, sy) for sx in (-1, 1) for sy in (-1, 1)):
+        anchor(f'caster_screw_{k + 1}', (cx + sx * 12, sy * 12, top))
+        anchor(f'caster_nut_{k + 1}', (cx + sx * 12, sy * 12, zp))
+    for k, (sx, sy) in enumerate((sx, sy) for sx in (-1, 1) for sy in (-1, 1)):
+        anchor(f'board_hole_{k + 1}', (bx + sx * 37, sy * 22, top))
+    anchor('battery', (64, 0, top))   # the Jr. 2-cell pack, between the wheels and the front lobes
+    anchor('mount', (bx, 0, top))
+    save()
+    return dict(name='2WD robot chassis', interface='mechanical',
+                dimensions_mm=dict(w=210, d=2 * W2, h=round(top + 5, 2), source='photo', ref='2WD smart-car chassis kit (user photo + listings): car ~220 x 175 x 65 mm, 3 mm acrylic, 2 TT motors, 65 mm wheels, 20-slot encoders, swivel caster'),
+                todo=['deck outline and hole positions drawn from the photo, not a drawing', 'caster height assumed to reach the deck with no spacers', 'Jr. board fixing (4 x M3 x 10 standoffs) assumed'])
 
 
 def jr_board():
@@ -1943,9 +2145,9 @@ def cat():
 
 MODELS = {'esp32': esp32, 'tb6612': tb6612, 'base': base, 'ultrasonic': ultrasonic, 'dht11': dht11, 'ldr': ldr,
           'button': button, 'touch': touch, 'ir': ir, 'mic': mic, 'soil': soil, 'rain': rain, 'buzzer': buzzer,
-          'led': led, 'traffic': traffic, 'oled': oled, 'gas': gas, 'servo': servo, 'battery': battery,
-          'tt_motor': tt_motor, 'wheel': wheel, 'chassis': chassis, 'jr_board': jr_board, 'rc_board': rc_board, 'fc51': fc51, 'ldr_mod': ldr_mod, 'hcsr04': hcsr04, 'dht11_mod': dht11_mod, 'oled_mod': oled_mod,
-          'buzzer_mod': buzzer_mod, 'buzzer_12mm': buzzer_12mm, 'leds': leds, 'dc_motor': dc_motor, 'jumper_ff': lambda: jumper('ff'), 'jumper_mf': lambda: jumper('mf'), 'jumper_mm': lambda: jumper('mm'), 'usb_cable': usb_cable, 'jst2': lambda: jst_cable(2), 'jst3': lambda: jst_cable(3), 'jst4': lambda: jst_cable(4), 'cat': cat}
+          'led': led, 'traffic': traffic, 'oled': oled, 'gas': gas, 'servo': servo, 'battery': battery, 'battery_lead': lambda: battery(lead=True),
+          'tt_motor': tt_motor, 'wheel': wheel, 'chassis': chassis, 'chassis_kit': chassis_kit, 'chassis_kit_brackets': kit_brackets('chassis_kit_brackets', 8, 4), 'chassis_kit_hw': kit_tray('chassis_kit_hw', [('standoff30', 6), ('bolt30', 8), ('nut', 14), ('screw', 6)]), 'chassis_2wd': chassis_2wd, 'chassis_2wd_kit': chassis_2wd_kit, 'chassis_2wd_caster': chassis_2wd_caster, 'chassis_2wd_discs': chassis_2wd_discs, 'chassis_2wd_brackets': kit_brackets('chassis_2wd_brackets', 4, 4), 'chassis_2wd_hw': kit_tray('chassis_2wd_hw', [('standoff10', 4), ('bolt28', 4), ('nut', 8), ('screw', 12)]), 'jr_board': jr_board, 'rc_board': rc_board, 'fc51': fc51, 'ldr_mod': ldr_mod, 'hcsr04': hcsr04, 'dht11_mod': dht11_mod, 'oled_mod': oled_mod,
+          'buzzer_mod': buzzer_mod, 'buzzer_12mm': buzzer_12mm, 'leds': lambda: leds(), 'dc_motor': dc_motor, 'jumper_ff': lambda: jumper('ff'), 'jumper_mf': lambda: jumper('mf'), 'jumper_mm': lambda: jumper('mm'), 'usb_cable': usb_cable, 'jst2': lambda: jst_cable(2), 'jst3': lambda: jst_cable(3), 'jst4': lambda: jst_cable(4), 'cat': cat}
 
 
 def main():

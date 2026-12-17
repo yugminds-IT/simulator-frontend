@@ -22,7 +22,7 @@ export function bookOfHash(h) {
   const m = h.match(/^#\/(?:l([123])\/|level\/([123])$)/);
   if (m) return `l${m[1] || m[2]}`;
   if (/^#\/jr(\/|$)/.test(h)) return 'jr';
-  if (/^#\/rc\/(lesson|build)\/rc2-/.test(h)) return 'r2'; // Level 2's lessons (ids rc2-…)
+  if (/^#\/rc\/((lesson|build)\/rc2-|2$)/.test(h)) return 'r2'; // Level 2's lessons (ids rc2-…)
   if (/^#\/rc\//.test(h)) return 'r1'; // #/rc itself is the kit's shelf of books
   if (/^#\/scratch(\/|$)/.test(h)) return 'scratch';
   if (/^#\/aiml(\/|$)/.test(h)) return 'a1'; // #/ai itself is the AI books' shelf

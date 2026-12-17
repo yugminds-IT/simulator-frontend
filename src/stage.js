@@ -516,10 +516,15 @@ export function createStage(el) {
       const room = roomOf(side); // keep right-side labels above the schematic card
       const gap = room / (items.length + 1);
       let stack = top0; // narrow stage: stack tags in the top corners so they don't cover the model
+      const h = items.map((c) => c.tag.offsetHeight), tops = items.map((c, i) => gap * (i + 1) - h[i] / 2);
+      // spread evenly, then push each card below the one above it, then lift the stack above the toolbar (fits() checked they all fit)
+      tops.forEach((t, i) => { tops[i] = Math.max(t, stack); stack = tops[i] + h[i] + 6; });
+      for (let i = items.length - 1, low = room - 56; i >= 0; i--) { tops[i] = Math.min(tops[i], low - h[i]); low = tops[i] - 6; }
+      stack = top0;
       items.forEach((c, i) => {
         c.tag.dataset.side = side;
-        if (W < 600) { c.tag.style.top = `${stack}px`; stack += c.tag.offsetHeight + 6; return; }
-        c.tag.style.top = `${Math.max(8, Math.min(room - c.tag.offsetHeight - 56, gap * (i + 1) - c.tag.offsetHeight / 2))}px`;
+        if (W < 600) { c.tag.style.top = `${stack}px`; stack += h[i] + 6; return; }
+        c.tag.style.top = `${Math.max(8, tops[i])}px`;
       });
     }
   }
@@ -1376,8 +1381,9 @@ export function createStage(el) {
     if (!url) return;
     const [src, motor] = await Promise.all([getModel(url), motorUrl && getModel(motorUrl)]);
     chassis.updateMatrixWorld(true);
+    const at = (k) => chassis.getObjectByName(`anchor_chassis_${k}`) || chassis.getObjectByName(`anchor_chassis_2wd_${k}`); // 4WD or the Jr 2WD chassis
     for (const nm of motor ? ['fl', 'fr', 'rl', 'rr'] : []) {
-      const a = chassis.getObjectByName(`anchor_chassis_motor_mount_${nm}`);
+      const a = at(`motor_mount_${nm}`);
       if (!a) continue;
       const m = motor.clone(true);
       m.name = `chassis_motor_${nm}`;
@@ -1386,7 +1392,7 @@ export function createStage(el) {
       chassis.add(m);
     }
     for (const nm of ['fl', 'fr', 'rl', 'rr']) {
-      const a = chassis.getObjectByName(`anchor_chassis_axle_${nm}`);
+      const a = at(`axle_${nm}`);
       if (!a) continue;
       const pivot = new THREE.Group(), turn = new THREE.Group(), w = src.clone(true);
       pivot.name = `chassis_wheel_${nm}`;

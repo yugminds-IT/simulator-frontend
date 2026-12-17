@@ -3,6 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    /* phones held sideways get the laptop layout: the page is laid out 1280 CSS px wide and the phone shrinks it to fit (taps and drags stay in step, unlike CSS zoom).
+       Held upright they keep the phone layout, which stays readable; turning the phone switches between the two */
+    if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600) {
+      const vp = document.querySelector('meta[name=viewport]'), wide = matchMedia('(orientation: landscape)');
+      const fit = () => { vp.content = wide.matches ? 'width=1280' : 'width=device-width, initial-scale=1'; };
+      fit(); wide.addEventListener('change', fit);
+    }
+  </script>
   <title>RoboCoders Simulator: Robotics, Coding &amp; AI Lab | YugMinds</title>
   <meta name="description" content="Learn robotics, coding and AI in 3D. Wire and code an ESP32 robot car, test-drive it, and train your own AI image models. A school lab by YugMinds." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -42,6 +51,12 @@
   </noscript>
   <div id="loader" class="loader" role="status"><div class="spin"></div><p>Loading the kit…</p></div>
 
+  <div class="turnme" role="dialog" aria-modal="true" aria-labelledby="turnme-h">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="8" width="20" height="36" rx="4"/><path d="M28 39h8"/><path d="M14 52a22 22 0 0 0 36 0"/><path d="M50 44v8h-8"/></svg>
+    <h2 id="turnme-h">Turn your phone sideways</h2>
+    <p>Robo Coders plays sideways, like a game, for the best experience.</p>
+    <button type="button" class="pill amber big turnme-go" hidden>Go sideways</button>
+  </div>
   <main id="home" class="home" hidden></main>
 
   <div class="app">

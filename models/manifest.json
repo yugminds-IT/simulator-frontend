@@ -960,6 +960,35 @@
     "status": "draft"
   },
   {
+    "id": "battery_lead",
+    "name": "Battery pack (2-cell) with 2-pin JST lead",
+    "file": "models/battery_lead.glb",
+    "source": "models/battery_lead.blend",
+    "dimensions_mm": {
+      "w": 20,
+      "d": 117.1,
+      "h": 10,
+      "source": "TODO",
+      "ref": "battery() with its lead; lead length assumed"
+    },
+    "anchors": [
+      "anchor_battery_cells",
+      "anchor_battery_positive",
+      "anchor_battery_negative"
+    ],
+    "interface": "power",
+    "voltage": "TODO",
+    "pins": {
+      "anchor_battery_positive": "",
+      "anchor_battery_negative": ""
+    },
+    "todo": [
+      "lead length unconfirmed (70 mm drawn)",
+      "cell type and size unconfirmed (10440 assumed)"
+    ],
+    "status": "draft"
+  },
+  {
     "id": "tt_motor",
     "name": "TT gear motor",
     "file": "models/tt_motor.glb",
@@ -1022,7 +1051,7 @@
     "dimensions_mm": {
       "w": 255,
       "d": 148,
-      "h": 41,
+      "h": 41.0,
       "source": "listing",
       "ref": "common 4WD smart-car chassis kit: plates 255 x 148 mm (seller listings), car ~256 x 155 x 66 mm; TT motor 70 x 22 x 18; wheels 65 x 26"
     },
@@ -1074,6 +1103,233 @@
       "cut-out positions drawn from product photos, not a drawing",
       "fixing-piece shape approximate; TT holes 17.5 mm apart, 20 mm behind the shaft",
       "standoffs 30 mm (some kits ship 40 mm)"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "chassis_kit",
+    "name": "4WD chassis decks (kit box)",
+    "file": "models/chassis_kit.glb",
+    "source": "models/chassis_kit.blend",
+    "dimensions_mm": {
+      "w": 263,
+      "d": 156,
+      "h": 6,
+      "source": "listing",
+      "ref": "two chassis() plates, stacked"
+    },
+    "anchors": [],
+    "interface": "mechanical",
+    "voltage": "TODO",
+    "pins": {},
+    "todo": [
+      "kit-box view only"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "chassis_kit_brackets",
+    "name": "8 motor fixing pieces (kit box)",
+    "file": "models/chassis_kit_brackets.glb",
+    "source": "models/chassis_kit_brackets.blend",
+    "dimensions_mm": {
+      "w": 84,
+      "d": 68,
+      "h": 3,
+      "source": "listing",
+      "ref": "chassis() fixing piece"
+    },
+    "anchors": [],
+    "interface": "mechanical",
+    "voltage": "TODO",
+    "pins": {},
+    "todo": [
+      "kit-box view only"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "chassis_kit_hw",
+    "name": "Hardware tray (kit box)",
+    "file": "models/chassis_kit_hw.glb",
+    "source": "models/chassis_kit_hw.blend",
+    "dimensions_mm": {
+      "w": 232.0,
+      "d": 70,
+      "h": 12,
+      "source": "listing",
+      "ref": "counts as the build guides"
+    },
+    "anchors": [],
+    "interface": "mechanical",
+    "voltage": "TODO",
+    "pins": {},
+    "todo": [
+      "kit-box view only"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "chassis_2wd",
+    "name": "2WD robot chassis",
+    "file": "models/chassis_2wd.glb",
+    "source": "models/chassis_2wd.blend",
+    "dimensions_mm": {
+      "w": 210,
+      "d": 150,
+      "h": 54.75,
+      "source": "photo",
+      "ref": "2WD smart-car chassis kit (user photo + listings): car ~220 x 175 x 65 mm, 3 mm acrylic, 2 TT motors, 65 mm wheels, 20-slot encoders, swivel caster"
+    },
+    "anchors": [
+      "anchor_chassis_2wd_motor_mount_fl",
+      "anchor_chassis_2wd_bracket_fl_out",
+      "anchor_chassis_2wd_bracket_fl_in",
+      "anchor_chassis_2wd_bolt_fl_1",
+      "anchor_chassis_2wd_nut_fl_1",
+      "anchor_chassis_2wd_bolt_fl_2",
+      "anchor_chassis_2wd_nut_fl_2",
+      "anchor_chassis_2wd_encoder_fl",
+      "anchor_chassis_2wd_axle_fl",
+      "anchor_chassis_2wd_motor_fl",
+      "anchor_chassis_2wd_motor_mount_fr",
+      "anchor_chassis_2wd_bracket_fr_out",
+      "anchor_chassis_2wd_bracket_fr_in",
+      "anchor_chassis_2wd_bolt_fr_1",
+      "anchor_chassis_2wd_nut_fr_1",
+      "anchor_chassis_2wd_bolt_fr_2",
+      "anchor_chassis_2wd_nut_fr_2",
+      "anchor_chassis_2wd_encoder_fr",
+      "anchor_chassis_2wd_axle_fr",
+      "anchor_chassis_2wd_motor_fr",
+      "anchor_chassis_2wd_caster",
+      "anchor_chassis_2wd_caster_screw_1",
+      "anchor_chassis_2wd_caster_nut_1",
+      "anchor_chassis_2wd_caster_screw_2",
+      "anchor_chassis_2wd_caster_nut_2",
+      "anchor_chassis_2wd_caster_screw_3",
+      "anchor_chassis_2wd_caster_nut_3",
+      "anchor_chassis_2wd_caster_screw_4",
+      "anchor_chassis_2wd_caster_nut_4",
+      "anchor_chassis_2wd_board_hole_1",
+      "anchor_chassis_2wd_board_hole_2",
+      "anchor_chassis_2wd_board_hole_3",
+      "anchor_chassis_2wd_board_hole_4",
+      "anchor_chassis_2wd_battery",
+      "anchor_chassis_2wd_mount"
+    ],
+    "interface": "mechanical",
+    "voltage": "TODO",
+    "pins": {},
+    "todo": [
+      "deck outline and hole positions drawn from the photo, not a drawing",
+      "caster height assumed to reach the deck with no spacers",
+      "Jr. board fixing (4 x M3 x 10 standoffs) assumed"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "chassis_2wd_kit",
+    "name": "2WD chassis deck (kit box)",
+    "file": "models/chassis_2wd_kit.glb",
+    "source": "models/chassis_2wd_kit.blend",
+    "dimensions_mm": {
+      "w": 210,
+      "d": 150,
+      "h": 3,
+      "source": "photo",
+      "ref": "chassis_2wd() deck"
+    },
+    "anchors": [],
+    "interface": "mechanical",
+    "voltage": "TODO",
+    "pins": {},
+    "todo": [
+      "kit-box view only"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "chassis_2wd_caster",
+    "name": "Swivel caster (kit box)",
+    "file": "models/chassis_2wd_caster.glb",
+    "source": "models/chassis_2wd_caster.blend",
+    "dimensions_mm": {
+      "w": 32,
+      "d": 32,
+      "h": 37,
+      "source": "photo",
+      "ref": "chassis_2wd() caster"
+    },
+    "anchors": [],
+    "interface": "mechanical",
+    "voltage": "TODO",
+    "pins": {},
+    "todo": [
+      "kit-box view only"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "chassis_2wd_discs",
+    "name": "2 encoder discs (kit box)",
+    "file": "models/chassis_2wd_discs.glb",
+    "source": "models/chassis_2wd_discs.blend",
+    "dimensions_mm": {
+      "w": 56,
+      "d": 26,
+      "h": 1.5,
+      "source": "photo",
+      "ref": "chassis_2wd() encoder"
+    },
+    "anchors": [],
+    "interface": "mechanical",
+    "voltage": "TODO",
+    "pins": {},
+    "todo": [
+      "kit-box view only"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "chassis_2wd_brackets",
+    "name": "4 motor fixing pieces (kit box)",
+    "file": "models/chassis_2wd_brackets.glb",
+    "source": "models/chassis_2wd_brackets.blend",
+    "dimensions_mm": {
+      "w": 84,
+      "d": 32,
+      "h": 3,
+      "source": "listing",
+      "ref": "chassis() fixing piece"
+    },
+    "anchors": [],
+    "interface": "mechanical",
+    "voltage": "TODO",
+    "pins": {},
+    "todo": [
+      "kit-box view only"
+    ],
+    "status": "draft"
+  },
+  {
+    "id": "chassis_2wd_hw",
+    "name": "Hardware tray (kit box)",
+    "file": "models/chassis_2wd_hw.glb",
+    "source": "models/chassis_2wd_hw.blend",
+    "dimensions_mm": {
+      "w": 232.0,
+      "d": 70,
+      "h": 12,
+      "source": "listing",
+      "ref": "counts as the build guides"
+    },
+    "anchors": [],
+    "interface": "mechanical",
+    "voltage": "TODO",
+    "pins": {},
+    "todo": [
+      "kit-box view only"
     ],
     "status": "draft"
   },

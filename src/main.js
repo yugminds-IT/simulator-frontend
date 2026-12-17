@@ -6,7 +6,7 @@ import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/figtree';
 import './style.css';
-import { PARTS, PART_LABELS, steps, RC_LESSONS, rcSteps, BOOK_BUILD, JR_PORT, moduleName, portName, withBattery, partGroup, PART_GROUPS, JR_LESSONS, JR_BUILD, JR_PARTS, JR_PART_GROUPS, JR_NOTE, JR_INVERTED, jrName, jrSteps, jrWithBattery, cablePins, RC_PARTS, RC_PART_GROUPS, RC_NOTE, RC_MOTOR_HDR, RC_MOTOR_NO } from './kit.js';
+import { PARTS, PART_LABELS, steps, RC_LESSONS, rcSteps, BOOK_BUILD, JR_PORT, moduleName, portName, withBattery, partGroup, PART_GROUPS, JR_LESSONS, JR_BUILD, JR_PARTS, JR_PART_GROUPS, JR_BOX, RC_BOX, KIT_SHORT, JR_INFO, JR_NOTE, JR_INVERTED, jrName, jrSteps, jrWithBattery, cablePins, RC_PARTS, RC_PART_GROUPS, RC_NOTE, RC_MOTOR_HDR, RC_MOTOR_NO } from './kit.js';
 import { renderBlocks, toCpp, cppWithLines, run, usedPins as blockPins } from './blocks.js';
 import { createMonitor } from './serial.js';
 import { renderScratchHome, scratchIds, scratchStates } from './scratch.js';
@@ -32,8 +32,7 @@ import { renderAiChapter8 } from './ai-ch8.js';
 import { renderAiChapter9 } from './ai-ch9.js';
 import { renderAiChapter10 } from './ai-ch10.js';
 import { levelParts, levelLessons, allLessons, partLevel, BADGE, head } from './levels.js';
-import { lessonStates, renderLessonQuiz } from './lesson-index.js';
-import { TE_QUIZ } from './te-quiz.js';
+import { lessonStates, lockWhy } from './lesson-index.js';
 import { createObstacleRig, OBSTACLES, reading } from './obstacle.js';
 import { createLampRig, LAMP_MAX } from './lamp.js';
 import { createIrRig, IR_THINGS, IR_MAX } from './irrig.js';
@@ -42,10 +41,10 @@ import { ARENAS, COURSE_OF, makeTorch, seesTorch, TORCH, buildArena, makeTrail, 
 import { flowSvg, flowActive } from './flow.js';
 import { PIN_INFO, PART_INFO, GPIO_PIN, PIN_GPIO, TAG_NOTE, ESP32_DECALS, ESP32_SCHEMATIC, RC_SCHEMATIC } from './esp32.js';
 import { PART_SCHEMATICS } from './schematics.js';
-import { PORTS } from './kit.js';
+import { PORTS, buildOf, chassisOf } from './kit.js';
 import { signIn, bookOfHash, canOpen, decorate, notice, isStaff, session, dashHref, api } from './access.js';
 import { renderAdmin, renderTeach } from './dashboard.js';
-import { renderLauncher, kitItems, bookItems, codingItems, jrItems, rcItems, aiItems, renderBookHub, renderSubjects } from './launcher.js';
+import { renderLauncher, kitItems, bookItems, codingItems, jrItems, rcItems, aiItems, renderBookHub, renderKitHub, renderSubjects } from './launcher.js';
 import { levelOf, badgesOf } from './home.js';
 import { sfx, muted, setMuted } from './sfx.js';
 import { createAssembly, JR_PROCEDURE } from './assemble.js';
@@ -103,9 +102,12 @@ let baseNode = null, basePower = true, tbNode = null;
 const tbLogic = { ain1: 0, ain2: 0, bin1: 0, bin2: 0, stby: 1 }; // part-page playground
 const flipped = { switch_motor_v: false, switch_i2c_v: false };
 const SCHEM_IMG = new Set(['button', 'buzzer', 'dht11', 'gas', 'ir', 'ldr', 'led', 'mic', 'rain', 'soil', 'touch', 'traffic']); // the files in public/schematics
-let espNode = null, usbPlugged = true, bootHeld = false, showSchem = store.get('schematic', true);
+// short screens (sideways phones) keep their own port map choice, and it starts closed there: open, it covers the model. The toolbar button opens it
+const SCHEM_KEY = innerHeight > 640 ? 'schematic' : 'schematic-short';
+let espNode = null, usbPlugged = true, bootHeld = false, showSchem = store.get(SCHEM_KEY, innerHeight > 640);
 const pinGlow = new Set(), portGlow = new Set();
 const done = new Set(store.get('done', []));
+const built = new Set(store.get('built', [])), builtSelf = new Set(store.get('builtSelf', [])); // builds finished (with or without help), and with no help
 const values = store.get('values', {});
 const edits = store.get('blocks', {});
 const byId = (id) => manifest.find((m) => m.id === id);
@@ -122,13 +124,25 @@ async function syncProgress() {
   // this browser's progress is uploaded only if it is this account's (or, once, from before progress was saved online and the account has none yet):
   // on a shared school computer one student's lessons never land on the next student's account
   const owner = store.get('owner', null), mine = owner === me.id || (owner == null && !srv.lessons.length && !srv.parts.length);
-  if (!mine) { done.clear(); seen.clear(); }
-  const up = { addLessons: [...done].filter((x) => !srv.lessons.includes(x)), addParts: [...seen].filter((x) => !srv.parts.includes(x)) };
-  srv.lessons.forEach((x) => done.add(x)); srv.parts.forEach((x) => seen.add(x));
-  store.set('done', [...done]); store.set('seenParts', [...seen]); store.set('owner', me.id);
-  if (up.addLessons.length || up.addParts.length) await push(up);
+  if (!mine) { done.clear(); seen.clear(); built.clear(); builtSelf.clear(); }
+  else { // builds finished before they were saved online: a Build card ticked as done, or a best time (only set when wired with no help)
+    done.forEach((x) => { if (x.endsWith('-build')) built.add(x); });
+    RC_LESSONS.forEach((l) => { if (chassisOf(l) && phasesDone(l.id).has('chassis')) built.add(chassisOf(l)); }); // an ESP32 car's Chassis step finished with Next
+    Object.keys(localStorage).forEach((k) => { const id = k.match(/^rckit:buildBest:(.+)$/)?.[1]; if (id) { built.add(id); builtSelf.add(id); } });
+  }
+  const sb = srv.builds ?? [], ss = srv.selfBuilds ?? [];
+  const up = { addLessons: [...done].filter((x) => !srv.lessons.includes(x)), addParts: [...seen].filter((x) => !srv.parts.includes(x)),
+    addBuilds: [...built].filter((x) => !sb.includes(x)), addSelfBuilds: [...builtSelf].filter((x) => !ss.includes(x)) };
+  srv.lessons.forEach((x) => done.add(x)); srv.parts.forEach((x) => seen.add(x)); sb.forEach((x) => built.add(x)); ss.forEach((x) => builtSelf.add(x));
+  store.set('done', [...done]); store.set('seenParts', [...seen]); store.set('built', [...built]); store.set('builtSelf', [...builtSelf]); store.set('owner', me.id);
+  if (Object.values(up).some((a) => a.length)) await push(up);
 }
 
+// phones play sideways like a game: held upright they see only "Turn your phone sideways" (index.html, style.css). The first tap goes full screen and locks the screen sideways where the browser allows it (Android Chrome; iPhones can't)
+if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600 && document.documentElement.requestFullscreen && screen.orientation?.lock) {
+  addEventListener('pointerup', () => { document.documentElement.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => {}); }, { once: true });
+  $('.turnme-go').hidden = false; // the upright screen offers a button: any tap there turns the screen
+}
 async function boot() {
   await signIn(); // YugMinds account first: it decides which books open
   await syncProgress();
@@ -250,22 +264,23 @@ async function route() {
   if (location.hash === '#/assign' || (dash && (!isStaff() || (dash[1] === 'admin') !== (session().user.role === 'admin')))) return location.replace(isStaff() ? dashHref() : '#/');
   const [, pre, kind, id] = location.hash.match(/^#\/(jr\/|rc\/|l[123]\/|scratch\/)?(lesson|part|build)\/([\w-]+)/) || [];
   kitJr = pre === 'jr/'; kitRc = pre === 'rc/';
-  if (kitRc && kind !== 'part') { const l = RC_LESSONS.find((x) => x.id === (location.hash.match(/\/build\/[\w-]+\/(rc\d?-[\w-]+)$/)?.[1] || id?.replace(/-build$/, ''))); if (l) rcBook = l.book || 1; } // a lesson or its Build picks the book; part pages keep it
+  if (kitRc && kind !== 'part') { const l = [...RC_KITS, ...RC_LESSONS].find((x) => x.id === (location.hash.match(/\/build\/[\w-]+\/(rc\d?-[\w-]+)$/)?.[1] || id?.replace(/-build$/, ''))); if (l) rcBook = l.book || 1; } // a lesson or its Build picks the book; part pages keep it
   jrBuild = kitJr && kind === 'build'; lvl = +(pre?.match(/^l(\d)/)?.[1] || 0);
-  const carPhase = /\/build\/[\w-]+\/(l3-(?!chassis)|rc\d?-)[\w-]+/.test(location.hash); // a car lesson's Chassis step: still the lesson
-  const guide = (lvl === 3 && kind === 'build' && !(id === 'l3-chassis' || id?.endsWith('-build'))) || (kitRc && carPhase); // L3's chassis build guide, or an ESP32 car lesson's Chassis step // L3's chassis build guide
+  const carPhase = /\/build\/[\w-]+\/(l3-(?!chassis)|rc\d?-(?!chassis$))[\w-]+/.test(location.hash); // a car lesson's Chassis step: still the lesson
+  const guide = (lvl === 3 && kind === 'build' && !(id === 'l3-chassis' || id?.endsWith('-build'))) || (kitRc && carPhase) || ((kitJr || kitRc) && kind === 'build' && /\/build\/[\w-]+\/(jr|rc)-chassis$/.test(location.hash)); // L3's chassis build guide, an ESP32 car lesson's Chassis step, or the Jr. 2WD chassis // L3's chassis build guide
   listBuild = kind === 'build' && !carPhase; // the Build section: its strip lists the builds
-  const page = location.hash.match(/^#\/(kit|levels|robotics|coding|jr|rc|ai|level\/([123]))$/); // kit box, book shelf or one book's page
+  const page = location.hash.match(/^#\/(kit|levels|robotics|coding|jr|rc|ai|level\/([123])|(jr|rc)\/([12]))$/); // kit box, book shelf or one book's page
   if (pre === 'scratch/') return location.replace('#/scratch'); // Scratch is the book's chapters (#/scratch/chN); old lesson links go to its page
   const scLock = scratchStates(done).find((x) => x.href === location.hash && x.state === 'locked'); // lessons open one by one; staff may preview
   if (scLock && !isStaff()) { lockedMsg = `Lesson ${scLock.n} is locked. Finish Lesson ${scLock.n - 1} (Learn + Quiz) to unlock it.`; return location.replace('#/scratch'); }
   const aiLock = aiStates(done).find((x) => x.href === location.hash && x.state === 'locked'); // the AI & ML book: the same one-by-one rule
   if (aiLock && !isStaff()) { lockedMsg = `Lesson ${aiLock.n} is locked. Finish Lesson ${aiLock.n - 1} (Learn + Quiz) to unlock it.`; return location.replace('#/aiml'); }
   const teId = lvl && (kind === 'lesson' ? id : kind === 'build' ? location.hash.match(/\/(l3-[\w-]+)$/)?.[1] || id.replace(/-build$/, '') : null); // a book lesson, its wiring build or its car's chassis
-  const teLock = teId && teStates(lvl).find((x) => x.id === teId && x.state === 'locked');
-  if (teLock && !isStaff()) { lockedMsg = `Lesson ${teLock.n} is locked. Finish Lesson ${teLock.n - 1} (Learn + Quiz) to unlock it.`; return location.replace(`#/level/${lvl}`); }
-  const teQuiz = location.hash.match(/^#\/l([123])\/quiz\/([\w-]+)$/), teQx = teQuiz && teStates(+teQuiz[1]).find((x) => x.id === teQuiz[2]); // a book lesson's quiz page: after its Learn part
-  if (teQuiz && (!teQx || (teQx.quiz === 'locked' && !isStaff()))) { if (teQx) lockedMsg = `Finish the Learn part of Lesson ${teQx.n} first: build and run the project, then its quiz opens.`; return location.replace(`#/level/${teQuiz[1]}`); }
+  const teL = teId ? teStates(lvl) : null, teLock = teL?.find((x) => x.id === teId.replace(/-build$/, '') && x.state === 'locked');
+  if (teLock && !isStaff()) { lockedMsg = `Lesson ${teLock.n} is locked. ${lockWhy(teL, teLock, 'Lesson', true)} it.`; return location.replace(`#/level/${lvl}`); }
+  const kitId = (kitJr || kitRc) && (kind === 'lesson' ? id : kind === 'build' ? location.hash.match(/\/(rc\d?-[\w-]+)$/)?.[1] || id.replace(/-build$/, '') : null); // a Jr. / ESP32 lesson, its wiring build or its car's chassis
+  const kitL = kitId && (kitJr ? JR_LESSONS : RC_LESSONS.filter((l) => (l.book || 1) === rcBook)), kitS = kitL ? kitStates(kitJr ? 'jr' : 'rc', kitL) : null, kitLock = kitS?.find((x) => x.id === kitId.replace(/-build$/, '') && x.state === 'locked');
+  if (kitLock && !isStaff()) { lockedMsg = `Lesson ${kitLock.n} is locked. ${lockWhy(kitS, kitLock, 'Lesson', true)} it.`; return location.replace(kitJr ? '#/jr/1' : `#/rc/${rcBook}`); }
   if (!kitJr && !kitRc && !lvl && (kind || page?.[1] === 'kit')) return location.replace(kind === 'build' ? `#/l3/build/${id}` : '#/levels'); // Robo Coders lives in the books (old Classic / kit box links)
   stopSim();
   assembly?.stop(); assembly = null; whys = []; guideReset(); dropAway(); // a new page starts its guided build from the Start card
@@ -281,22 +296,23 @@ async function route() {
   document.body.classList.toggle('kit-rc', kitRc);
   $('.brand h1').innerHTML = kitRc ? `ESP32 <span>Board${rcBook > 1 ? ` · Level ${rcBook}` : ''}</span>` : kitJr ? 'Jr. Explorer <span>Kit</span>' : lvl ? `Tech Explorers <span>Level ${lvl}</span>` : 'Robo Coders <span>Kit box</span>';
   document.body.classList.toggle('no-build', !(kitJr || kitRc || lvl)); // Build is its own section in every kit and book
-  $('.mark').href = kitJr ? '#/jr' : kitRc ? '#/rc' : lvl ? `#/level/${lvl}` : '#/kit';
+  $('.mark').href = kitJr ? '#/jr/1' : kitRc ? `#/rc/${rcBook}` : lvl ? `#/level/${lvl}` : '#/kit';
   const scratch = location.hash.match(/^#\/scratch(?:\/([\w-]+))?$/); // Scratch Coding: its own module, no kit
   const aiml = location.hash.match(/^#\/aiml(?:\/([\w-]+))?$/); // the AI & ML book: its lessons and chapters
   if (atHome) {
-    await (dash ? showDash(dash) : scratch ? showScratch(scratch[1]) : aiml ? showAiBook(aiml[1]) : teQuiz ? showTeQuiz(+teQuiz[1], teQuiz[2]) : page?.[1] === 'robotics' ? showHome() : page?.[1] === 'coding' ? showCoding() : page?.[1] === 'jr' ? showJr() : page?.[1] === 'rc' ? showRcBooks() : page?.[1] === 'ai' ? showAi() : page ? showBook(+page[2] || 0) : showSubjects());
+    await (dash ? showDash(dash) : scratch ? showScratch(scratch[1]) : aiml ? showAiBook(aiml[1]) : page?.[3] ? showKitBook(page[3], +page[4]) : page?.[1] === 'robotics' ? showHome() : page?.[1] === 'coding' ? showCoding() : page?.[1] === 'jr' ? showJr() : page?.[1] === 'rc' ? showRcBooks() : page?.[1] === 'ai' ? showAi() : page ? showBook(+page[2] || 0) : showSubjects());
     decorate($('#home'));
     if (lockedMsg) { notice($('#home'), lockedMsg); lockedMsg = ''; }
     return;
   }
-  if (guide) { buildFor = location.hash.match(/\/build\/[\w-]+\/((?:l3|rc\d?)-[\w-]+)/)?.[1] || null; if (!buildFor) return location.replace(`#/l3/build/${id}/l3-chassis`); return routeBuild(id); } // old links: the book's Chassis assembly
+  if (guide) { buildFor = location.hash.match(/\/build\/[\w-]+\/((?:l3|rc\d?|jr)-[\w-]+)/)?.[1] || null; if (!buildFor) return location.replace(`#/l3/build/${id}/l3-chassis`); return routeBuild(id); } // old links: the book's Chassis assembly
   if (mode === 'build') leaveBuild();
-  if (kind === 'part' && (partOrder().includes(id) || (lvl && byId(id) && id !== 'jr_board'))) { mode = 'parts'; item = { ...byId(id), part: true, jr: kitJr && id === 'jr_board', rc: kitRc && id === 'rc_board' }; if (lvl) markSeen(id); } // a book can open any kit part (from Explore your kit)
+  if (kind === 'part' && (partOrder().includes(id) || (lvl && byId(id) && id !== 'jr_board'))) { mode = 'parts'; item = { ...byId(id), part: true, jr: kitJr && id === 'jr_board', rc: kitRc && id === 'rc_board' }; if (lvl || kitJr || kitRc) markSeen(id); } // a book can open any kit part (from Explore your kit)
   else if (kitJr) {
     mode = 'lessons';
     const list = lessonList(), key = jrBuild ? 'jrBuild' : 'jrLast';
     item = list.find((l) => l.id === id) || list.find((l) => l.id === store.get(key)) || list[0];
+    if (item.chassisBuild) return location.replace('#/jr/build/parts/jr-chassis');
     store.set(key, item.id);
     if (location.hash !== `#/jr/${kindWord()}/${item.id}`) history.replaceState(null, '', `#/jr/${kindWord()}/${item.id}`);
     prog = structuredClone(item.blocks);
@@ -306,7 +322,7 @@ async function route() {
     if (!list.length) return location.replace(lvl ? `#/level/${lvl}` : '#/kit');
     const key = listBuild ? `build${pfx()}${kitRc && rcBook > 1 ? rcBook : ''}` : lastKey();
     item = list.find((l) => l.id === id) || list.find((l) => l.id === store.get(key)) || list[0];
-    if (item.chassisBuild) return location.replace('#/l3/build/parts/l3-chassis');
+    if (item.chassisBuild) return location.replace(`#/${kitRc ? 'rc' : 'l3'}/build/parts/${item.id}`);
     store.set(key, item.id);
     if (location.hash !== `#/${pfx()}${kindWord()}/${item.id}`) history.replaceState(null, '', `#/${pfx()}${kindWord()}/${item.id}`);
     prog = structuredClone(edits[item.id] || item.blocks);
@@ -349,9 +365,9 @@ async function route() {
       { root: kit.base, anchor: 'anchor_rc_board_motor_r', title: 'Right Motor', body: 'OUT3 · OUT4' },
     ]);
   } else if (item.part) {
-    const url = modelUrl(item.id);
+    const url = modelUrl(item.id === 'battery' ? 'battery_lead' : item.id); // the pack comes with its 2-pin lead
     if (!url) return stage.setCallouts([]);
-    const root = await stage.load(item.id === 'base' ? await shotModel('base') : url, item.id === 'chassis' ? (r) => stage.mountWheels(r, modelUrl('wheel'), modelUrl('tt_motor')) : null);
+    const root = await stage.load(item.id === 'base' ? await shotModel('base') : url, item.id.startsWith('chassis') ? (r) => stage.mountWheels(r, modelUrl('wheel'), modelUrl('tt_motor')) : null);
     if (current !== item) return;
     kitInfo = { esp: root, modules: [] };
     stage.setCallouts(partCallouts(item));
@@ -413,7 +429,7 @@ async function route() {
     if (item.phase === 'circuit') deskFront(kit, true);
     if (item.phase === 'drive') setupArena(kit); // the car is built: into the arena, program running
     buzzButton();
-    if (listBuild) assembly.seek(0); else { assembly.skip(); startSim(true); } // a lesson opens wired and running; wiring is in Build
+    if (listBuild) assembly.seek(0); else { assembly.skip(); startSim(true, true); } // a lesson opens wired and running; wiring is in Build
     if (item.phase !== 'drive') rcCallouts(!listBuild); // the Build asks the student to find the LED's long leg first
     lamps().forEach((L) => lampUpdate(L));
     if (irRig) handUpdate();
@@ -503,9 +519,9 @@ async function showHome() {
   scrollTo(0, 0);
   buildMod ||= await import('./build.js');
   const checks = Object.values(buildChecks).reduce((n, a) => n + a.length, 0);
-  const p = { lessons: allLessons(), done, checks, buildChecks: buildMod.STEPS.reduce((n, s) => n + s.checks.length, 0),
+  const p = { lessons: allLessons(), done, built, checks, buildChecks: buildMod.STEPS.reduce((n, s) => n + s.checks.length, 0),
     jrLast: store.get('jrLast'), parts: manifest.filter((m) => !NOT_KIT.includes(m.id)).length,
-    scratchDone: [...scratchIds, ...aiIds].filter((x) => done.has(x)).length }; // the XP badge: Scratch and AI lessons count too
+    xpChecks: xpChecks(), scratchDone: [...scratchIds, ...aiIds].filter((x) => done.has(x)).length }; // the XP badge: Scratch and AI lessons count too
   const shots = renderLauncher($('#home'), { key: 'kits', heading: 'Choose your kit', items: kitItems(p), hud: p, back: '#/', backLabel: 'All subjects' }); // console-style kit picker (#/robotics)
   fillShots(shots);
 }
@@ -516,7 +532,7 @@ function showSubjects() { // #/ after sign-in: Block coding, Robotics or AI & ML
   const projects = allLessons();
   fillShots(renderSubjects($('#home'), { scratchDone: scratchIds.filter((x) => done.has(x)).length, scratchTotal: scratchIds.length,
     projectsDone: projects.filter((l) => done.has(l.id)).length, projectsTotal: projects.length,
-    lessons: projects, done, jrLast: store.get('jrLast'), checks: Object.values(buildChecks).reduce((n, a) => n + a.length, 0) }));
+    lessons: projects, done, built, jrLast: store.get('jrLast'), checks: xpChecks() }));
 }
 function showCoding() { // #/coding: the Block coding books (Level 1 = the Scratch lessons)
   if (mode === 'build') leaveBuild();
@@ -528,14 +544,26 @@ function showJr() { // #/jr: the Jr. Explorer books (Level 1 = the Jr. lessons)
   if (mode === 'build') leaveBuild();
   mode = 'home';
   scrollTo(0, 0);
-  fillShots(renderLauncher($('#home'), { key: 'jrbooks', heading: 'Choose your book', items: jrItems({ done, jrLast: store.get('jrLast') }), back: '#/robotics', backLabel: 'All kits' }));
+  fillShots(renderLauncher($('#home'), { key: 'jrbooks', heading: 'Choose your book', items: jrItems({ done, built, jrLast: store.get('jrLast') }), back: '#/robotics', backLabel: 'All kits' }));
 }
 function showRcBooks() { // #/rc: the ESP32 Board kit books (Level 1 = the board and its Build projects)
   if (mode === 'build') leaveBuild();
   mode = 'home';
   scrollTo(0, 0);
-  fillShots(renderLauncher($('#home'), { key: 'rcbooks', heading: 'Choose your book', items: rcItems({ done, rcLast: store.get('lastrc'), rcLast2: store.get('lastrc2') }), back: '#/robotics', backLabel: 'All kits' }));
+  fillShots(renderLauncher($('#home'), { key: 'rcbooks', heading: 'Choose your book', items: rcItems({ done, built, rcLast: store.get('lastrc'), rcLast2: store.get('lastrc2') }), back: '#/robotics', backLabel: 'All kits' }));
 }
+function showKitBook(kit, n) { // #/jr/1, #/rc/1, #/rc/2: one book's lessons page
+  const L = kit === 'jr' ? (n === 1 ? JR_LESSONS : []) : RC_LESSONS.filter((l) => (l.book || 1) === n);
+  if (!L.length) return location.replace(`#/${kit}`);
+  if (mode === 'build') leaveBuild();
+  mode = 'home';
+  scrollTo(0, 0);
+  fillShots(renderKitHub($('#home'), kit, n, { states: kitStates(kit, L), staff: isStaff() }));
+}
+/** a Jr. Explorer / ESP32 book's lessons, in order: Explore your kit first, then each opens once the one before it is finished (no quiz) */
+const kitStates = (kit, L0) => { const L = [kit === 'jr' ? JR_KIT : RC_KITS[(L0[0].book || 1) - 1], ...L0]; return lessonStates(L.map((l) => ({ id: l.id, title: l.cardTitle, href: `#/${kit}/lesson/${l.id}`, thumb: lessonThumb(l), builds: buildsFor(l, kit), kitbox: l.kitbox,
+  uses: l.kitbox ? ['every part in the kit box'] : [...new Set(l.kit.map((m) => m.name || byId(m.id)?.name || pretty(m.id)))] })), done,
+  Object.fromEntries(L.map((l) => [l.id, l.car ? [PHASES.filter(([k]) => phasesDone(l.id).has(k)).length, PHASES.length] : [0, 1]]))); }; // a car lesson: Circuit, Chassis, Drive
 function showAi() { // #/ai: the AI & ML books (Level 1 is the AI lessons we have)
   if (mode === 'build') leaveBuild();
   mode = 'home';
@@ -564,7 +592,11 @@ function showScratch(id) { // #/scratch (the book's lessons index) or #/scratch/
 // --- kit box (#/kit): every part of the box in one 3D scene, a row per group; click one to open it -----------------
 const kitLabel = (p) => (kitInsideOn && /^(bottom|top) deck$/i.test(p.label) ? 'Bottom + top deck (2 stacked)' : p.label); // in the box the decks share one pocket
 let kitOpened = false, kitInsideOn = false, kitPick = null; // kitPick: the kit part last clicked (double-click opens it)
+let kitScene = null; const kitScenes = new Map(); // the scene of the open Explore your kit: Robo Coders (build.js) or a Jr. / ESP32 box (kitbox.js)
+const KIT_LOOK = { jr: { rim: 0x2fa7e0, card: { bg: '#0f4c81', band: '#2fa7e0', title: 'JR. EXPLORER', sub: 'No-code electronics kit', foot: 'Jr. Explorer · Level 1' } },
+  rc: { rim: 0xf08a24, card: { bg: '#1d3b2f', band: '#f08a24', title: 'ESP32 BOARD KIT', sub: 'ESP32 robotics kit', foot: 'ESP32 Board kit · Levels 1–2' } } };
 async function showKitScene(current) { // the workbench, unpacked from the kit box (build.js unbox)
+  if (kitJr || kitRc) return showKitBoxOf(current, kitJr ? 'jr' : 'rc');
   buildMod ||= await import('./build.js');
   build = await getBuild(null);
   if (current !== item) return;
@@ -574,7 +606,21 @@ async function showKitScene(current) { // the workbench, unpacked from the kit b
   build.unbox(!kitOpened && !matchMedia('(prefers-reduced-motion: reduce)').matches);
   kitOpened = true; // "Open the box again" replays
   build.kitFilter(null);
+  kitScene = build;
   if (import.meta.env.DEV) { window.__build = build; window.__stage = stage; } // dev-only: browser checks freeze the unboxing
+}
+async function showKitBoxOf(current, kit) { // a Jr. / ESP32 kit: its Components parts on a parts mat, out of the kit's own box
+  const { createKitBox } = await import('./kitbox.js');
+  if (!kitScenes.has(kit)) kitScenes.set(kit, createKitBox({ stage, getModel: async (u) => ((u = await u).isObject3D ? u : mod.getModel(u)), url: (id) => (id === 'rc_board' ? shotModel(id) : modelUrl(id === 'battery' ? 'battery_lead' : id)), name: (id) => KIT_SHORT[id] || byId(id)?.name || pretty(id), look: KIT_LOOK[kit], qty: kit === 'jr' ? JR_BOX : RC_BOX, // the ESP32 board comes with its ESP32 seated; each chassis is packed as decks, brackets and a hardware tray (RC_BOX / JR_BOX)
+    groups: (kit === 'jr' ? JR_PART_GROUPS : RC_PART_GROUPS).map(([g, ids]) => [g, ids.filter((id) => manifest.some((m) => m.id === id))]) }));
+  const box = await kitScenes.get(kit);
+  if (current !== item) return;
+  kitInfo = { esp: null, modules: [] };
+  setupEsp(null); setupBase(null); setupTb(null); setupSensor(null);
+  kitInsideOn = false; kitScene = box;
+  box.unbox(!(kitOpened && box.opened) && !matchMedia('(prefers-reduced-motion: reduce)').matches); // each kit's box opens once (Open the box again replays)
+  kitOpened = box.opened = true;
+  if (import.meta.env.DEV) { window.__kitbox = box; window.__stage = stage; }
 }
 function showDash([, kind, path = '']) { // #/admin… for YugMinds admins, #/teach for teachers and school admins
   if (mode === 'build') leaveBuild();
@@ -586,16 +632,8 @@ async function showBook(n) { // n = 0: the shelf of books, else one book's page
   if (mode === 'build') leaveBuild();
   mode = 'home';
   scrollTo(0, 0);
-  const p = { done, name: (id) => byId(id)?.name || pretty(id), parts: partsSeen, firstNew, states: n && teStates(n), staff: isStaff() };
+  const p = { done, built, name: (id) => byId(id)?.name || pretty(id), parts: partsSeen, firstNew, states: n && teStates(n), staff: isStaff() };
   fillShots(n ? renderBookHub($('#home'), n, p) : renderLauncher($('#home'), { key: 'books', heading: 'Choose your book', items: bookItems(p), back: '#/robotics', backLabel: 'All kits' }));
-}
-function showTeQuiz(n, id) { // #/lN/quiz/<lesson>: the quiz after a book lesson's Learn part; passing it unlocks the next lesson
-  if (mode === 'build') leaveBuild();
-  mode = 'home';
-  scrollTo(0, 0);
-  const L = teStates(n), i = L.findIndex((x) => x.id === id), x = L[i], nx = L[i + 1];
-  renderLessonQuiz($('#home'), { head: head(`<a class="pill ghost" href="#/level/${n}">All lessons</a>`), kicker: `Level ${n} · Lesson ${x.n} quiz`, title: x.title, quiz: TE_QUIZ[id],
-    passed: done.has(id), finish: () => { if (!done.has(id)) toggleDone(id); }, index: `#/level/${n}`, next: nx && { href: `#/l${n}/lesson/${nx.id}`, title: nx.title } });
 }
 // The base board is only ever shown finished, with the ESP32 and TB6612 seated (model 'base' or 'base+').
 const shotModel = (m) => (m === 'base+' || m === 'base' ? mod.assembled(modelUrl('base'), [[modelUrl('esp32'), 'anchor_base_esp32_socket'], [modelUrl('tb6612'), 'anchor_base_tb6612_socket']])
@@ -605,6 +643,9 @@ async function fillShots(shots) { // s.size = [w, h, fit] for big renders (launc
 }
 
 // --- build guide tab -------------------------------------------------------------------------------
+const chassisSeen = new Set(); // the chassis steps shown since the guide was opened
+/** the chassis build this guide is: Level 3's Chassis assembly, an ESP32 car project's Chassis step, or null (the full robot guide) */
+const chassisId = () => (/^(l3|jr|rc)-chassis$/.test(buildFor) ? buildFor : kitRc && buildFor ? `${buildFor}-chassis` : null);
 async function routeBuild(id) {
   if (!buildMod) buildMod = await import('./build.js');
   const project = buildMod.PROJECTS[buildFor] || null, STEPS = buildMod.stepsFor(project), idx = Math.max(0, STEPS.findIndex((s) => s.id === id));
@@ -614,7 +655,7 @@ async function routeBuild(id) {
   clearTimeout(autoT); autoT = 0;
   mode = 'build';
   item = { build: true, id: STEPS[idx].id };
-  document.querySelectorAll('[data-nav]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.nav === (buildFor && buildFor !== 'l3-chassis' ? 'lessons' : 'build'))));
+  document.querySelectorAll('[data-nav]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.nav === (buildFor && !/^(l3|jr|rc)-chassis$/.test(buildFor) ? 'lessons' : 'build'))));
   ['#build-panel', '#build-head', '#build-tools'].forEach((s) => { $(s).hidden = false; });
   $('.info').hidden = true; $('#code-card').hidden = true; $('#schematic').hidden = true;
   const b = await getBuild(project);
@@ -623,7 +664,7 @@ async function routeBuild(id) {
   build.st.onUpdate = buildTick;
   build.manual(store.get('buildMode', 'self') === 'self');
   if (import.meta.env.DEV) window.__build = build; // dev-only: lets the browser checks pause the timeline at exact moments
-  if (entering || switched) { build.st.step = idx; build.show(); } else build.setStep(idx);
+  if (entering || switched) { build.st.step = idx; build.show(); chassisSeen.clear(); } else build.setStep(idx);
   wasPlaying = build.st.playing; // a new step starts playing: its end will move on
   buildDetail = null; build.select(null); renderBuild(); renderStrip(); renderPhases();
 }
@@ -651,6 +692,7 @@ function renderDetail(p) {
 function closeDetail() { buildDetail = null; build.select(null); stage.focus(null); renderBuild(); }
 function renderBuild() {
   const STEPS = build.steps, i = build.st.step, s = STEPS[i], ticks = checksOf(s);
+  if (chassisId()) { chassisSeen.add(i); if (STEPS.every((x, k) => chassisSeen.has(k) || checksOf(x).length === x.checks.length)) recordBuild(chassisId(), false); } // every step gone through (or already ticked): built, with help unless Build it yourself finished it
   $('#build-head span').textContent = `Step ${i + 1} · ${s.title}`;
   if (buildDetail) return renderDetail(buildDetail);
   const need = (s.need || []).map(([n, label, part]) => `<li data-part="${part || ''}"><i class="qty">${n}×</i>${esc(label)}</li>`).join('');
@@ -671,7 +713,7 @@ function renderBuild() {
       ? `<li data-sub="${k}"><input type="checkbox" data-k="${k}"${ticks.includes(k) ? ' checked' : ''} aria-label="Done"><button class="sub" title="Play this part of the step"><i class="n">${k + 1}</i><span>${esc(c)}</span><svg class="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button></li>`
       : `<li${s.bom?.[k] ? ` data-bom="${k}"` : ''}><label><input type="checkbox" data-k="${k}"${ticks.includes(k) ? ' checked' : ''}><span>${esc(c)}</span>${s.bom?.[k] ? EYE : ''}</label></li>`).join('')}</ol></div>
     <footer class="bp-foot"><button data-step="-1"${i === 0 ? ' disabled' : ''}>← Back</button><small>← → steps · Space play · E explode</small>${buildFor === 'l3-chassis' && i === STEPS.length - 1 ? `<button class="next" data-finish>Next lesson: ${esc(lessonsOf()[1]?.cardTitle || 'the book')} →</button>`
-      : buildFor && i === STEPS.length - 1 ? '<button class="next" data-ph="drive">Next: drive it in the arena →</button>'
+      : buildFor && !/^(jr|rc)-chassis$/.test(buildFor) && i === STEPS.length - 1 ? '<button class="next" data-ph="drive">Next: drive it in the arena →</button>'
       : `<button class="next" data-step="1"${i === STEPS.length - 1 ? ' disabled' : ''}>${i < STEPS.length - 1 ? `Next: ${esc(STEPS[i + 1].label)} →` : 'Done'}</button>`}</footer>`;
   const bp = $('#build-panel');
   bp.querySelectorAll('[data-hand]').forEach((b) => b.addEventListener('click', () => { const on = b.dataset.hand === '1'; store.set('buildMode', on ? 'self' : 'watch'); build.manual(on); renderBuild(); }));
@@ -763,6 +805,7 @@ function handTick() {
   if (h.on && h.t0 && build.st.step === last && w && h.k >= w.length) {
     const b = bestTime(store, key, sec);
     h.t0 = 0;
+    if (chassisId()) recordBuild(chassisId(), true);
     stage.showTip(`<b>Built in ${clock(sec)}</b><small>${b === sec ? 'a new best time!' : `your best is ${clock(b)}`}</small>`);
     sfx.ok();
   }
@@ -785,7 +828,7 @@ function buildTick(st, drv) {
 
 function partCallouts(m) {
   const only = SENSORS[m.id]?.callouts;
-  return m.anchors.filter((a) => !(a in (m.pins || {})) && (!only || only.includes(a.replace(`anchor_${m.id}_`, ''))) && !/_(bolt|nut|bracket|motor_mount)_|^anchor_servo_lead_/.test(a)).map((a) => { // hardware is labelled in the build guide
+  return m.anchors.filter((a) => !(a in (m.pins || {})) && (!only || only.includes(a.replace(`anchor_${m.id}_`, ''))) && !/_(bolt|nut|bracket|motor_mount|caster_screw|caster_nut|board_hole)_|^anchor_servo_lead_|^anchor_chassis_2wd_battery$/.test(a)).map((a) => { // hardware is labelled in the build guide
     const key = a.replace(`anchor_${m.id}_`, '');
     const named = m.id === 'base' ? (BASE_PART[key] || PORT_DOC[key])?.[0] : m.id === 'esp32' ? PART_INFO[key]?.[0] : SENSORS[m.id] ? SENSORS[m.id].part[sensorKey(m.id, `${m.id}_${key}`)]?.[0] : null;
     return { anchor: a, title: named || PART_LABELS[key] || pretty(key), body: '' };
@@ -802,8 +845,8 @@ function onPart(name) {
   if (leg) return pickLeg(leg[1]); // "Meet the LED": the student clicked a leg
   if (wireClick(name)) return;
   if (item?.kitbox) { // click: the part's name where you clicked; double-click opens its page
-    const p = build?.infoFor(name); kitPick = p?.part || null;
-    stage.showTip(p ? `<b>${esc(kitLabel(p))}</b><small>${p.part ? `${BADGE[partLevel(p.part)]} · double-click to open` : 'in the kit'}</small>` : '');
+    const p = kitScene?.infoFor(name); kitPick = p?.part || null;
+    stage.showTip(p ? `<b>${esc(kitLabel(p))}</b><small>${p.part ? `${p.group || BADGE[partLevel(p.part)]} · double-click to open` : 'in the kit'}</small>` : '');
     return;
   }
   if (mode === 'build') {
@@ -841,7 +884,7 @@ function setupEsp(node) {
 const powerLed = () => espNode && stage.glow(espNode, 'esp32_led_power', powered(), 0xff3020, 'anchor_esp32_led_power', 6);
 function toggleSchem(on) {
   showSchem = on;
-  store.set('schematic', on);
+  store.set(SCHEM_KEY, on);
   const esp = item.part ? item.id === 'esp32' : item.model === 'esp32' && !(item.kit?.length || item.chassis);
   const base = item.part ? item.id === 'base' : !item.rcLesson && !!(item.kit?.length || item.chassis);
   const drawn = item.rcLesson ? RC_SCHEMATIC : item.part && (item.id === 'rc_board' ? RC_SCHEMATIC : PART_SCHEMATICS[item.id]), gas = item.part && SCHEM_IMG.has(item.id); // drawn in code / image in public/schematics
@@ -1354,19 +1397,31 @@ let lastLesson = null, phaseNav = null; // the lesson shown last, and a step cha
 let arena = null, buildFor = null; // buildFor: the car lesson whose chassis the build guide is assembling
 const phasesDone = (id) => new Set(store.get(`phasesDone:${id}`, [])); // circuit / chassis / drive finished with Next
 function markPhase(id, ph) { const s = phasesDone(id); s.add(ph); store.set(`phasesDone:${id}`, [...s]); }
-// Tech Explorers books: lessons open one by one, each is Learn (the workspace: a car lesson's Circuit, Chassis and Drive) then its quiz
+// Tech Explorers books: lessons open one by one, each is Learn (the workspace: a car lesson's Circuit, Chassis and Drive) and its build
 const teLearnOf = (l) => { const f = phasesDone(l.id); return l.chassis ? [PHASES.filter(([k]) => f.has(k)).length, PHASES.length] : [+f.has('learn'), 1]; };
-const teStates = (n) => { const L = levelLessons(n); // Learn done, quiz to go: the lesson's link opens its quiz
-  return lessonStates(L.map((l) => ({ id: l.id, title: l.cardTitle, href: `#/l${n}/lesson/${l.id}` })), done, Object.fromEntries(L.map((l) => [l.id, teLearnOf(l)])))
-    .map((x) => (x.quiz === 'open' ? { ...x, href: `#/l${n}/quiz/${x.id}` } : x));
+const teStates = (n) => { const L = levelLessons(n);
+  return lessonStates(L.map((l) => ({ id: l.id, title: l.cardTitle, href: `#/l${n}/lesson/${l.id}`, builds: buildsFor(l, `l${n}`) })), done, Object.fromEntries(L.map((l) => [l.id, teLearnOf(l)])));
 };
-/** a lesson's Learn part is finished (program run, wiring guide done): a book lesson still has its quiz to pass, anything else is done */
-function learnt(id) {
-  if (!TE_QUIZ[id]) { if (!done.has(id)) toggleDone(id); return; }
-  if (!allLessons().find((l) => l.id === id)?.chassis) markPhase(id, 'learn'); // a car lesson's Learn is its three phases
+/** the builds a lesson needs, with how each was finished (self | help | null): a car's chassis (Level 3: the book's Chassis assembly; ESP32: the project's Chassis step), then the lesson's own wiring build */
+const buildsFor = (l, pre) => {
+  const got = (b) => (builtSelf.has(b) ? 'self' : built.has(b) ? 'help' : null), b = buildOf(l);
+  const c = pre === 'l3' && l.chassis ? ['l3-chassis', '#/l3/build/parts/l3-chassis'] : chassisOf(l) ? [chassisOf(l), `#/${pre}/build/parts/${l.id}`] : null; // the book's Chassis assembly, or an ESP32 car project's own Chassis step
+  return [...(c ? [{ href: c[1], name: 'Chassis', got: got(c[0]) }] : []), ...(b ? [{ href: `#/${pre}/build/${b}`, got: got(b) }] : [])];
+};
+/** a build's wiring guide reached its end: saved on the account, and it may unlock the next lesson */
+function recordBuild(id, self) {
+  const before = player(), add = { addBuilds: built.has(id) ? [] : [id], addSelfBuilds: self && !builtSelf.has(id) ? [id] : [] };
+  if (!add.addBuilds.length && !add.addSelfBuilds.length) return;
+  built.add(id); if (self) builtSelf.add(id);
+  store.set('built', [...built]); store.set('builtSelf', [...builtSelf]); push(add);
+  progress(); reward(before, player(), self ? 'Built it yourself' : 'Build complete', self ? 'building it yourself' : 'finishing this build');
 }
-const goNext = (nx, id) => `<button type="button" class="go" data-go="lesson"><span>${TE_QUIZ[id] && !done.has(id) ? '<small>When you\'re done</small><b>Next: Quiz</b>' // a book lesson: its quiz unlocks the next one
-  : `<small>${nx ? 'Next lesson' : 'All done'}</small><b>${nx ? esc(nx.cardTitle) : 'Back to the book'}</b>`}</span><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`;
+/** a lesson's Learn part is finished (program run, wiring guide done) */
+function learnt(id) {
+  if (listBuild) return; // a Build card is finished by its wiring guide (recordBuild), not by running
+  if (!done.has(id)) toggleDone(id);
+}
+const goNext = (nx, id) => `<button type="button" class="go" data-go="lesson"><span><small>${nx ? 'Next lesson' : 'All done'}</small><b>${nx ? esc(nx.cardTitle) : 'Back to the book'}</b></span><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`;
 /** the bar on top of the stage in a book: a car lesson's Circuit → Chassis → Drive with Next, or "Lesson n of N" with Next lesson */
 function renderPhases() {
   const nav = $('#phases'), id = mode === 'build' ? buildFor : mode === 'lessons' && item && !item.part ? item.id : item?.kitbox && item.id;
@@ -1388,10 +1443,9 @@ function flowNext(to) {
   if (to === 'chassis') { markPhase(id, 'circuit'); return goPhase(id, 'chassis'); }
   if (to === 'drive') { markPhase(id, 'chassis'); return goPhase(id, 'drive'); }
   if (L[li]?.chassis || L[li]?.car) markPhase(id, 'drive');
-  if (TE_QUIZ[id] && !done.has(id)) { markPhase(id, 'learn'); location.hash = `#/l${lvl}/quiz/${id}`; return; } // Learn done: on to its quiz
   if (!done.has(id)) toggleDone(id);
   const nx = L[li + 1];
-  location.hash = nx ? `#/${pfx()}${id === 'l3-chassis' ? 'lesson' : kindWord()}/${nx.id}` : kitRc ? '#/rc' : `#/level/${lvl}`;
+  location.hash = nx ? `#/${pfx()}${id === 'l3-chassis' ? 'lesson' : kindWord()}/${nx.id}` : kitJr ? '#/jr/1' : kitRc ? `#/rc/${rcBook}` : `#/level/${lvl}`;
 }
 async function goPhase(id, ph) {
   if (ph === 'chassis') { // jump past the car steps already ticked (in Chassis assembly or another project)
@@ -2240,7 +2294,7 @@ function rcPlug(i, { role, col }) {
   return true;
 }
 // --- Lessons ↔ Build: a lesson shows its circuit and sends you to Build; Build has its own panel ---
-const plugLine = (m) => (item.jr ? `${m.id === 'battery' ? moduleName(m) : jrName(m)} into ${JR_PORT[m.port]}` : `${moduleName(m)} into ${portName(m.port)}, ${cablePins(m) ? `${cablePins(m)}-pin cable` : 'its own lead'}`);
+const plugLine = (m) => (item.jr ? `${m.id === 'battery' ? moduleName(m) : jrName(m)} into ${JR_PORT[m.port]}` : `${moduleName(m)} into ${portName(m.port)}, ${m.id === 'battery' ? 'its own 2-pin lead' : cablePins(m) ? `${cablePins(m)}-pin cable` : 'its own lead'}`);
 /** Overview of a lesson with parts: what plugs in where, and the way to wire it by hand */
 function circuitBox() {
   if (item.part || listBuild || !(item.kit?.length || item.chassis)) return '';
@@ -2254,7 +2308,7 @@ function circuitBox() {
 // glowing target → finished, with your time and best time ---
 const guided = () => listBuild && !!item && !item.part && (lvl > 0 || kitJr || !!item.rcLesson);
 let guide = {}, guideClock = 0;
-function guideReset() { clearInterval(guideClock); ask(null); guide = { on: false, cableFor: -1, t0: 0, done: false, helped: false, sec: 0, best: 0 }; }
+function guideReset() { clearInterval(guideClock); ask(null); guide = { on: false, cableFor: -1, t0: 0, done: false, helped: false, skipped: false, sec: 0, best: 0 }; }
 const COUNT = ['no', 'one', 'two', 'three'];
 /** what a part's cable wires carry: 2 = power; otherwise GND (+ VCC when a pin is left) and the port's signals (Jr. ports: one) */
 const wiresOf = (m) => { const n = cablePins(m) || 3, s = PORTS[m.port] ? Object.keys(PORTS[m.port].pins).length : n - 2; return n === 2 ? '+ and −' : `GND${s < n - 1 ? ', VCC' : ''} and ${COUNT[s]} signal${s === 1 ? '' : 's'}`; };
@@ -2425,6 +2479,7 @@ function guideStep(i) {
   clearInterval(guideClock);
   ask(null); guide.done = true; guide.sec = Math.round((performance.now() - guide.t0) / 1000);
   guide.best = guide.helped ? 0 : bestTime(store, item.id, guide.sec);
+  if (!guide.skipped) recordBuild(item.id, !guide.helped); // Skip to working is not building it
   learnt(item.id);
   sfx.ok(); renderTab();
 }
@@ -2441,7 +2496,7 @@ function fillWhys() { if (item.rcLesson) rcWires.forEach((w, i) => { whys[i] ||=
 /** the asm bar: self = wire it yourself (start over, manual), auto = wire it for me (from here, or replay when done), skip */
 function wireMode(a) {
   if (a !== 'self') { guide.helped = true; if (guide.legs === 'ask') { guide.legs = 'done'; dropAway(); ask(null); } } // wired for them: the LED question goes too
-  if (a === 'skip') { assembly.skip(); fillWhys(); startSim(); }
+  if (a === 'skip') { guide.skipped = true; assembly.skip(); fillWhys(); startSim(); }
   else if (a === 'self') { store.set('wireMode', 'self'); whys = []; if (item.rcLesson) { assembly = rcAssembly(rcWires); assembly.seek(0); } else startAssembly(wireKit); }
   else { store.set('wireMode', 'auto'); fillWhys(); assembly.st.manual = false; targetGlow(false); assembly.done() ? assembly.seek(0) : assembly.auto(); }
   stage.showTip('');
@@ -2507,7 +2562,21 @@ function resetBoard() {
 function renderTab() {
   document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   const el = $('#tab-body');
-  const info = item.part ? PARTS[item.id] || {} : item;
+  const info = item.part ? { ...PARTS[item.id], ...(kitJr && JR_INFO[item.id]) } : item;
+  if (item.kitbox && (kitJr || kitRc)) { // Jr. / ESP32: the kit's own box, parts by Components group
+    const G = (kitJr ? JR_PART_GROUPS : RC_PART_GROUPS).map(([g, ids]) => [g, ids.filter((id) => manifest.some((m) => m.id === id))]).filter(([, ids]) => ids.length);
+    const all = G.flatMap(([, ids]) => ids), got = all.filter((id) => seen.has(id)).length, first = lessonsOf()[1], kitName = kitJr ? 'Jr. Explorer' : 'ESP32 Board';
+    const q = (id) => (kitJr ? JR_BOX : RC_BOX)[id] || 1, n = (id) => (q(id).some?.((c) => c.model) ? 1 : q(id).reduce?.((k, c) => k + (c.label ? 1 : c.set || 1), 0) || q(id)), many = all.reduce((k, id) => k + n(id), 0); // how many of each part the box holds (a labelled set is one pack)
+    const nm = (id) => (q(id).length === 1 && q(id)[0].label) || byId(id)?.name || pretty(id);
+    el.innerHTML = `<h2>Chapter 1 · Explore your kit</h2><p>Before the lessons, meet every part in your ${kitName} kit box: ${many > all.length ? `${many} pieces, ${all.length} kinds of part` : `all ${all.length} of them`}, sorted on the parts mat like the Components list. Click a part to see its name; double-click it to open its page. Look inside the box shows every part in its pocket from above.</p>` +
+      `<ul class="feat">${G.map(([g, ids]) => `<li>${esc(g)}: ${ids.map((id) => esc(nm(id)) + (n(id) > 1 ? ` ×${n(id)}` : '')).join(', ')}</li>`).join('')}</ul>` +
+      `<p class="obs"><b>Parts explored · ${got} of ${all.length}</b>Open each part's page to tick it. Open them all, or press Done exploring, to finish this chapter.</p>` +
+      `<div class="chips"><a href="#/${pfx()}lesson/${first.id}" data-kitdone>Done exploring: start the lessons</a><a href="#" data-kitinside>${kitInsideOn ? 'Unpack onto the parts mat' : 'Look inside the box'}</a><a href="#" data-kitreplay>Open the box again</a></div>`;
+    el.querySelector('[data-kitreplay]').addEventListener('click', (e) => { e.preventDefault(); kitOpened = false; kitInsideOn = false; route(); });
+    el.querySelector('[data-kitinside]').addEventListener('click', (e) => { e.preventDefault(); kitInsideOn = !kitInsideOn; kitScene?.kitInside(kitInsideOn); renderTab(); });
+    el.querySelector('[data-kitdone]').addEventListener('click', () => { if (!done.has(item.id)) toggleDone(item.id); });
+    return;
+  }
   if (item.kitbox) { // same panel on every tab
     const n = (lv) => allParts().filter((id) => partLevel(id) === lv).length;
     const first = lessonList()[1]; // the next lesson in the book (Chassis assembly in Level 3)
@@ -2515,7 +2584,7 @@ function renderTab() {
       `<ul class="feat"><li>Every book: ${n(0)} parts (brain, cables, battery)</li><li>Level 1: ${n(1)} · Level 2: ${n(2)} · Level 3: ${n(3)}</li><li>Extra: ${n(-1)} parts, in the box but in no book yet</li></ul>` +
       `<div class="chips"><a href="#/l${lvl}/lesson/${first.id}" data-kitdone>Done exploring: start the lessons</a><a href="#" data-kitinside>${kitInsideOn ? 'Unpack onto the workbench' : 'Look inside the box'}</a><a href="#" data-kitreplay>Open the box again</a></div>`;
     el.querySelector('[data-kitreplay]').addEventListener('click', (e) => { e.preventDefault(); kitOpened = false; kitInsideOn = false; route(); });
-    el.querySelector('[data-kitinside]').addEventListener('click', (e) => { e.preventDefault(); kitInsideOn = !kitInsideOn; build?.kitInside(kitInsideOn); renderTab(); });
+    el.querySelector('[data-kitinside]').addEventListener('click', (e) => { e.preventDefault(); kitInsideOn = !kitInsideOn; kitScene?.kitInside(kitInsideOn); renderTab(); });
     el.querySelector('[data-kitdone]').addEventListener('click', () => { if (!done.has('kit')) toggleDone('kit'); });
     return;
   }
@@ -2642,7 +2711,7 @@ function highlight(src) {
 
 function serialLine(t, kind = '') { mon.line(t, kind); }
 
-async function startSim(keepSerial) {
+async function startSim(keepSerial, auto = false) { // auto: the lesson just opened running, the player did nothing yet
   if (item.part || item.jr || running || uploading) return;
   if (!powered()) { sfx.locked(); mon.status('off'); return serialLine('No power: click the USB port on the board to plug the cable in.', 'warn'); }
   if (!keepSerial) { // Run in the editor: build and flash first, like the real IDE
@@ -2703,7 +2772,7 @@ async function startSim(keepSerial) {
   $('#stage').classList.add('live');
   run(prog, hw).catch((e) => serialLine(`Error: ${e.message}`, 'warn'));
   (function plot() { if (running?.hw === hw) { drawSignals(hw.history, hw.now()); requestAnimationFrame(plot); } })();
-  learnt(item.id);
+  if (!(auto && (kitJr || kitRc))) learnt(item.id); // Jr. / ESP32 lessons unlock the next one: opening a lesson is not finishing it
 }
 function stopSim() {
   obstacleDrive(false); irWave(false);
@@ -2757,13 +2826,17 @@ function drawSignals(history, now = 0) {
 /** component ids in the kids' order: brain, inputs, outputs, power & motion, robot body */
 let rcBook = 1; // ESP32 Board kit: which book (Level 1 or 2) the lessons and Build lists show
 let kitJr = false, kitRc = false, jrBuild = false, listBuild = false, lvl = 0; // lvl: Tech Explorers book 1–3, 0 = Classic. which kit the page is in: Robo Coders (ESP32) or Jr. Explorer (no code); Jr build guide or lessons.
-const NOT_KIT = ['jr_board', 'rc_board', 'cat', 'fc51', 'ldr_mod', 'hcsr04', 'dht11_mod', 'oled_mod', 'buzzer_mod', 'buzzer_12mm', 'leds', 'dc_motor', 'jumper_ff', 'jumper_mf', 'jumper_mm', 'usb_cable']; // other kits' parts stay out of the Robo Coders books // models that are not Robo Coders kit parts
+const NOT_KIT = ['jr_board', 'battery_lead', 'chassis_2wd', 'chassis_kit', 'chassis_kit_brackets', 'chassis_kit_hw', 'chassis_2wd_kit', 'chassis_2wd_caster', 'chassis_2wd_discs', 'chassis_2wd_brackets', 'chassis_2wd_hw', 'rc_board', 'cat', 'fc51', 'ldr_mod', 'hcsr04', 'dht11_mod', 'oled_mod', 'buzzer_mod', 'buzzer_12mm', 'leds', 'dc_motor', 'jumper_ff', 'jumper_mf', 'jumper_mm', 'usb_cable']; // other kits' parts stay out of the Robo Coders books // models that are not Robo Coders kit parts
 const KIT_CHAPTER = { id: 'kit', kitbox: true, part: true, cardTitle: 'Explore your kit', name: 'Explore your kit', thumb: 'base', kit: [], blocks: { setup: [], loop: [] } };
-const lessonsOf = () => (kitRc ? RC_LESSONS.filter((l) => (l.book || 1) === rcBook) : kitJr ? JR_LESSONS : lvl ? [KIT_CHAPTER, ...levelLessons(lvl)] : []); // every book starts with Explore your kit
+const lessonThumb = (l) => l.thumb || (l.jr ? (l.kit.find((m) => m.port.startsWith('op'))?.id || 'jr_board') : l.chassis ? 'chassis' : l.kit[0]?.id || l.model); // the 3D shot on a lesson's card
+const JR_KIT = { ...KIT_CHAPTER, id: 'jr-kit', thumb: 'jr_board' }, RC_KITS = [1, 2].map((book) => ({ ...KIT_CHAPTER, id: book > 1 ? `rc${book}-kit` : 'rc-kit', book, thumb: 'rc_board' }));
+const lessonsOf = () => (kitRc ? [RC_KITS[rcBook - 1], ...RC_LESSONS.filter((l) => (l.book || 1) === rcBook)] : kitJr ? [JR_KIT, ...JR_LESSONS] : lvl ? [KIT_CHAPTER, ...levelLessons(lvl)] : []); // every book starts with Explore your kit
 // Build: the set-up builds, then one wiring build per lesson that uses parts (same record, its own id and progress)
+const JR_CHASSIS_CARD = { id: 'jr-chassis', chassisBuild: true, cardTitle: 'Chassis assembly', thumb: 'chassis_2wd', kit: [], blocks: { setup: [], loop: [] } }; // the Jr. 2WD car's build guide
+const RC_CHASSIS_CARD = { id: 'rc-chassis', chassisBuild: true, cardTitle: 'Chassis assembly', thumb: 'chassis', kit: [], blocks: { setup: [], loop: [] } }; // the ESP32 kit's 4-wheel car, before its car projects
 const CHASSIS_CARD = { id: 'l3-chassis', chassisBuild: true, cardTitle: 'Chassis assembly', thumb: 'chassis', kit: [], blocks: { setup: [], loop: [] } }; // opens the chassis guide
 const asBuild = (l) => ({ ...l, id: `${l.id}-build`, lessonId: l.id, buildOf: true, setup: !l.jr, try: l.jr ? l.try : 'Watch it run, then code it in the lesson.' }); // Build ends at SW1 on; the code is the lesson's job
-const buildsOf = () => [...(kitRc ? [] : kitJr ? JR_BUILD : lvl === 3 ? [CHASSIS_CARD] : BOOK_BUILD[lvl] || []), ...lessonsOf().filter((l) => l.kit?.length || l.chassis).map(asBuild)];
+const buildsOf = () => [...(kitRc ? (lessonsOf().some((l) => l.car) ? [RC_CHASSIS_CARD] : []) : kitJr ? [...JR_BUILD, JR_CHASSIS_CARD] : lvl === 3 ? [CHASSIS_CARD] : BOOK_BUILD[lvl] || []), ...lessonsOf().filter((l) => l.kit?.length || l.chassis).map(asBuild)];
 const lessonList = () => (listBuild ? buildsOf() : lessonsOf()); // the list of the section you're in
 const bookPool = () => (lvl ? lessonsOf() : allLessons()); // "Used in": this book, or every book from the kit box
 const pfx = () => (kitRc ? 'rc/' : kitJr ? 'jr/' : lvl ? `l${lvl}/` : ''); // route prefix: Jr kit, a book, or Classic
@@ -2777,14 +2850,15 @@ const partsSeen = (n) => { const all = bookParts(n); return [all.filter((id) => 
 const firstNew = (n) => { const all = bookParts(n); return all.find((id) => !seen.has(id)) || all[0]; };
 /** Opening a part ticks it. The last one in a book finishes "Explore your kit" and points to the first lesson. */
 function markSeen(id) {
-  if (seen.has(id) || !bookParts(lvl).includes(id)) return;
+  const pool = kitJr || kitRc ? partOrder() : bookParts(lvl), chap = lessonsOf()[0].id; // the Jr. / ESP32 kit: its Components parts
+  if (seen.has(id) || !pool.includes(id)) return;
   seen.add(id); store.set('seenParts', [...seen]); push({ addParts: [id] });
-  const [got, all] = partsSeen(lvl);
+  const got = pool.filter((x) => seen.has(x)).length, all = pool.length;
   if (got < all) return;
-  if (!done.has('kit')) toggleDone('kit');
+  if (!done.has(chap)) toggleDone(chap);
   try { sessionStorage.removeItem(`lx:book${lvl}`); } catch { /* storage off */ } // the book page then opens on the next project (launcher.js remembers the last tile)
-  const next = lessonList().find((l) => !done.has(l.id) && l.id !== 'kit'); // L3: the Chassis assembly comes first
-  setTimeout(() => { banner(`<b>All parts explored<em>${all} of ${all}</em></b><small>You know your kit. Now build your first project.</small>${next ? `<a class="rw-go" href="#/l${lvl}/lesson/${next.id}">Start the lessons</a>` : ''}`, { ms: 8000 }); sfx.ok(); }, 600);
+  const next = lessonsOf().find((l) => !done.has(l.id) && !l.kitbox); // L3: the Chassis assembly comes first
+  setTimeout(() => { banner(`<b>All parts explored<em>${all} of ${all}</em></b><small>You know your kit. Now build your first project.</small>${next ? `<a class="rw-go" href="#/${pfx()}lesson/${next.id}">Start the lessons</a>` : ''}`, { ms: 8000 }); sfx.ok(); }, 600);
 }
 let partFilter = store.get('partFilter', 'All');
 const kitBox = () => !!item?.kitbox; // Explore your kit: the whole box, filtered by book level
@@ -2822,14 +2896,15 @@ function renderStrip() {
   const list = mode === 'parts'
     ? shownParts().map((id) => manifest.find((m) => m.id === id))
       .map((m) => ({ id: m.id, title: m.name, href: `${pre}part/${m.id}`, model: m.id, group: groupOf(m.id)[1], explored: !!lvl && seen.has(m.id) }))
-    : lessonList().map((l, i) => ({ id: l.id, title: l.cardTitle, n: i + 1, href: `${pre}${kindWord()}/${l.id}`, model: l.thumb || (l.jr ? (l.kit.find((m) => m.port.startsWith('op'))?.id || 'jr_board') : l.chassis ? 'chassis' : l.kit[0]?.id || l.model), lesson: true }));
+    : lessonList().map((l, i) => ({ id: l.id, title: l.cardTitle, n: i + 1, href: `${pre}${kindWord()}/${l.id}`, model: lessonThumb(l), lesson: true }));
   $('#strip-title').textContent = mode === 'parts' ? (kitJr || kitRc || lvl ? 'Components' : 'Kit box') : listBuild ? 'Build steps' : 'Lessons';
   $('#prog-label').textContent = mode === 'parts' ? (lvl ? 'Parts explored' : 'Models approved') : jrBuild ? 'Steps done' : 'Lessons done';
   const ol = $('#cards');
   const now = mode === 'build' ? buildFor : item.id; // building a lesson's car: that lesson stays current
   ol.innerHTML = list.map((c) => `<li><a href="${c.href}" aria-current="${c.id === now}">` +
     (c.n ? `<i class="nd">${c.n}</i>` : '') + `<span class="ph" data-model="${c.model}"></span><span>${c.group ? `<i class="grp g-${c.group[0].toLowerCase()}">${esc(c.group)}</i>` : ''}${esc(c.title)}</span>` +
-    (c.lesson && TE_QUIZ[c.id] ? `<span class="done seen" role="img" aria-label="Done"${done.has(c.id) ? '' : ' hidden'}></span>` : c.lesson ? `<button class="done" data-done="${c.id}" aria-pressed="${done.has(c.id)}" aria-label="Mark done"></button>` : c.explored ? '<span class="done seen" role="img" aria-label="Explored"></span>' : '') + '</a></li>').join('');
+    (c.lesson && listBuild ? `<span class="done seen${builtSelf.has(c.id) ? ' self' : ''}" role="img" aria-label="${builtSelf.has(c.id) ? 'Built yourself' : 'Built with help'}"${built.has(c.id) ? '' : ' hidden'}></span>` // a build is ticked by finishing its wiring guide
+      : c.lesson ? `<button class="done" data-done="${c.id}" aria-pressed="${done.has(c.id)}" aria-label="Mark done"></button>` : c.explored ? '<span class="done seen" role="img" aria-label="Explored"></span>' : '') + '</a></li>').join('');
   ol.querySelectorAll('[data-done]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); toggleDone(b.dataset.done); }));
   const cur = ol.querySelector('[aria-current="true"]')?.parentElement;
   if (cur) ol.scrollLeft = cur.offsetLeft - ol.offsetLeft - (ol.clientWidth - cur.offsetWidth) / 2; if (cur) ol.scrollTop = cur.offsetTop - (ol.clientHeight - cur.offsetHeight) / 2;
@@ -2852,10 +2927,12 @@ function toggleDone(id) {
   progress();
   if (done.has(id)) reward(before, player()); // finishing is celebrated; unticking changes XP quietly
 }
+/** build checks ticked, plus each build: 2 for finishing it, 2 more for doing it with no help (XP and the Builder badge) */
+const xpChecks = () => Object.values(buildChecks).reduce((n, a) => n + a.length, 0) + 2 * (built.size + builtSelf.size);
 /** XP, player level and badges: the same sums as the home launcher (home.js levelOf / badgesOf). */
 function player() {
   const lessons = allLessons(), finished = lessons.filter((l) => done.has(l.id)).length;
-  const checks = Object.values(buildChecks).reduce((n, a) => n + a.length, 0);
+  const checks = xpChecks();
   return { lv: levelOf(finished + [...scratchIds, ...aiIds].filter((x) => done.has(x)).length, checks), badges: badgesOf(finished, lessons.length, checks) };
 }
 function xpHud() {
@@ -2876,20 +2953,20 @@ function banner(inner, { up = false, ms = 3200 } = {}) {
 }
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.2 6.6L12 17.3l-5.8 3.2 1.2-6.6-4.9-4.6 6.6-.8z"/></svg>';
 /** Lesson complete (+XP), level up and new badges: one banner at the top of the 3D stage, with a jingle. */
-function reward(before, after) {
+function reward(before, after, what = 'Lesson complete', why = 'finishing this lesson') {
   const gained = after.lv.xp - before.lv.xp, up = after.lv.level > before.lv.level;
   const badge = after.badges.find((b, i) => b[2] && !before.badges[i][2]);
   if (gained <= 0 && !badge) return; // e.g. "Done exploring" the kit box: no XP
   banner(`${up
-    ? `<b>Level up!<em>Player level ${after.lv.level}</em></b><small>+${gained} XP for finishing this lesson</small>`
-    : `<b>Lesson complete<em>+${gained} XP</em></b><small>${after.lv.next} XP to player level ${after.lv.level + 1}</small>`}${badge ? `<small class="badge">Badge unlocked: ${esc(badge[0])}</small>` : ''}`, { up, ms: up ? 4200 : 3200 });
+    ? `<b>Level up!<em>Player level ${after.lv.level}</em></b><small>+${gained} XP for ${why}</small>`
+    : `<b>${what}<em>+${gained} XP</em></b><small>${after.lv.next} XP to player level ${after.lv.level + 1}</small>`}${badge ? `<small class="badge">Badge unlocked: ${esc(badge[0])}</small>` : ''}`, { up, ms: up ? 4200 : 3200 });
   const lvEl = $('#xpc-lv'); lvEl.classList.remove('pop'); void lvEl.offsetWidth; lvEl.classList.add('pop');
   up ? sfx.levelup() : sfx.ok();
 }
 function progress() {
   const [n, total] = mode === 'parts'
     ? (lvl ? partsSeen(lvl) : [partOrder().filter((id) => byId(id)?.status === 'approved').length, partOrder().length])
-    : [lessonList().filter((l) => done.has(l.id)).length, lessonList().length];
+    : [lessonList().filter((l) => (listBuild ? built : done).has(l.id)).length, lessonList().length];
   $('#prog-count').textContent = `${n}/${total}`;
   $('#prog-fill').style.width = `${total ? (n / total) * 100 : 0}%`;
   xpHud();

@@ -5,7 +5,7 @@
 import { api, esc, session, signOut } from './access.js';
 import { COLOR, SHORT, ago, ask, grantList, renderPush, targetName, toast } from './admin-access.js';
 import { levelLessons, levelParts } from './levels.js';
-import { JR_LESSONS } from './kit.js';
+import { JR_LESSONS, RC_LESSONS, bookBuilds } from './kit.js';
 import { scratchIds } from './scratch.js';
 
 const PREVIEW = { l1: '#/level/1', l2: '#/level/2', l3: '#/level/3', jr: '#/jr/lesson/jr-meet', scratch: '#/scratch', r1: '#/rc/part/rc_board' };
@@ -123,7 +123,7 @@ export async function renderTeach(el, path = '') {
   const none = `No books have been given to your ${sa ? 'school' : 'sections'} yet. They show up here as soon as YugMinds gives them.`;
   const body = shell(el, { nav: TEACH.map(([k, ic, label]) => ({ href: `#/teach${k ? `/${k}` : ''}`, icon: ic, label, cur: k === tab })), ...{
     '': { title: sa ? 'Your school' : 'Your classes', lede: books().length ? '' : none },
-    progress: { title: 'Progress', lede: 'Lessons each student has finished and parts they have explored, per book.' },
+    progress: { title: 'Progress', lede: 'Lessons each student has finished, what they built (and how much by themselves) and parts they have explored, per book.' },
     books: { title: 'Books', lede: books().length ? 'Open a book to see exactly what your students see.' : none },
   }[tab] });
   body.innerHTML = '<p class="dash-empty">Loading your students…</p>';
@@ -146,7 +146,7 @@ const PAGES = {
   access: ['Access', 'Each row is one push: a whole school, a grade or a section, and its books. Students who join later get them too.', PUSH()],
   push: ['Push access', 'Choose who gets the books, then which books. Students there can open them straight away, and so can students who join later. Their teachers and school admin see them too.'],
   schools: ['Schools', 'Every school in YugMinds. Open one to see its pushes, classes and teachers.', PUSH()],
-  progress: ['Progress', 'Everyone who has used the simulator: lessons finished and parts explored, per book.'],
+  progress: ['Progress', 'Everyone who has used the simulator: lessons finished, builds finished and parts explored, per book.'],
   settings: ['Student sign-in', 'Teachers, school admins and admins can always sign in. Students only when this is on.'],
 };
 const adminShell = (el, tab, page) => shell(el, { ...page, nav: TABS.map(([k, ic, label]) => ({ href: `#/admin${k ? `/${k}` : ''}`, icon: ic, label, cur: k === tab })) });
@@ -249,11 +249,12 @@ async function adminSchools(body) {
   body.querySelector('input').addEventListener('input', (e) => { const t = e.target.value.trim().toLowerCase(); body.querySelectorAll('tbody tr').forEach((r) => { r.hidden = !!t && !r.dataset.q.includes(t); }); });
 }
 
-// Progress: everyone who has used the simulator (students, teachers, admins), per book: lessons finished and parts explored
+// Progress: everyone who has used the simulator (students, teachers, admins), per book: lessons finished, builds finished and parts explored
 const ROLE = { student: 'Student', teacher: 'Teacher', school_admin: 'School admin', admin: 'Admin' };
+const book = (id, L, more) => ({ id, lessons: L.map((l) => l.id), builds: bookBuilds(L), ...more }); // a kit book: each lesson's build is tracked too
 const TRACK = [
-  ...[1, 2, 3].map((n) => ({ id: `l${n}`, lessons: levelLessons(n).map((l) => l.id), parts: levelParts(n) })),
-  { id: 'jr', lessons: JR_LESSONS.map((l) => l.id) }, { id: 'scratch', lessons: scratchIds },
+  ...[1, 2, 3].map((n) => book(`l${n}`, levelLessons(n), { parts: levelParts(n) })),
+  book('jr', JR_LESSONS), book('r1', RC_LESSONS.filter((l) => !l.book)), book('r2', RC_LESSONS.filter((l) => l.book === 2)), { id: 'scratch', lessons: scratchIds },
 ];
 const who = (n) => `${n.toLocaleString('en-IN')} ${n === 1 ? 'person' : 'people'}`;
 const bar = (got, all, what) => `<span class="meter" style="--f:${all ? Math.round((got / all) * 100) : 0}%"><i></i></span>${got}/${all} <small>${what}</small>`;
@@ -261,7 +262,7 @@ async function adminProgress(body) {
   const { people } = await api('/admin/progress');
   progressTable(body, people, { roles: true });
 }
-/** people: [{ name, role?, school?, grade?, section?, last, lessons, parts }]. Search by name/school/class; admins also filter by role. */
+/** people: [{ name, role?, school?, grade?, section?, last, lessons, parts, builds, selfBuilds }]. Search by name/school/class; admins also filter by role. */
 function progressTable(body, people, { roles = false, track = TRACK } = {}) {
   if (!track.length) { body.innerHTML = '<p class="dash-empty">No books with lessons have been given to you yet, so there is no progress to show.</p>'; return; }
   if (!people.length) { body.innerHTML = `<p class="dash-empty">${roles ? 'Nobody has finished a lesson or opened a part yet. Progress shows up here as soon as someone does.' : 'No students in your sections yet.'}</p>`; return; }
@@ -273,7 +274,8 @@ function progressTable(body, people, { roles = false, track = TRACK } = {}) {
     <tbody>${people.map((p) => `<tr data-role="${esc(p.role ?? '')}" data-q="${esc(`${p.name} ${sub(p)}`.toLowerCase())}">
       <th scope="row"><b>${esc(p.name)}</b><small>${esc(sub(p))}</small></th>
       ${track.map((t) => { const l = t.lessons.filter((id) => p.lessons.includes(id)).length, pt = t.parts?.filter((id) => p.parts.includes(id)).length;
-        return `<td>${bar(l, t.lessons.length, 'lessons')}${t.parts ? `<br>${bar(pt, t.parts.length, 'parts')}` : ''}</td>`; }).join('')}
+        const b = t.builds?.filter((id) => p.builds?.includes(id)).length, bs = t.builds?.filter((id) => p.selfBuilds?.includes(id)).length;
+        return `<td>${bar(l, t.lessons.length, 'lessons')}${t.builds?.length ? `<br>${bar(b, t.builds.length, bs ? `built, ${bs} by themselves` : 'built')}` : ''}${t.parts ? `<br>${bar(pt, t.parts.length, 'parts')}` : ''}</td>`; }).join('')}
       <td>${p.last ? `<time datetime="${p.last}">${ago(p.last)}</time>` : '<small>Not started</small>'}</td></tr>`).join('')}</tbody></table></div>`;
   const q = body.querySelector('input'), role = body.querySelector('select'), st = body.querySelector('.dash-st');
   const filter = () => { const t = q.value.trim().toLowerCase(); let n = 0;

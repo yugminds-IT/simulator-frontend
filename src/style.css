@@ -609,8 +609,8 @@ a.book:hover { transform: translateY(-6px) rotate(-1deg); }
   .panel > .code .io, .panel > .code .params { flex: none; }
   .panel > .code .serial, .panel > .code .plot { height: min(var(--mon-h), 26vh); }
 }
-/* narrow desktops (900–1279px): the top bar keeps one row; the logo text and the "Lessons done" label go, the brand shrinks */
-@media (min-width: 900px) and (max-width: 1279px) {
+/* narrow desktops and sideways phones (900–1365px): the top bar keeps one row; the logo text and the "Lessons done" label go, the brand shrinks */
+@media (min-width: 900px) and (max-width: 1365px) {
   .top { gap: 12px; } .mark span, #prog-label { display: none; } .mark { padding-right: 0; }
   .brand { flex: 0 1 auto; overflow: hidden; } .brand h1 { font-size: 17px; } .bar { width: 64px; } .app .navbtn { padding: 0 12px; }
 }
@@ -797,6 +797,7 @@ a.book:hover { transform: translateY(-6px) rotate(-1deg); }
   .sc-page .proj-in .sc-thumb, .sc-page .proj-txt small { display: none; }
   .sc-page .proj-txt b { font-size: clamp(.9rem, 2.2vh, 1.15rem); line-height: 1.2; }
   .sc-page .projs.sc-idx { grid-auto-rows: minmax(max-content, 1fr); }
+  .sc-page .bsec.two { overflow-y: auto; scrollbar-width: thin; } .sc-page .bsec.two .projs { flex: none; overflow: visible; grid-auto-rows: auto; } /* Lessons, then Builds: the column scrolls as one */
   .sc-page .sc-l[data-state="locked"] .proj-txt small { display: block; }
 }
 @media (min-width: 900px) and (min-height: 520px) and (max-height: 800px) { .sc-page .sc-art-wrap > * { zoom: .7; } }
@@ -821,6 +822,14 @@ a.book:hover { transform: translateY(-6px) rotate(-1deg); }
 .sc-lrn .m i { display: block; height: 100%; background: var(--c); }
 .sc-qz { padding: .05rem .5rem; border-radius: 999px; background: var(--hline); }
 .sc-qz[data-q="passed"] { color: #fff; background: #16a34a; } .sc-qz[data-q="open"] { color: #7c4a03; background: var(--amber-soft); }
+/* a lesson's build: not done (grey), with help (amber), by yourself (green with a star) */
+.sc-bld { display: inline-flex; align-items: center; gap: .3rem; padding: .05rem .5rem; border-radius: 999px; background: var(--hline); }
+.sc-bld::before { content: ""; width: .85em; height: .85em; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat;
+  --ic: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>'); }
+.sc-bld[data-b="help"] { color: #7c4a03; background: var(--amber-soft); }
+.sc-bld[data-b="self"] { color: #fff; background: #0f766e; }
+.sc-page .meters .m.b i { background: #0f766e; }
+.cards .done.seen.self { border-color: #0f766e; background-color: #0f766e; } /* a Build card wired with no help */
 /* Tech Explorers books: 3D shots instead of blocks; a lesson's quiz page */
 .te-thumb { width: 96px; aspect-ratio: 4 / 3; background: center / contain no-repeat; }
 .te-hero { display: block; width: 100%; height: 100%; min-height: 12rem; background: center / contain no-repeat; }
@@ -2446,6 +2455,11 @@ body.at-home .ch-app { display: grid; background: #06142f; }
 .ai-bot.jump { animation: ai-jump .45s 3 ease-out; } @keyframes ai-jump { 50% { translate: 0 -1.6rem; } }
 .ai-bot.hug { animation: ai-hug .6s 2 ease-in-out; } .ai-bot.hug .ai-heart { opacity: 1; animation: ai-hug .6s 2; } @keyframes ai-hug { 50% { scale: 1.15; } }
 @media (prefers-reduced-motion: reduce) { .ai-bot, .ai-cdog, .ai-ears, .ai-phone .ai-scr::after { animation: none !important; transition: none !important; } }
+@media (min-width: 900px) and (min-height: 520px) { /* robot kit books: each card keeps its 3D shot and "Uses" line instead of stretching into an empty box; a long list (Jr. has 11) scrolls in its column */
+  .sc-page.te-page .projs.sc-idx { grid-auto-rows: auto; align-content: start; }
+  .sc-page.te-page .proj-in { grid-template-columns: 72px minmax(0, 1fr) auto; padding-block: .45rem; }
+  .sc-page.te-page .proj-in .sc-thumb, .sc-page.te-page .proj-txt small { display: block; }
+}
 .sc-page.ai-page .projs.sc-idx { flex: none; grid-auto-rows: auto; } /* only a few lessons so far: they don't stretch to fill the column */
 /* Chapter 1, hands-on: Robo the guide, the Examples → Learn → Guess strip, and the new activities */
 .ai-buddy { display: flex; align-items: center; gap: .7rem; } .ai-buddy > span { flex: none; width: 2.8rem; } .ai-buddy > span svg { width: 100%; }
@@ -2899,8 +2913,12 @@ button.c5-tp { cursor: pointer; } button.c5-tp:disabled { cursor: default; } .c5
 /* very short desktop screens (TV browsers at 960×540, small laptop windows): the guide panel scrolls instead of squeezing the code card shut */
 @media (min-width: 900px) and (min-height: 520px) and (max-height: 640px) {
   .panel { overflow-y: auto; scrollbar-width: thin; }
-  .panel > .info { flex: 0 0 220px; }
+  .panel > .info { flex: 1 0 auto; } .info .tab-body { flex: none; overflow: visible; } /* the lesson text shows in full and the panel scrolls as one, no small scroll box inside it; with no code card (Components, Build) it fills the panel */
+  .strip-head h2, .strip-head:not(:has(> .filters:not([hidden]))) { display: none; } /* the top bar already names the lessons or chapter, so the stage gets the room; the Components filters stay */
+  .panel > .phases { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -10px 18px -8px rgb(4 12 32 / .55); } /* the step bar and its Next button stay in view */
   .panel > .code { flex: 0 0 430px; }
+  .stage .hint { display: none; } /* the part names fill the short stage: the "Drag to turn" line would sit on top of them */
+  .schem { bottom: 58px; width: 220px; } .schem .body { max-height: 140px; } /* the port map keeps most of the 3D view clear */
 }
 /* phones: the floating toolbars fit the stage without scrolling (the schematic is already hidden at this size, so is its toggle) */
 @media (max-width: 600px) {
@@ -2921,3 +2939,59 @@ button.c5-tp { cursor: pointer; } button.c5-tp:disabled { cursor: default; } .c5
 @container (max-width: 340px) { .code-head > .run b { display: none !important; } .code-head > .run { padding: 0 12px; } }
 /* small 3D stage (stage.js layoutTags): cards keep only the part name so they fit; if they still don't, the names become pills */
 #tags.compact .tag { display: block; padding: 5px 10px; } #tags.compact .tag .ic, #tags.compact .tag span { display: none; } #tags.compact .tag b { font-size: 14px; }
+
+/* robot kit books: Lessons, then Builds in the same cards, kept compact: a 72px shot, then the text, then one button, all centred on one line */
+.sc-page.te-page .proj-in { grid-template-columns: 72px minmax(0, 1fr) auto; gap: .75rem; padding: .45rem .8rem .45rem .5rem; border-radius: .9rem; }
+.sc-page.te-page .te-thumb { width: 72px; justify-self: center; }
+.sc-page.te-page .proj-txt { gap: .05rem; }
+.sc-page.te-page .proj-n { font-size: .76rem; }
+.sc-page.te-page .proj-txt b { font-size: 1rem; line-height: 1.2; }
+.sc-page.te-page .proj-txt small { font-size: .8rem; line-height: 1.35; }
+.sc-page.te-page .sc-trk { margin-top: .15rem; font-size: .74rem; }
+.sc-page.te-page .sc-todo { margin-top: .1rem; font-size: .78rem; }
+.sc-page.te-page .proj-st { padding: .25rem .8rem; font-size: .84rem; }
+/* a book's Builds: a navy workbench (the hero's blueprint grid) of build tiles, each with a status light like the LEDs on the boards */
+.bench { --led-off: #2a3f78; --led-self: #4ade80; --led-help: #fbbf24; margin-top: clamp(1rem, 3vh, 1.6rem); padding: clamp(.75rem, 1.8vh, 1.1rem); border-radius: 1.5rem; color: #fff;
+  background-color: var(--navy); background-image: linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px); background-size: 28px 28px; }
+.bench-h { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; margin-bottom: .7rem; padding-inline: .2rem; }
+.sc-page .bench h2 { margin: 0; color: #fff; }
+.bench-n { font-size: .88rem; font-weight: 700; color: var(--navy-soft); }
+.bench-leds { display: flex; flex-wrap: wrap; gap: .35rem; margin-left: auto; }
+.bench-leds i, .bt-led i { flex: none; width: .6rem; height: .6rem; border-radius: 50%; background: var(--led-off); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .14); }
+.bench-leds [data-b="self"], .bt[data-b="self"] .bt-led i { background: var(--led-self); box-shadow: 0 0 .55rem color-mix(in srgb, var(--led-self) 75%, transparent); }
+.bench-leds [data-b="help"], .bt[data-b="help"] .bt-led i { background: var(--led-help); box-shadow: 0 0 .55rem color-mix(in srgb, var(--led-help) 75%, transparent); }
+.bench-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.bt-in { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: .75rem; align-items: center; height: 100%; box-sizing: border-box; padding: .45rem .8rem .45rem .5rem;
+  border-radius: .9rem; border: 1.5px solid rgb(255 255 255 / .1); background: rgb(255 255 255 / .06); color: inherit; text-decoration: none; }
+a.bt-in:hover { border-color: rgb(255 255 255 / .3); }
+.bt-in:focus-visible { outline-color: var(--amber); }
+.bt-art { display: grid; place-items: center; width: 72px; aspect-ratio: 4 / 3; border-radius: .7rem; background: var(--navy-soft); } /* a light tray: the blue boards and the clear acrylic chassis show on the navy bench */
+.bt-art .te-thumb { width: 64px; }
+.bt-txt { display: grid; gap: .05rem; min-width: 0; }
+.bt-txt b { font: 700 1rem/1.2 var(--display); }
+.bt-txt small { font-size: .8rem; line-height: 1.35; color: var(--navy-soft); }
+.bt-led { display: inline-flex; align-items: center; gap: .4rem; margin-top: .15rem; font-size: .76rem; font-weight: 700; color: var(--navy-soft); }
+.bt[data-b="self"] .bt-led { color: #86efac; } .bt[data-b="help"] .bt-led { color: #fcd34d; }
+.bt-go { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .8rem; border-radius: 999px; font-weight: 700; font-size: .84rem; color: #fff; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .45); white-space: nowrap; }
+.bt-go svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.bt-go.act { color: var(--ink); background: var(--amber); box-shadow: none; }
+.bt[data-b="locked"] .bt-in { border-style: dashed; background: transparent; cursor: not-allowed; }
+.bt[data-b="locked"] a.bt-in { cursor: pointer; }
+.bt[data-b="locked"] .bt-go { color: var(--navy-soft); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .2); }
+.bt[data-b="locked"] .bt-txt b, .bt[data-b="locked"] .bt-art { opacity: .55; }
+@media (max-width: 420px) { .bt-in, .sc-page.te-page .proj-in { grid-template-columns: 56px minmax(0, 1fr); } .bt-art, .sc-page.te-page .te-thumb { width: 56px; } .bt-art .te-thumb { width: 50px; } .bt-go, .sc-page.te-page .proj-st { grid-column: 2; justify-self: start; } }
+
+
+/* upright phones see only "Turn your phone sideways": the site is shown sideways, in the laptop layout (see index.html) */
+.turnme { display: none; }
+@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
+  html, body { overflow: hidden; }
+  .turnme { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .9rem; padding: 2rem; text-align: center; color: #fff;
+    background-color: var(--navy); background-image: linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px); background-size: 28px 28px; }
+  .turnme h2 { margin: 0; font: 800 1.6rem/1.15 var(--display); }
+  .turnme p { max-width: 26ch; margin: 0; color: var(--navy-soft); }
+  .turnme svg { width: 88px; height: 88px; fill: none; stroke: var(--amber); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .turnme rect { transform-origin: 32px 26px; animation: turnme 2.4s ease-in-out infinite; }
+}
+@keyframes turnme { 0%, 20% { rotate: 0deg; } 50%, 80% { rotate: -90deg; } 100% { rotate: 0deg; } }
+@media (prefers-reduced-motion: reduce) { .turnme rect { animation: none; } }

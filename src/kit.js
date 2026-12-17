@@ -21,11 +21,12 @@ export const PARTS = {
   oled: { blurb: 'Small OLED screen that talks over I2C (two wires: SDA and SCL).', features: ['Text and graphics', 'I2C port: SDA D21, SCL D22'] },
   gas: { blurb: 'Gas sensor: a heated element changes resistance when it meets smoke or gas.', features: ['Needs a warm-up time', 'Analog and threshold output'] },
   servo: { blurb: 'A small motor that turns to an exact angle between 0° and 180°.', features: ['Angle set by a pulse width', 'Plugs into the SERVO header (signal D33)'] },
-  battery: { blurb: 'Two-cell battery pack that powers the robot through the BAT connector and power switch.', features: ['Plugs into BAT', 'Switch SW1 turns the robot on'] },
-  jst2: { blurb: 'Two wires with a white JST-XH plug on each end. It carries power: battery to BAT, and each motor to its motor port.', features: ['Black wire = pin 1, red wire = pin 2, straight through', 'Battery pack → BAT', 'TT motor → LEFT MOTOR (CN6, CN19) or RIGHT MOTOR (CN7, CN8)', 'The plug only fits one way round: latch up'] },
+  battery: { blurb: 'Two-cell battery pack with its own 2-pin JST lead. It powers the robot through the BAT connector and power switch.', features: ['Its lead plugs into BAT: no separate cable', 'Switch SW1 turns the robot on'] },
+  jst2: { blurb: 'Two wires with a white JST-XH plug on each end. It carries power from the board to each motor (the battery pack has its own lead).', features: ['Black wire = pin 1, red wire = pin 2, straight through', 'TT motor → LEFT MOTOR (CN6, CN19) or RIGHT MOTOR (CN7, CN8)', 'The plug only fits one way round: latch up'] },
   jst3: { blurb: 'Three wires with a white JST-XH plug on each end. It joins a module to a board port: power, ground and one signal.', features: ['Black, red, orange: pins 1, 2, 3, straight through', 'Pin 3 carries the signal on the base board ports', 'LED, buzzer, button, touch, IR, mic, LDR, DHT11, gas, soil and rain modules'] },
   jst4: { blurb: 'Four wires with a white JST-XH plug on each end, for parts that need two signals.', features: ['Black, red, orange, yellow: pins 1 to 4, straight through', 'Ultrasonic sensor → ULTRASONIC (TRIG and ECHO)', 'OLED display → I2C (SDA and SCL)', 'Traffic light → RGY'] },
   wheel: { blurb: 'Rubber tyre on a yellow 5-spoke rim. It pushes onto the TT motor shaft.', features: ['About 65 mm across', 'Tread blocks for grip'] },
+  chassis_2wd: { blurb: 'One clear acrylic plate with two TT gear motors and wheels at the back and a ball caster under the front. The board mounts on top.', features: ['2-wheel drive', 'Left wheel = left motor, right wheel = right motor', 'Turns by running the two wheels differently'] },
   chassis: { blurb: 'Two clear acrylic plates on brass standoffs, with four TT gear motors and wheels. The base board mounts on top.', features: ['4-wheel drive', 'Left wheels = motor A, right wheels = motor B', 'Turns by running the sides in opposite directions'] },
   jr_board: { blurb: 'The Jr. Explorer board needs no code. Plug an input module into an IP port and an output module into the matching OP port: when the input turns on, the output turns on. Two inputs together steer a motor.', features: ['4 inputs, 4 outputs, 4 indicator LEDs', 'Left and right motor connectors (CN2, CN1), forward and backward', 'L293D driver chip, 7805 5 V regulator, DC jack or battery'] },
   rc_board: { blurb: 'The Robo Coders ESP32 board on its battery box. Two 18650 cells live inside; charge them through the Type-C jack on the side and switch the board on next to it. Every ESP32 pin has its own signal, GND and +5V pins, and an L293D drives two motors.', features: ['ESP32 DevKit (30-pin) in the middle, all 30 pins on 3-pin headers', 'L293D: D19 and D21 steer the left motor, D23 and D22 the right motor', 'Two 18650s + Type-C charger and 5 V booster inside the box, power switch beside the jack', 'Modules and motors connect with jumper wires'] },
@@ -37,7 +38,7 @@ export const PARTS = {
   oled_mod: { blurb: 'A 0.96 inch, 128 × 64 pixel OLED screen with an SSD1306 driver. Every pixel makes its own light, so there is no backlight. It talks over I2C: just two signal wires, SDA (data) and SCL (clock).', features: ['128 × 64 pixels; text, numbers and simple drawings', 'I2C address 0x3C (0x3D with the address resistor moved)', 'Runs on 3.3 V or 5 V', 'Pins: GND, VCC, SCL, SDA'] },
   buzzer_mod: { blurb: 'An active buzzer module: the buzzer has its own oscillator, so switching I/P HIGH makes it beep by itself at one fixed tone (about 2.3 kHz).', features: ['One fixed tone: beeps and rhythms, not tunes', 'I/P HIGH = beep, LOW = quiet (S8550 boards are the other way round)', 'Runs on 3.3 to 5 V, louder at 5 V', 'Pins on this board: GND, I/P, VCC'] },
   buzzer_12mm: { blurb: 'A bare 12 mm active buzzer with two legs. It has its own oscillator inside, so putting + HIGH makes it beep by itself at one fixed tone (about 2.3 kHz).', features: ['Two legs: + (the long one, by the + mark) and −', '+ → a signal pin, − → GND', 'One fixed tone: beeps and rhythms, not tunes', 'Runs on 3.3 to 5 V'] },
-  leds: { blurb: 'Five 5 mm LEDs: red, green, yellow, blue and white. Current flows only one way: into the long leg (+, anode) and out of the short leg (−, cathode). Always use a resistor in series.', features: ['Long leg = + (anode); short leg and the flat side of the rim = − (cathode)', 'About 2 V for red, yellow and green, about 3 V for blue and white', '220 to 330 Ω in series keeps the current safe (5 to 20 mA)', 'Lights when its GPIO goes HIGH'] },
+  leds: { blurb: 'A pack of ten 5 mm LEDs, two each of red, green, yellow, blue and white. Current flows only one way: into the long leg (+, anode) and out of the short leg (−, cathode). Always use a resistor in series.', features: ['Long leg = + (anode); short leg and the flat side of the rim = − (cathode)', 'About 2 V for red, yellow and green, about 3 V for blue and white', '220 to 330 Ω in series keeps the current safe (5 to 20 mA)', 'Lights when its GPIO goes HIGH'] },
   dc_motor: { blurb: 'A small, fast DC motor with a propeller: a fan for your projects. It needs more current than a GPIO can give, so it runs from the L293D motor pins.', features: ['130-size toy motor, about 3 to 6 V', 'Swap its two leads to spin the other way', 'Goes on Left Motor or Right Motor'] },
   jumper_ff: { blurb: 'Female-to-female jumper wires: a socket at both ends. Every module and the ESP32 board in this kit has male pins, so one of these joins any pin to any pin.', features: ['Socket on both ends: push each onto a male pin', 'The kind this kit uses for every connection', '2.54 mm pitch; peel off as many as you need'] },
   jumper_mf: { blurb: 'Male-to-female jumper wires: a pin at one end, a socket at the other. Use one to take a module pin to a breadboard, or to reach a female header.', features: ['Pin on one end, socket on the other', 'Module pin → breadboard hole', '2.54 mm pitch; peel off as many as you need'] },
@@ -65,7 +66,7 @@ export const PORTS = {
 export const PORT_LABEL = { bat: 'BAT', rgy: 'RGY', ultrasonic: 'ULTRASONIC', i2c: 'I2C', servo: 'SERVO', motor_l1: 'LEFT MOTOR (CN6)', motor_l2: 'LEFT MOTOR (CN19)', motor_r1: 'RIGHT MOTOR (CN7)', motor_r2: 'RIGHT MOTOR (CN8)' };
 // Components strip order for kids: what thinks, what senses (inputs), what acts (outputs), what powers and moves, the robot body.
 // Robo Coders ESP32 board kit (rc_board): the board page and the parts it uses, until it gets lessons
-export const RC_PART_GROUPS = [['Brain', ['rc_board', 'esp32']], ['Cables', ['jumper_ff', 'jumper_mf', 'jumper_mm', 'usb_cable']], ['Input', ['fc51', 'ldr_mod', 'hcsr04', 'dht11_mod']],
+export const RC_PART_GROUPS = [['Brain', ['rc_board']], ['Cables', ['jumper_ff', 'jumper_mf', 'jumper_mm', 'usb_cable']], ['Input', ['fc51', 'ldr_mod', 'hcsr04', 'dht11_mod']],
   ['Output', ['leds', 'buzzer_12mm', 'oled_mod', 'servo']], ['Power & motion', ['tt_motor', 'wheel', 'dc_motor']], ['Robot body', ['chassis']]];
 // how each part joins the ESP32 board (its pin columns: signal inner, GND middle, +5V outer)
 export const RC_NOTE = {
@@ -87,6 +88,12 @@ export const RC_NOTE = {
   dc_motor: 'Its two leads go onto Left Motor or Right Motor with jumper wires, never straight onto an ESP32 pin.',
   chassis: 'The board on its battery box goes on the top plate; four BO motors and wheels sit underneath.',
 };
+/** how many the ESP32 kit box holds (sticker list + kit contents): set = copies of the model side by side in one pocket, scale = drawn bigger */
+export const RC_BOX = { rc_board: [{ scale: 1.25 }], chassis: [{ model: 'chassis_kit', label: 'Bottom + top deck' }, { model: 'chassis_kit_brackets', label: '8× motor bracket' }, { model: 'chassis_kit_hw', label: 'Screws + standoffs' }], fc51: 2, ldr_mod: 2, tt_motor: 4, wheel: 4, leds: [{ set: 2, label: 'LEDs, pack of 10' }] };
+/** short names for the Jr. / ESP32 parts mat and box labels (the Robo Coders mat's style); the Components list keeps the full names */
+export const KIT_SHORT = { rc_board: 'ESP32 board', jumper_ff: 'Jumpers F-F', jumper_mf: 'Jumpers M-F', jumper_mm: 'Jumpers M-M', usb_cable: 'USB cable', fc51: 'IR sensor', ldr_mod: 'LDR sensor',
+  hcsr04: 'HC-SR04 sensor', dht11_mod: 'DHT11', buzzer_12mm: 'Buzzer', oled_mod: 'OLED display', servo: 'Servo', tt_motor: 'TT motor', wheel: 'Wheel, 65 mm', dc_motor: 'Propeller motor', chassis: '4WD chassis kit',
+  jr_board: 'Jr. board', jst2: '2-pin JST', jst3: '3-pin JST', touch: 'Touch sensor', ldr: 'LDR sensor', ir: 'IR sensor', mic: 'Mic sensor', soil: 'Soil moisture', rain: 'Rain sensor', buzzer: 'Buzzer', battery: 'Battery pack', chassis_2wd: '2WD chassis kit' };
 export const RC_PARTS = RC_PART_GROUPS.flatMap(([, ids]) => ids);
 export const PART_GROUPS = [
   ['Brain', ['esp32', 'base', 'tb6612']],
@@ -162,14 +169,23 @@ export const withBattery = (kit) => [...kit, { id: 'battery', port: 'bat' }];
 export const JR_PART_GROUPS = [
   ['Brain', ['jr_board']],
   ['Cables', ['jst2', 'jst3']], // the Jr board has no 4-pin port
-  ['Input', ['button', 'touch', 'ldr', 'ir', 'mic', 'soil', 'rain', 'gas']],
+  ['Input', ['button', 'touch', 'ldr', 'ir', 'mic', 'soil', 'rain']], // the kit's Components table has no gas sensor
   ['Output', ['led', 'buzzer']],
-  ['Power & motion', ['battery', 'tt_motor']],
+  ['Power & motion', ['battery', 'tt_motor', 'wheel']],
+  ['Robot body', ['chassis_2wd']], // 2 BO motors + 2 wheels (Components table); outline is our own until the real plate is measured
 ];
+/** how many of a part the Jr kit box holds (the kit's Components table), or one entry per copy: { tint, label } */
+export const JR_BOX = { jr_board: [{ scale: 1.25 }], jst2: [{ set: 3, cols: 1, inBox: 1 }], jst3: [{ set: 8, cols: 1, inBox: 1 }], // cable bunches: 2 motors + a spare (the battery has its own lead); one per module port (IP1–4, OP1–4); the box shows one of each
+  chassis_2wd: [{ model: 'chassis_2wd_kit', label: '2WD deck' }, { model: 'chassis_2wd_caster', label: 'Swivel caster' }, { model: 'chassis_2wd_discs', label: '2× encoder disc' }, { model: 'chassis_2wd_brackets', label: '4× motor bracket' }, { model: 'chassis_2wd_hw', label: 'Screws + standoffs' }], ldr: 2, ir: 2, tt_motor: 2, wheel: 2, led: ['red', 'yellow', 'green'].map((tint) => ({ tint, label: `${tint[0].toUpperCase() + tint.slice(1)} LED` })) };
 export const JR_PARTS = JR_PART_GROUPS.flatMap(([, ids]) => ids);
 /** input modules whose DO is LOW when they detect something (the Jr output is on until then) */
 export const JR_INVERTED = new Set(['ldr', 'ir', 'mic', 'soil', 'rain', 'gas']);
 // how each part is used on the Jr board (shown on its component page in the Jr kit)
+/** Jr. Explorer kit wording where its part differs from the Robo Coders one (the viewer merges it over PARTS) */
+export const JR_INFO = {
+  battery: { blurb: 'Two-cell battery pack with its own 2-pin JST lead. It powers the Jr. board through BAT (CN3) and the power switch SW1.', features: ['Its lead plugs into BAT (CN3): no separate cable', 'Switch SW1 turns the board on'] },
+  jst2: { blurb: 'Two wires with a white JST-XH plug on each end. On the Jr. kit it carries power from the board to a BO motor.', features: ['Black wire = pin 1, red wire = pin 2, straight through', 'BO motor → LEFT MOTOR (CN2) or RIGHT MOTOR (CN1)', 'The plug only fits one way round: latch up'] },
+};
 export const JR_NOTE = {
   button: 'Plug it into any IP socket with a 3-pin JST. While you hold it, the matching OP socket (and LED) is on.',
   touch: 'Works like the push button: touch the pad and the matching OP socket switches on.',
@@ -181,9 +197,11 @@ export const JR_NOTE = {
   gas: 'Its signal is HIGH in clean air, so the matching output is ON until it smells gas or smoke.',
   led: 'Plug it into an OP socket with a 3-pin JST. It lights when that socket switches on.',
   buzzer: 'Plug it into an OP socket. The kit buzzer is active, so it beeps whenever that socket is on.',
-  battery: 'Powers the board through a 2-pin JST cable into BAT (CN3). Switch SW1 off before plugging it in.',
+  battery: 'Comes with its own 2-pin JST lead: plug it into BAT (CN3). Switch SW1 off before plugging it in.',
+  wheel: 'Pushes onto a BO motor shaft.',
+  chassis_2wd: 'The two BO motors stand at the back with a wheel on each; the Jr. board goes on the plate in front of them. Left motor → LEFT MOTOR (CN2), right motor → RIGHT MOTOR (CN1).',
   tt_motor: 'Plugs into LEFT MOTOR (CN2) or RIGHT MOTOR (CN1) with a 2-pin JST. IP1 turns the left motor one way, IP2 the other way (IP3 and IP4 for the right motor).',
-  jst2: 'Battery → BAT (CN3), and each BO motor → LEFT MOTOR (CN2) or RIGHT MOTOR (CN1).',
+  jst2: 'Each BO motor → LEFT MOTOR (CN2) or RIGHT MOTOR (CN1). The battery pack has its own lead.',
   jst3: 'Every module on this kit: inputs into IP1–IP4, outputs into OP1–OP4. Pin 1 5 V, pin 2 GND, pin 3 signal.',
   jr_board: 'The robot\'s brain on this kit, with no code: input socket IPn switches output socket OPn.',
 };
@@ -194,7 +212,7 @@ export const jrName = (m) => (m.id === 'led' ? `${m.tint ? m.tint[0].toUpperCase
 export const jrWithBattery = (kit) => [{ id: 'battery', port: 'cn3' }, ...kit];
 /** Workbook routine: SW1 off → battery → modules → SW1 on → press. Matches the lesson assembly (modules, then power-on, then observe). */
 export const jrSteps = (l) => [
-  ...jrWithBattery(l.kit).map((m) => (m.id === 'battery' ? 'Switch OFF the board (SW1 = OFF). Plug the battery into BAT (CN3) with a 2-pin JST cable.'
+  ...jrWithBattery(l.kit).map((m) => (m.id === 'battery' ? 'Switch OFF the board (SW1 = OFF). Plug the battery pack’s 2-pin lead into BAT (CN3).'
     : `Plug the ${jrName(m)} into ${JR_PORT[m.port]} ${withCable(m)}.`)),
   'Switch ON the board (SW1 = ON). The PLED glows: the board is awake.',
   l.try || 'Press the button and watch.',
@@ -205,7 +223,7 @@ const BTN = { id: 'button', port: 'ip1' }, LED1 = { id: 'led', port: 'op1', tint
 export const JR_BUILD = [
   jl({ id: 'jb-power', cardTitle: 'Power', thumb: 'battery', kit: [],
     heading: 'Power up the board', lede: 'Lay the board flat, printed side up: inputs IP1 to IP4 along the bottom edge, outputs OP1 to OP4 along the top, LEFT MOTOR (CN2) and RIGHT MOTOR (CN1) on the right, BAT (CN3) and SW1 on the left.',
-    features: ['Battery: 2-pin JST into BAT (CN3)', 'Or a 7–12 V adapter in the DC jack (U3)', 'SW1 switches the board on: the PLED glows'],
+    features: ['Battery: its own 2-pin JST lead into BAT (CN3)', 'Or a 7–12 V adapter in the DC jack (U3)', 'SW1 switches the board on: the PLED glows'],
     try: 'Switch SW1 off and on again and watch the PLED.', observation: 'The PLED glows whenever the board has power.' }),
   jl({ id: 'jb-input', cardTitle: 'Input', thumb: 'button', kit: [BTN],
     heading: 'Plug in an input', lede: 'Inputs go in the bottom row. The push button sends a signal to IP1 while you hold it, and LED1 on the board shows it even with nothing in OP1.',
@@ -220,6 +238,13 @@ export const JR_BUILD = [
     features: ['2-pin JST: left motor → LEFT MOTOR (CN2)', '2-pin JST: right motor → RIGHT MOTOR (CN1)', 'Button on IP1, touch sensor on IP2', 'Both inputs on: the motor brakes'],
     try: 'Hold the button, then touch the pad instead, then try both. The right motor waits for IP3 and IP4.', observation: 'The left motor turns one way, then the other, and stops when both are on.' }),
 ];
+/** a lesson's own wiring build (its Build card, `<id>-build`), or null when the lesson has no parts to wire */
+export const buildOf = (l) => (l.kit?.length || l.chassis ? `${l.id}-build` : null);
+/** an ESP32 car project's Chassis step as a build (`<id>-chassis`), or null for a lesson with no car */
+export const chassisOf = (l) => (l.car ? `${l.id}-chassis` : null);
+/** every build in a book: its lessons' chassis and wiring builds, and Level 3's Chassis assembly when its lessons drive the car */
+export const bookBuilds = (L) => [...(L.some((l) => l.chassis) ? ['l3-chassis'] : []), ...(L.some((l) => l.jr) ? ['jr-chassis'] : []), ...(L.some((l) => l.car) ? ['rc-chassis'] : []), ...L.flatMap((l) => [chassisOf(l), buildOf(l)]).filter(Boolean)];
+
 export const JR_LESSONS = [
   jl({ id: 'jr-meet', cardTitle: 'Meet the Jr. board', kit: [],
     heading: 'Meet the Junior Robotics kit', lede: 'The board is the robot\'s brain. Input sockets (IP1 to IP4) listen, output sockets (OP1 to OP4) act, and four built-in LEDs show every output.',

@@ -159,3 +159,23 @@ console.log('scratch ok');
   L = lessonStates(new Set([CH3_ID]));
   assert.equal(L[2].state, 'done', 'a lesson already done stays open'); }
 console.log('scratch lessons index ok');
+
+// kit books: a lesson with a build is complete only once it is built; only then does the next lesson open
+{ const { lessonStates, lockWhy } = await import('./lesson-index.js');
+  const b = (got) => ({ href: '#/rc/build/a-build', got });
+  const at = (done, got, more = []) => lessonStates([{ id: 'a', href: '#/a', builds: [...more, b(got)] }, { id: 'b', href: '#/b' }, { id: 'c', href: '#/c' }], new Set(done), { a: [0, 1], b: [0, 1], c: [0, 1] });
+  let L = at(['a'], null);
+  assert.deepEqual([L[0].state, L[0].builds[0].got, L[0].href, L[1].state], ['doing', null, '#/rc/build/a-build', 'locked'], 'learnt but not built: its card opens the build, the next stays locked');
+  assert.equal(lockWhy(L, L[1], 'Lesson', true), 'Finish Lesson 1 and its build to unlock');
+  { const K = lessonStates([{ id: 'jr-kit', title: 'Explore your kit', kitbox: true }, { id: 'a' }], new Set()); // Explore your kit gates Lesson 1
+    assert.equal(K[1].state, 'locked'); assert.equal(lockWhy(K, K[1], 'Lesson', true), 'Finish Explore your kit to unlock');
+    assert.equal(lessonStates(K, new Set(['jr-kit']))[1].state, 'ready'); assert.equal(lessonStates(K, new Set(['a']))[1].state, 'done'); }
+  assert.equal(lockWhy(L, L[1]), 'Finish Lesson 1 (Learn + Quiz + Build) to unlock');
+  L = at(['a'], 'help');
+  assert.deepEqual([L[0].state, L[1].state], ['done', 'ready'], 'built with help still unlocks the next');
+  L = at(['a'], 'self', [{ href: '#/l3/build/parts/l3-chassis', name: 'Chassis', got: null }]);
+  assert.deepEqual([L[0].state, L[0].href, L[1].state], ['doing', '#/l3/build/parts/l3-chassis', 'locked'], 'a car lesson also waits for the chassis');
+  assert.equal(lockWhy(L, L[1]), 'Finish Lesson 1 (Learn + Quiz + Chassis + Build) to unlock');
+  L = at(['c'], null);
+  assert.equal(L[2].state, 'done', 'a lesson finished before builds were tracked stays open'); }
+console.log('build unlock ok');
