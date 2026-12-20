@@ -111,13 +111,15 @@ export function createObstacleRig(group, root, tx, rx = tx, face = null, level =
   holder.add(anchor);
   group.add(holder, fx);
   const st = { kind: 'car', cm: 30, half: 0, top: 0, model: null, pings: [], raf: 0 };
-  const hit = () => { const p = from.clone().addScaledVector(dir, st.cm * K); p.y = Math.min(p.y, st.top * 0.7); return p; }; // where the sound meets the near face (the cone's lower edge, for a low toy car)
+  // where the echo R hears comes from: on a flat face square to the sensor, angle in = angle out, so the sound goes T → the point
+  // midway between T and R on the near face → R (a V). Lower for a low toy car (the cone's lower edge)
+  const hit = () => { const p = from.clone().lerp(to, 0.5).addScaledVector(dir, st.cm * K); p.y = Math.min(p.y, st.top * 0.7); return p; };
   const quiet = (m) => { m.raycast = () => {}; m.renderOrder = 3; fx.add(m); return m; };
 
-  // the beam: a faint cone, 15° each side of the axis, from T to the obstacle
+  // the beam: a faint cone, 15° each side of its axis, from T to the middle of the obstacle's face
   const coneGeo = new THREE.CylinderGeometry(Math.tan(BEAM), 0, 1, 40, 1, true).translate(0, 0.5, 0);
   const cone = quiet(new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: 0x2fb3a0, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false })));
-  cone.position.copy(from); cone.quaternion.setFromUnitVectors(Y, dir);
+  cone.position.copy(from);
   // R lights up when the echo reaches it
   const heard = quiet(new THREE.Mesh(new THREE.RingGeometry(5.2 * MM, 8.6 * MM, 32), new THREE.MeshBasicMaterial({ color: 0xf2a33a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })));
   heard.position.copy(to).addScaledVector(dir, 0.3 * MM); heard.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
@@ -127,7 +129,7 @@ export function createObstacleRig(group, root, tx, rx = tx, face = null, level =
     holder.position.copy(p);
     holder.rotation.y = Math.atan2(dir.x, dir.z); // local +Z along the beam, so local -Z faces the sensor
     anchor.position.set(0, st.top + 4 * MM, 0); // label dot just above the obstacle
-    cone.scale.setScalar(st.cm * K);
+    const P = hit(); cone.quaternion.setFromUnitVectors(Y, P.clone().sub(from).normalize()); cone.scale.setScalar(from.distanceTo(P));
   };
 
   function tick() {
@@ -142,7 +144,7 @@ export function createObstacleRig(group, root, tx, rx = tx, face = null, level =
         if (!m.visible) { if (r <= 0) alive = true; return; }
         alive = true;
         if (back <= 0) { // on its way out from T
-          m.geometry = capGeo(BEAM); m.position.copy(from); m.quaternion.setFromUnitVectors(Y, dir);
+          m.geometry = capGeo(BEAM); m.position.copy(from); m.quaternion.setFromUnitVectors(Y, p.out);
           m.scale.setScalar(r); m.material.color.set(0x2fb3a0); m.material.opacity = 0.5 * (1 - 0.45 * r / p.L);
         } else {         // the echo, spreading back out from the face it hit
           m.geometry = capGeo(p.spread); m.position.copy(p.P); m.quaternion.setFromUnitVectors(Y, p.back);
@@ -177,7 +179,7 @@ export function createObstacleRig(group, root, tx, rx = tx, face = null, level =
       const back = echo ? to.clone().sub(P).normalize() : dir.clone().negate().applyAxisAngle(Y, (Math.random() < 0.5 ? 1 : -1) * 1.2).setY(0.35).normalize();
       const fronts = Array.from({ length: PULSES }, () => quiet(new THREE.Mesh(capGeo(BEAM), new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }))));
       fronts.forEach((m) => { m.visible = false; });
-      st.pings.push({ t0: performance.now(), fronts, P, back, spread, echo, L: st.cm * K, Lb: echo ? to.distanceTo(P) : st.cm * K * 0.8 });
+      st.pings.push({ t0: performance.now(), fronts, P, out: P.clone().sub(from).normalize(), back, spread, echo, L: from.distanceTo(P), Lb: echo ? to.distanceTo(P) : st.cm * K * 0.8 });
       if (!st.raf) st.raf = requestAnimationFrame(tick);
     },
     /** start dragging at this (world) ray; returns ray → cm along the beam, or null when the ray misses the floor */

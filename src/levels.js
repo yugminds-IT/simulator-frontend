@@ -4,31 +4,27 @@
 const W = (pin, v) => ['write', pin, v], WAIT = (s) => ['wait', s], OUT = (pin) => ['mode', pin, 'output'];
 const RED = { id: 'led', port: 'd23', tint: 'red' };
 
-/** Level 1 lessons, written for the book. Record: { id, kit, chassis?, params?, heading, lede, features, observation, pinout, specs, blocks }. */
+/** Level 1 lessons, written for the book. Record: { id, kit, chassis?, params?, heading, lede, learn ([block colour, block, what it does]), observation (Build's "Running now"), blocks }; the Pinout tab is drawn from kit. */
 const L1_LESSONS = [
   { id: 'l1-blink', kit: [{ id: 'led', port: 'd13', tint: 'red' }],
-    heading: 'LED blinking', lede: 'Your first project: plug one LED module into the D13 port and make it blink. The program turns pin 13 on, waits, turns it off, waits, and repeats for ever.',
-    features: ['New part: the LED module. Its resistor (R1) keeps the LED safe', '"set digital pin high" turns the LED on, "low" turns it off', '"wait" pauses the program in seconds'],
-    observation: 'The red LED is on for 1 second and off for 1 second, again and again.',
-    pinout: [['D13 port', 'Red LED (GPIO 13)'], ['Cable', '3-pin: black GND · red 5 V · orange signal']], specs: [['Output', 'GPIO 13'], ['On time', '1 s'], ['Off time', '1 s']],
+    heading: 'LED blinking', lede: 'Make the red LED blink: on for 1 second, off for 1 second, again and again. Press Run to see it.',
+    observation: 'The red LED is on for 1 second and off for 1 second, again and again.', // Build's "Running now"
+    learn: [['pin', 'set digital pin high', 'turns the LED on'], ['pin', 'set digital pin low', 'turns the LED off'], ['ctrl', 'wait 1 seconds', 'waits before the next block']],
     blocks: { setup: [OUT(13)], loop: [W(13, 1), WAIT(1), W(13, 0), WAIT(1)] } },
   { id: 'l1-chase', kit: [{ id: 'led', port: 'd23', tint: 'red' }, { id: 'led', port: 'd32', tint: 'yellow' }, { id: 'led', port: 'd13', tint: 'green' }],
-    heading: 'LED chase pattern', lede: 'Plug in all three LED modules: red on D23, yellow on D32, green on D13. Light them one after another so the light seems to run along the row.',
-    features: ['Three outputs, only one on at a time', 'Each LED stays on for half a second', 'Make the waits shorter and the light runs faster'],
-    observation: 'Red, then yellow, then green light up one after another, each for half a second, and the pattern repeats.',
-    pinout: [['D23', 'Red LED'], ['D32', 'Yellow LED'], ['D13', 'Green LED']], specs: [['Outputs', '3'], ['Step time', '0.5 s']],
+    heading: 'LED chase pattern', lede: 'Light red, then yellow, then green, so the light runs along the row. Shorter waits make it run faster.',
+    observation: 'Red, then yellow, then green light up one after another, each for half a second, and the pattern repeats.', // Build's "Running now"
+    learn: [['pin', 'set digital pin IO23 high', 'red LED on'], ['ctrl', 'wait 0.5 seconds', 'stay on for half a second'], ['pin', 'set digital pin IO23 low', 'red off, then yellow, then green']],
     blocks: { setup: [OUT(23), OUT(32), OUT(13)], loop: [W(23, 1), WAIT(0.5), W(23, 0), W(32, 1), WAIT(0.5), W(32, 0), W(13, 1), WAIT(0.5), W(13, 0)] } },
   { id: 'l1-doorbell', kit: [RED, { id: 'buzzer', port: 'd13' }],
-    heading: 'Simple door bell', lede: 'A door bell that goes ding-dong. The buzzer on D13 plays a high note and then a low note, and the red LED on D23 flashes with it so you can see the bell too.',
-    features: ['New part: the buzzer module. A transistor on it switches the buzzer', '"play tone" sets the note and how long it plays', 'Ding = C5 (523 Hz), dong = G4 (392 Hz)'],
-    observation: 'Every 3 seconds the LED lights and the buzzer plays ding-dong, then the LED goes off.',
-    pinout: [['D13', 'Buzzer'], ['D23', 'Red LED']], specs: [['Ding', 'C5 · 523 Hz · 0.5 s'], ['Dong', 'G4 · 392 Hz · 0.8 s'], ['Gap', '3 s']],
+    heading: 'Simple door bell', lede: 'Make a door bell that goes ding-dong, with the red LED lighting up as it rings.',
+    observation: 'Every 3 seconds the LED lights and the buzzer plays ding-dong, then the LED goes off.', // Build's "Running now"
+    learn: [['sound', 'play tone note C5', 'ding: a high note'], ['sound', 'play tone note G4', 'dong: a lower note'], ['ctrl', 'wait 3 seconds', 'a pause before the next ring']],
     blocks: { setup: [OUT(23), OUT(13)], loop: [W(23, 1), ['tone', 13, 'C5', 0.5], ['tone', 13, 'G4', 0.8], W(23, 0), WAIT(3)] } },
   { id: 'l1-button-led', kit: [RED, { id: 'button', port: 'd34' }],
-    heading: 'Button-controlled LED', lede: 'Read the push button on the D34 input port and light the red LED on D23 only while the button is held down. Press and hold the button in the 3D view.',
-    features: ['New part: the push button module, an input', '"read digital pin" gives 1 while the button is pressed', '"if … then … else" picks what to do', 'Try it: swap the button for the touch sensor on D34. Same program, touch instead of press'],
-    observation: 'The red LED turns on while the button is pressed and turns off when you let go.',
-    pinout: [['D34', 'Push button (input)'], ['D23', 'Red LED']], specs: [['Input', 'GPIO 34 (input only)'], ['Checks', 'every 0.1 s']],
+    heading: 'Button-controlled LED', lede: 'Press and hold the button in the 3D view: the red LED stays on only while you hold it.',
+    observation: 'The red LED turns on while the button is pressed and turns off when you let go.', // Build's "Running now"
+    learn: [['ctrl', 'if read digital pin IO34 = 1', 'is the button pressed?'], ['pin', 'set digital pin IO23 high', 'yes: red LED on'], ['pin', 'set digital pin IO23 low', 'no (else): LED off']],
     blocks: { setup: [OUT(23), ['mode', 34, 'input']], loop: [['if', ['read', 34, 1], [W(23, 1)], [W(23, 0)]], WAIT(0.1)] } },
 ];
 
@@ -40,34 +36,27 @@ const SHOW = (lines) => [['oledClear'], ...lines.flatMap((t, i) => TXT(0, i * 16
 const ROOM = { key: 'light', label: 'Room light', min: 0, max: 100, step: 1, unit: '%', value: 20 }; // + the desk lamp to drag
 const L2_LESSONS = [
   { id: 'l2-night-light', kit: [{ id: 'ldr', port: 'd34' }, LED23], params: [ROOM],
-    heading: 'Simple night light', lede: 'A night light that switches itself on. The LDR sensor module on D34 tells the ESP32 whether it is bright or dark, and the red LED on D23 glows in the dark. Drag the desk lamp, switch it off, or dim the room.',
-    features: ['New part: the LDR sensor module. Its digital output reads 1 in bright light and 0 in the dark', 'Calibrate first: find YOUR bright, indoor, dim and dark values before writing the program', '"if read digital pin IO34 = 0" means "if it is dark"'],
-    observation: 'The red LED module glows when the LDR sensor module detects darkness in the surroundings.',
-    pinout: [['D34', 'LDR sensor module (input)'], ['D23', 'Red LED module']], specs: [['Input', 'GPIO 34, digital'], ['Dark', 'reads 0'], ['Bright', 'reads 1']],
+    heading: 'Simple night light', lede: 'A night light that turns itself on in the dark. Drag the desk lamp, switch it off, or dim the room.',
+    observation: 'The red LED module glows when the LDR sensor module detects darkness in the surroundings.', // Build's "Running now"
+    learn: [['ctrl', 'if read digital pin IO34 = 0', 'is it dark? (0 = dark)'], ['pin', 'set digital pin IO23 high', 'yes: red LED on'], ['pin', 'set digital pin IO23 low', 'no (else): LED off']],
     blocks: { setup: [IN34, OUT(23)], loop: [['if', ['read', 34, 0], [W(23, 1)], [W(23, 0)]]] } },
   { id: 'l2-light-display', kit: [{ id: 'ldr', port: 'd34' }, LED23, OLED], params: [ROOM],
-    heading: 'Light level display', lede: 'The night light gets a screen. The OLED on the I2C port shows whether the light is on, and whether the LED is on, every second.',
-    features: ['New part: the OLED display, 128 × 64 pixels, on the I2C port', 'Draw first, then show: "oled print" writes into memory and "refresh oled display" puts it on the screen', 'Each line is 16 pixels lower: y = 0, 16, 32'],
-    observation: 'In bright light the OLED shows "Light: ON" and "LED: OFF". In the dark it shows "Light: OFF" and "LED: ON", and the red LED glows.',
-    pinout: [['D34', 'LDR sensor module'], ['D23', 'Red LED module'], ['I2C', 'OLED: SDA D21, SCL D22']], specs: [['Screen', '128 × 64, I2C 0x3C'], ['Text size', '6 × 8 pixels'], ['Updates', 'every 1 s']],
+    heading: 'Light level display', lede: 'Your night light gets a screen! The OLED shows if the room is light or dark, and if the LED is on.',
+    observation: 'In bright light the OLED shows "Light: ON" and "LED: OFF". In the dark it shows "Light: OFF" and "LED: ON", and the red LED glows.', // Build's "Running now"
+    learn: [['ctrl', 'if read digital pin IO34 = 1', 'is it bright? (1 = light)'], ['serial', 'oled print Light: ON', 'writes the words, still hidden'], ['serial', 'refresh oled display', 'shows them on the screen']],
     blocks: { setup: [OUT(23), IN34, ...OLED_ON, ...SHOW(['Light Level', 'Display', 'Starting...']), WAIT(1)],
       loop: [['oledClear'], ...TXT(0, 0, 'Light Level'), ['if', ['read', 34, 1],
         [W(23, 0), ...TXT(0, 16, 'Light: ON'), ...TXT(0, 32, 'LED: OFF'), ['oledShow'], WAIT(1)],
         [W(23, 1), ...TXT(0, 16, 'Light: OFF'), ...TXT(0, 32, 'LED: ON'), ['oledShow'], WAIT(1)]]] } },
   { id: 'l2-hand-wave', kit: [{ id: 'ir', port: 'd34' }, LED23], params: [{ key: 'ircm', label: 'Hand distance', min: 1, max: 30, step: 1, unit: 'cm', value: 20 }],
-    heading: 'Hand-wave detector', lede: 'Wave your hand in front of the IR sensor module on D34 and the red LED on D23 lights up. Drag the hand closer or further, or click it to try a white or a black card.',
-    features: ['New part: the IR sensor module. Its IR LED shines invisible infrared light (drawn purple, the way a phone camera shows it); the dark receiver next to it catches what bounces back',
-      'It only answers yes or no: D34 reads 1 while it sees something, 0 when it does not',
-      'White bounces back the most infrared, so it is seen from far away; black soaks it up and is seen only up close',
-      'Turn the R6 trimmer to change how far it can see. The program checks once a second'],
-    observation: 'The red LED glows while the hand is close enough for the IR sensor to see it, and goes off when you move it away.',
-    pinout: [['D34', 'IR sensor module (input)'], ['D23', 'Red LED module']], specs: [['Input', 'GPIO 34, digital'], ['Something seen', 'reads 1'], ['Range', 'about 2–30 cm, set by R6'], ['Checks', 'every 1 s']],
+    heading: 'Hand-wave detector', lede: 'Wave your hand near the IR sensor to light the LED. Click the hand to try a white or a black card.',
+    observation: 'The red LED glows while the hand is close enough for the IR sensor to see it, and goes off when you move it away.', // Build's "Running now"
+    learn: [['ctrl', 'if read digital pin IO34 = 1', 'does it see something? (1 = yes)'], ['pin', 'set digital pin IO23 high', 'yes: red LED on'], ['ctrl', 'wait 1 seconds', 'it checks once a second']],
     blocks: { setup: [OUT(23), IN34], loop: [['if', ['read', 34, 1], [W(23, 1)], [W(23, 0)]], WAIT(1)] } },
   { id: 'l2-smart-traffic', kit: [{ id: 'traffic', port: 'rgy' }, OLED],
-    heading: 'Smart traffic light', lede: 'A real traffic light sequence on the traffic light module, with the OLED showing the current phase and what cars should do.',
-    features: ['New part: the traffic light module on the RGY port: D23 red, D33 yellow, D32 green', 'Green 5 s, yellow 2 s, red 5 s', 'Switch one light off before the next one comes on'],
-    observation: 'The OLED display module shows the traffic signal while the green, yellow and red LEDs cycle for 5 s, 2 s and 5 s, repeating continuously.',
-    pinout: [['D23', 'Red'], ['D33', 'Yellow'], ['D32', 'Green'], ['I2C', 'OLED']], specs: [['Green', '5 s · Cars GO!'], ['Yellow', '2 s · Slow Down!'], ['Red', '5 s · Cars STOP!']],
+    heading: 'Smart traffic light', lede: 'A real traffic light: green for 5 s, yellow for 2 s, red for 5 s, with the OLED telling cars what to do.',
+    observation: 'The OLED display module shows the traffic signal while the green, yellow and red LEDs cycle for 5 s, 2 s and 5 s, repeating continuously.', // Build's "Running now"
+    learn: [['pin', 'set digital pin IO32 high', 'green light on'], ['ctrl', 'wait 5 seconds', 'cars go for 5 seconds'], ['pin', 'set digital pin IO32 low', 'off before yellow comes on']],
     blocks: { setup: [OUT(23), OUT(33), OUT(32), ...OLED_ON, W(23, 0), W(33, 0), W(32, 0), ...SHOW(['Smart Traffic', 'Light', 'Starting...']), WAIT(1)],
       loop: [W(32, 1), ...SHOW(['Phase:', 'GREEN', 'Cars GO!']), WAIT(5), W(32, 0),
         W(33, 1), ...SHOW(['Phase:', 'YELLOW', 'Slow Down!']), WAIT(2), W(33, 0),
@@ -81,22 +70,19 @@ const OBJ = { key: 'cm', label: 'Object at', min: 2, max: 200, step: 1, unit: 'c
 const ALERT = (word) => [...TXT(0, 32, 'Alert:'), ...TXT(0, 48, word), ['oledShow']];
 const L3_LESSONS = [
   { id: 'l3-pattern', kit: [], chassis: true,
-    heading: 'Pattern mover', lede: 'Your first program on wheels: drive forward, stop, turn 90°, forever, so the robot keeps tracing a square and coming back to where it started.',
-    features: ['New: the motor driver. IO27/IO14 drive the left wheels, IO26/IO25 the right wheels', 'Forward: both sides forward. Spin clockwise: left forward, right backward', 'The forever loop runs one side and one corner each time round, so the robot keeps tracing squares', 'Adjust the 0.5 s turn wait until each corner is 90°'],
-    observation: 'The robot moves forward for 1 second, stops briefly, turns approximately 90°, and repeats this forever, tracing the same square again and again. Press Stop to end it.',
-    pinout: [['IO27 / IO14', 'Left motors (A)'], ['IO26 / IO25', 'Right motors (B)']], specs: [['Side', '1 s forward'], ['Corner', '0.5 s spin (tune it)'], ['Pauses', '0.2 s']],
+    heading: 'Pattern mover', lede: 'Your robot drives forward, stops and turns, again and again, so it traces a square.',
+    observation: 'The robot moves forward for 1 second, stops briefly, turns approximately 90°, and repeats this forever, tracing the same square again and again. Press Stop to end it.', // Build's "Running now"
+    learn: [['pin', 'set digital pin IO27 high', 'left wheels forward'], ['pin', 'set digital pin IO25 high', 'right wheels backward: it spins'], ['ctrl', 'wait 0.5 seconds', 'turn time: change it to get a square corner']],
     blocks: { setup: [...MOTORS_OUT], loop: [...FWD(), WAIT(1), ...STOP(), WAIT(0.2), ...M(1, 0, 0, 1), WAIT(0.5), ...STOP(), WAIT(0.2)] } }, // forever: one side and one corner per pass
   { id: 'l3-manual', kit: [{ id: 'button', port: 'd35' }], chassis: true,
-    heading: 'Manual drive robot', lede: 'Momentary control: hold the push button and the robot drives forward, let go and it stops at once. Press and hold the button in the 3D view.',
-    features: ['Momentary control: moves only while the button is held, so there is no runaway robot', 'The forever loop checks the button many times a second, so it feels instant', '"if … else" maps it exactly: pressed → forward, else → stop', 'The button goes on the D35 port: the program reads IO35'],
-    observation: 'The robot moves forward continuously while the push button module is pressed. As soon as the button is released, the robot stops immediately.',
-    pinout: [['D35', 'Push button module'], ['IO27 / IO14', 'Left motors'], ['IO26 / IO25', 'Right motors']], specs: [['Control', 'Momentary (hold to move)']],
+    heading: 'Manual drive robot', lede: 'Hold the button in the 3D view and the robot drives forward. Let go and it stops at once.',
+    observation: 'The robot moves forward continuously while the push button module is pressed. As soon as the button is released, the robot stops immediately.', // Build's "Running now"
+    learn: [['ctrl', 'if read digital pin IO35 = 1', 'is the button held?'], ['pin', 'set digital pin IO27 high', 'yes: wheels forward'], ['pin', 'set digital pin IO27 low', 'no (else): all wheels stop']],
     blocks: { setup: [['mode', 35, 'input'], ...MOTORS_OUT], loop: [['if', ['read', 35, 1], FWD(), STOP()]] } },
   { id: 'l3-distance-alarm', kit: [US, { id: 'traffic', port: 'rgy' }, { id: 'buzzer', port: 'd13' }, OLED], params: [OBJ],
-    heading: 'Distance alarm', lede: 'Measure distance with the ultrasonic sensor and give alerts that get stronger as an object comes closer: lights, beeps and a live reading on the OLED. Drag the object or use the slider.',
-    features: ['New part: the ultrasonic sensor on the ULTRASONIC port (TRIG D19, ECHO D18)', 'Store the reading in a variable, "distance", then use it everywhere: one reading per loop', 'Within 30 cm: green and a slow beep. Within 15 cm: yellow and fast beeps. Within 5 cm: red and a constant buzz', 'Real readings wobble a little: use 32 cm instead of 30 to stop flickering at the edge'],
-    observation: 'The OLED shows the live distance. With nothing near it shows "Alert: NONE" and the lights and buzzer are off. Within 30 cm the green LED turns on with a slow beep ("Alert: WARN"), within 15 cm the yellow LED and fast beeps ("Alert: DANGER"), and within 5 cm the red LED and a constant buzz ("Alert: CRITICAL").',
-    pinout: [['ULTRASONIC', 'TRIG D19, ECHO D18'], ['RGY', 'D23 red, D33 yellow, D32 green'], ['D13', 'Buzzer'], ['I2C', 'OLED']], specs: [['WARN', 'under 30 cm · beep every 1 s'], ['DANGER', 'under 15 cm · 3 beeps a second'], ['CRITICAL', 'under 5 cm · constant']],
+    heading: 'Distance alarm', lede: 'The closer something gets, the stronger the alarm: lights, beeps and the distance on the OLED.',
+    observation: 'The OLED shows the live distance. With nothing near it shows "Alert: NONE" and the lights and buzzer are off. Within 30 cm the green LED turns on with a slow beep ("Alert: WARN"), within 15 cm the yellow LED and fast beeps ("Alert: DANGER"), and within 5 cm the red LED and a constant buzz ("Alert: CRITICAL").', // Build's "Running now"
+    learn: [['var', 'set distance to ultrasonic sensor', 'how far away, in cm'], ['ctrl', 'if distance < 30', 'near: green light and slow beeps'], ['ctrl', 'if distance < 5', 'very near: red light and a nonstop buzz']],
     blocks: { setup: [OUT(23), OUT(33), OUT(32), OUT(13), ...OLED_ON, W(23, 0), W(33, 0), W(32, 0), W(13, 0), ...SHOW(['Distance Alarm', 'Starting...']), WAIT(1)],
       loop: [['setDist', 'distance', 19, 18], ['oledClear'], ...TXT(0, 0, 'Distance:'), ['oledPrintVar', 'distance', 'warp'], ...TXT(0, 8, 'cm'),
         ['if', ['var', 'distance', '<', 5], [W(23, 1), W(33, 0), W(32, 0), W(13, 1), ...ALERT('CRITICAL')],
@@ -104,17 +90,15 @@ const L3_LESSONS = [
             [['if', ['var', 'distance', '<', 30], [W(23, 0), W(33, 0), W(32, 1), ...ALERT('WARN'), W(13, 1), WAIT(0.5), W(13, 0), WAIT(0.5)],
               [W(23, 0), W(33, 0), W(32, 0), W(13, 0), ...ALERT('NONE')]]]]]]] } },
   { id: 'l3-obstacle', kit: [US], chassis: true, params: [OBJ],
-    heading: 'Obstacle avoidance', lede: 'The robot drives forward on its own. When the ultrasonic sensor sees something closer than 20 cm it stops, turns right and carries on. Drag the obstacle in front of it.',
-    features: ['Custom blocks: drive_forward, turn_right and stop_robot each hold the 4 motor pins, so the main program reads like a story', 'One distance reading per loop, stored in the "distance" variable', 'Turn right: left wheels forward, right wheels stopped'],
-    observation: 'The robot drives forward. When an object comes within 20 cm it stops, turns right for half a second, stops, and then drives on.',
-    pinout: [['ULTRASONIC', 'TRIG D19, ECHO D18'], ['IO27 / IO14', 'Left motors'], ['IO26 / IO25', 'Right motors']], specs: [['Too close', 'under 20 cm'], ['Turn', '0.5 s right']],
+    heading: 'Obstacle avoidance', lede: 'The robot drives on its own and turns away from anything closer than 20 cm. Drag the obstacle near it.',
+    observation: 'The robot drives forward. When an object comes within 20 cm it stops, turns right for half a second, stops, and then drives on.', // Build's "Running now"
+    learn: [['fn', 'drive_forward', 'a block you make: all 4 wheel pins in one'], ['ctrl', 'if distance < 20', 'too close? stop and turn'], ['fn', 'turn_right', 'left wheels go, right wheels stop']],
     blocks: { funcs: { drive_forward: FWD(), turn_right: M(1, 0, 0, 0), stop_robot: STOP() }, setup: [...MOTORS_OUT],
       loop: [['setDist', 'distance', 19, 18], ['if', ['var', 'distance', '<', 20], [['call', 'stop_robot'], WAIT(0.3), ['call', 'turn_right'], WAIT(0.5), ['call', 'stop_robot']], [['call', 'drive_forward']]]] } },
   { id: 'l3-line', kit: [{ id: 'ir', port: 'd36' }, { id: 'ir', port: 'd35' }], chassis: true, params: [{ key: 'drift', label: 'Car position on the tape', min: -100, max: 100, step: 1, unit: '', value: 0 }],
-    heading: 'Line following robot', lede: 'Two IR sensors look down at a black tape track. The robot drives straight while the tape is between them and steers back when one sensor lands on the tape. Push the car off the line with the slider and watch it correct.',
-    features: ['Left IR sensor on D36, right IR sensor on D35, both pointing down', 'Over the black tape a sensor reads 1; over the white floor it reads 0', '"and" checks both sensors at once: 0 and 0 → go straight', 'Calibrate both sensor trimmers over the white floor and the black tape first'],
-    observation: 'With both sensors either side of the tape, the robot drives forward. When it drifts right, the left sensor goes onto the tape and the robot steers left; when it drifts left, it steers right. If it loses the tape completely, both sensors read high and the robot stops.',
-    pinout: [['D36', 'Left IR sensor'], ['D35', 'Right IR sensor'], ['IO27 / IO14', 'Left motors'], ['IO26 / IO25', 'Right motors']], specs: [['Track', 'black electrical tape on a light floor'], ['Custom blocks', 'go_straight, steer_left, steer_right, lost_line']],
+    heading: 'Line following robot', lede: 'Two sensors look down at the black tape and keep the robot on it. Push the car off with the slider.',
+    observation: 'With both sensors either side of the tape, the robot drives forward. When it drifts right, the left sensor goes onto the tape and the robot steers left; when it drifts left, it steers right. If it loses the tape completely, both sensors read high and the robot stops.', // Build's "Running now"
+    learn: [['var', 'set leftVal to read digital pin IO36', '1 = on the tape'], ['ctrl', 'if leftVal = 0 and rightVal = 0', 'both on white: go straight'], ['fn', 'steer_left', 'left sensor on the tape: steer back']],
     blocks: { funcs: { steer_left: M(0, 0, 1, 0), go_straight: FWD(), steer_right: M(1, 0, 0, 0), lost_line: STOP() },
       setup: [...MOTORS_OUT, ['mode', 36, 'input'], ['mode', 35, 'input']],
       loop: [['setRead', 'leftVal', 36], ['setRead', 'rightVal', 35],

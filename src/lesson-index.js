@@ -1,26 +1,26 @@
 // A book's lessons index (Scratch and the Tech Explorers books): lessons open one by one, each is Learn then Quiz,
 // and the index tracks where every lesson stands. Also the quiz page for books whose lessons have no quiz of their own.
 import { sfx } from './sfx.js';
+import { isStaff } from './access.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /** Where each lesson stands. A lesson unlocks when the one before it is complete: Learn (+ Quiz) and, if it has one, its build.
  *  list: [{ id, href, title, builds?: [{ href, got: self | help | null, name? ('Chassis'; none = the lesson's own wiring build) }] }] in book order. done: Set of finished lesson ids. learn: { id: [learn steps done, learn steps] }.
- *  A lesson finished before builds were tracked stays open.
+ *  A lesson finished before builds were tracked stays open. Staff (teachers, admins) have every lesson and quiz open.
  *  → [{ ...lesson, n, state: done | doing | ready | locked, learn: [done, of], quiz: passed | open | locked, builds }] */
 export const lessonStates = (list, done, learn = {}) => list.map((x, i) => {
   const whole = (y) => done.has(y.id) && (y.builds || []).every((b) => b.got), learnt = done.has(x.id), fin = whole(x);
-  const [d = 0, t = 0, todo] = learn[x.id] || [], open = learnt || i === 0 || whole(list[i - 1]);
-  return { ...x, n: i + 1, learn: [learnt ? t : d, t], todo: fin ? '' : learnt ? 'its build' : todo, quiz: learnt ? 'passed' : open && d >= t ? 'open' : 'locked',
-    builds: x.builds || [], href: learnt && !fin ? x.builds.find((b) => !b.got).href : x.href, // the lesson is learnt: a build is what's left
+  const [d = 0, t = 0, todo] = learn[x.id] || [], staff = isStaff(), open = staff || learnt || i === 0 || done.has(list[i - 1].id); // learning opens the next lesson; builds are a choice, reminded at the book's end
+  return { ...x, n: i + 1, learn: [learnt ? t : d, t], todo: fin ? '' : learnt ? 'its build' : todo, quiz: learnt ? 'passed' : open && (staff || d >= t) ? 'open' : 'locked',
+    builds: x.builds || [], href: x.href,
     state: fin ? 'done' : !open ? 'locked' : d || learnt ? 'doing' : 'ready' };
 });
 /** why lesson x is locked, for the card and the notice: what is still to do in the lesson before it */
 export const lockWhy = (list, x, unit = 'Lesson', noQuiz = false) => {
   const p = list[x.n - 2];
   if (p?.kitbox) return `Finish ${p.title} to unlock`; // the book's first chapter: open every part, or Done exploring
-  const need = [...(noQuiz ? [] : ['Learn', 'Quiz']), ...(p?.builds || []).map((b) => b.name || 'Build')];
-  return `Finish ${unit} ${x.n - 1}${need.length > 1 ? ` (${need.join(' + ')})` : need.length ? ' and its build' : ''} to unlock`;
+  return `Finish ${unit} ${x.n - 1}${noQuiz ? '' : ' (Learn + Quiz)'} to unlock`;
 };
 
 const ST = { done: 'Completed', doing: 'In progress', ready: 'Ready to start', locked: 'Locked' };
@@ -38,10 +38,10 @@ export function renderLessonIndex(el, o) {
     const shut = x.state === 'locked' && !o.staff, [d, t] = x.learn, tag = shut ? 'div' : 'a';
     const go = x.state === 'locked' ? (o.staff ? 'Preview' : 'Locked') : { done: 'Review', doing: 'Continue', ready: 'Start' }[x.state];
     return `<li class="proj sc-l${x === next ? ' cur' : ''}" data-state="${x.state}"><${tag} class="proj-in"${shut ? ' aria-disabled="true"' : ` href="${x.href}"`}>${x.art || ''}
-      <span class="proj-txt"><i class="proj-n">${unit} ${x.n} · <em>${ST[x.state]}</em></i><b>${esc(x.title)}</b>
+      <span class="proj-txt"><i class="proj-n">${unit} ${x.n}${o.staff ? '' : ` · <em>${ST[x.state]}</em>`}</i><b>${esc(x.title)}</b>
         <small>${x.state === 'locked' ? lockWhy(list, x, unit, o.noQuiz) : esc(x.sub || '')}</small>
-        <span class="sc-trk"><span class="sc-lrn">Learn <span class="m" aria-hidden="true"><i style="width:${t ? (d / t) * 100 : 0}%"></i></span> ${d}/${t}</span>
-          ${o.noQuiz ? '' : `<span class="sc-qz" data-q="${x.quiz}">${QZ[x.quiz]}</span>`}</span>${x.todo && x.state === 'doing' ? `<small class="sc-todo">Still to finish: ${esc(x.todo)}</small>` : ''}</span>
+        ${o.staff ? '' : `<span class="sc-trk"><span class="sc-lrn">Learn <span class="m" aria-hidden="true"><i style="width:${t ? (d / t) * 100 : 0}%"></i></span> ${d}/${t}</span>
+          ${o.noQuiz ? '' : `<span class="sc-qz" data-q="${x.quiz}">${QZ[x.quiz]}</span>`}</span>${x.todo && x.state === 'doing' ? `<small class="sc-todo">Still to finish: ${esc(x.todo)}</small>` : ''}`}</span>
       <span class="proj-st">${x.state === 'locked' ? LOCK : ''}${go}</span></${tag}></li>`;
   };
   const of = (b) => list.filter((x) => x.builds.some((y) => y.href === b.href)); // the lessons a build belongs to (a car's chassis serves several)
@@ -50,15 +50,15 @@ export function renderLessonIndex(el, o) {
     const what = locked ? lockWhy(list, x, unit, o.noQuiz) : `${unit}${xs.length > 1 ? 's' : ''} ${LIST.format(xs.map((y) => `${y.n}`))} ${(b.name || 'circuit').toLowerCase()}`;
     return `<li class="bt" data-b="${st}"><${tag} class="bt-in"${shut ? ' aria-disabled="true"' : ` href="${b.href}"`}><span class="bt-art">${x.art || ''}</span>
       <span class="bt-txt"><b>${esc(xs.length > 1 ? b.name : x.title)}</b><small>${esc(what)}</small>
-        <span class="bt-led"><i aria-hidden="true"></i>${{ self: 'Built yourself', help: 'Built with help', todo: 'Not built yet', locked: 'Locked' }[st]}</span></span>
+        ${o.staff ? '' : `<span class="bt-led"><i aria-hidden="true"></i>${{ self: 'Built yourself', help: 'Built with help', todo: 'Not built yet', locked: 'Locked' }[st]}</span>`}</span>
       <span class="bt-go${st === 'todo' ? ' act' : ''}">${locked ? LOCK : ''}${b.got ? 'Review' : locked ? (o.staff ? 'Preview' : 'Locked') : 'Build'}</span></${tag}></li>`;
   };
   el.innerHTML = `<div class="hwash sc-page ${o.cls || ''}">${o.head}
     <section class="bhero hwrap sc-hero"><div class="kc-art sc-art-wrap">${o.art}</div>
-      <div><h1>${esc(o.title)}</h1><p class="lede">${esc(o.lede)}</p>
-        <dl class="sc-sum"><div data-s="done"><dt>Completed</dt><dd>${got}</dd></div><div data-s="doing"><dt>In progress</dt><dd>${count('doing')}</dd></div><div data-s="todo"><dt>Pending</dt><dd>${count('ready') + count('locked')}</dd></div></dl>
+      <div><h1>${esc(o.title)}</h1><p class="lede">${esc(o.staff ? `${o.lede.replace(/ ?Lessons open one by one.*$/, "")} Every lesson is open for you.`.trim() : o.lede)}</p>
+        ${o.staff ? '' : `<dl class="sc-sum"><div data-s="done"><dt>Completed</dt><dd>${got}</dd></div><div data-s="doing"><dt>In progress</dt><dd>${count('doing')}</dd></div><div data-s="todo"><dt>Pending</dt><dd>${count('ready') + count('locked')}</dd></div></dl>
         <dl class="meters"><div><dt>Book progress · ${got} of ${list.length} ${unit.toLowerCase()}s</dt><dd>${pct}%</dd><span class="m"><i style="width:${pct}%"></i></span></div>${bl.length ? `
-          <div><dt>Builds · ${bGot} of ${bl.length} built${bSelf ? `, ${bSelf} by yourself` : ''}</dt><dd>${Math.round((bGot / bl.length) * 100)}%</dd><span class="m b"><i style="width:${(bGot / bl.length) * 100}%"></i></span></div>` : ''}</dl>
+          <div><dt>Builds · ${bGot} of ${bl.length} built${bSelf ? `, ${bSelf} by yourself` : ''}</dt><dd>${Math.round((bGot / bl.length) * 100)}%</dd><span class="m b"><i style="width:${(bGot / bl.length) * 100}%"></i></span></div>` : ''}</dl>`}
         <div class="acts"><a class="pill amber big" href="${(next || list[0]).href}">${next ? (next.state === 'doing' ? 'Continue' : 'Start') : 'Review'}: ${unit} ${(next || list[0]).n}</a>${o.acts || ''}</div></div></section>
     <section class="hwrap bsec${bl.length ? ' two' : ''}" aria-labelledby="sc-ls"><h2 id="sc-ls">${unit}s</h2>
       <ol class="projs sc-idx">${list.map(card).join('')}</ol>${bl.length ? `

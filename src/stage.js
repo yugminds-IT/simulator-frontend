@@ -267,15 +267,17 @@ export function createStage(el) {
         root.rotateOnWorldAxis(new THREE.Vector3(1, 0, 0), 0.45);
       }
       if (m.at?.edge && !rows) root.rotation.y = (m.at.edge === 'front' ? -Math.PI / 2 : Math.PI / 2) - (CONNECTOR_YAW[m.id] || 0); // m.at: { edge: front (-z) | rear (+z), x mm }: plugs face the board
+      if (m.turn) root.rotation.y += m.turn * Math.PI / 180; // m.turn: degrees, turned flat on the desk
+      if (m.wheelUrl) await fitWheel(root, m.wheelUrl); // a TT motor with its wheel on: it stands on the wheel (y below), and the row keeps clear of it
       root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root);
-      placed.push({ ...m, root, side, z: c.z, x: c.x, box, portPins, byNumber: rows, y: m.id === 'oled' && !rows ? -box.min.y : 0, // a tilted module rests on its lowest edge
+      placed.push({ ...m, root, side, z: c.z, x: c.x, box, portPins, byNumber: rows, y: (m.id === 'oled' && !rows) || m.wheelUrl ? -box.min.y : 0, // a tilted module rests on its lowest edge
         dirA: rows ? new THREE.Vector3(0, 0, -Math.sign(side)) : m.at?.edge ? new THREE.Vector3(0, 0, m.at.edge === 'front' ? 1 : -1) : new THREE.Vector3(-side, 0, 0) });
     }
     if (rows) for (const side of [-2, 2]) { // a row of modules along the board edge, kept from overlapping
       const list = placed.filter((p) => p.side === side).sort((a, b) => a.x - b.x);
       for (let i = 1; i < list.length; i++) {
-        const min = list[i - 1].x + list[i - 1].box.max.x - list[i].box.min.x + 10 * MM;
+        const w = (p) => p.box.max.x - p.box.min.x, min = list[i - 1].x + (w(list[i - 1]) + w(list[i])) / 2 + (list[i].turn ? 30 : 10) * MM; // each box is centred on its x below; a turned module's cable bends in beside it
         if (list[i].x < min) list[i].x = min;
       }
     }
@@ -288,7 +290,7 @@ export function createStage(el) {
       }
     }
     for (const p of placed) {
-      if (rows) { p.root.position.set(p.x - (p.box.min.x + p.box.max.x) / 2, 0, p.side > 0 ? halfZ + 34 * MM - p.box.min.z : -halfZ - 34 * MM - p.box.max.z); g.add(p.root); continue; }
+      if (rows) { p.root.position.set(p.x - (p.box.min.x + p.box.max.x) / 2 + (p.shift || 0) * MM, p.y, p.side > 0 ? halfZ + 34 * MM - p.box.min.z : -halfZ - 34 * MM - p.box.max.z); g.add(p.root); continue; }
       // the ultrasonic's beam points toward the viewer: when modules sit in front of it on its side, it moves out past them into its own lane
       const ahead = !chassis && p.id === 'ultrasonic' ? placed.filter((q) => q !== p && q.side === p.side && !q.at && q.z > p.z) : [];
       const lane = ahead.length ? Math.max(...ahead.map((q) => q.box.max.x - q.box.min.x)) + 22 * MM : 0;
@@ -832,7 +834,11 @@ export function createStage(el) {
     const fixed = fd && !solder && dupontOn(from, fd); // solder: the lead is soldered onto the module (a motor terminal)
     if (fixed) { content.add(fixed.mesh); from = fixed.out.clone().addScaledVector(fd, -MM); }
     const up = new THREE.Vector3(0, 1, 0), plane = new THREE.Plane(up, -(at.isVector3 ? at : wp(at)).y), p = new THREE.Vector3();
-    const home = from.clone().addScaledVector(up, 16 * MM);
+    // a motor lead (solder) acts like a real one: a fixed length, it waits up beside the motor, arches over the top, pulls taut, and snaps onto its pin when close
+    const target = at.isVector3 ? at : wp(at);
+    const len = Math.max(70 * MM, from.distanceTo(target) * 1.3); // ponytail: one lead length per wire; real kits' leads are 10–15 cm
+    const toward = target.clone().sub(from).setY(0).normalize();
+    const home = solder ? from.clone().addScaledVector(toward, 20 * MM).setY(Math.max(from.y, target.y) + 18 * MM) : from.clone().addScaledVector(up, 16 * MM);
     const handle = new THREE.Mesh(unitBox, dupont ? new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.55, emissive: 0xffb020, emissiveIntensity: 0.35 }) : new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.5, emissive: 0xffb020, emissiveIntensity: 0.4 }));
     if (dupont) { handle.scale.set(2.5 * MM, 14 * MM, 2.5 * MM); const hit = new THREE.Mesh(unitBox, hitMat); hit.scale.set(5, 1, 5); handle.add(hit); } // a 2.5 mm housing is too thin to grab: a finger-sized box around it
     else handle.scale.set(9 * MM, 7 * MM, 9 * MM);
@@ -840,13 +846,24 @@ export function createStage(el) {
     let tube = null;
     const place = (q) => {
       handle.position.copy(q);
-      const end = q.clone().addScaledVector(up, (dupont ? 7 : -3) * MM), mid = from.clone().lerp(end, 0.5);
-      mid.y = Math.max(from.y, end.y) + Math.max(10 * MM, from.distanceTo(end) * 0.25);
+      const end = q.clone().addScaledVector(up, (dupont ? 7 : -3) * MM), mid = from.clone().lerp(end, 0.5), out = from.clone().addScaledVector(fd || up, 6 * MM);
+      const pts = [from, out, mid, end];
+      mid.y = Math.max(from.y, end.y) + Math.max(10 * MM, from.distanceTo(end) * 0.25); // arches over the top
+      if (solder) pts.splice(3, 0, end.clone().addScaledVector(up, 5 * MM)); // into the top of the housing
       if (tube) { content.remove(tube); tube.geometry.dispose(); }
-      tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([from, from.clone().addScaledVector(fd || up, 6 * MM), mid, end], false, 'centripetal'), 48, 0.6 * MM, 6), new THREE.MeshStandardMaterial({ color, roughness: 0.45 }));
+      tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 64, 0.6 * MM, 6), new THREE.MeshStandardMaterial({ color, roughness: 0.45 }));
       tube.raycast = () => {}; content.add(tube);
     };
-    const move = (r) => { if (r.intersectPlane(plane, p)) place(p.clone().addScaledVector(up, 8 * MM)); };
+    const move = (r) => {
+      if (!r.intersectPlane(plane, p)) return;
+      if (solder) {
+        const v = p.clone().sub(from); if (v.length() > len) p.copy(from).addScaledVector(v.normalize(), len); // the lead is only so long: it pulls taut
+        const snap = Math.hypot(p.x - target.x, p.z - target.z) < 7 * MM; // close enough: it finds the pin, like a connector does
+        if (snap) p.copy(target);
+        handle.material.emissive.setHex(snap ? 0x22c55e : 0xffb020); handle.material.emissiveIntensity = snap ? 0.8 : 0.35;
+      }
+      place(p.clone().addScaledVector(up, 8 * MM));
+    };
     move.drop = () => onDrop(handle.position.clone().addScaledVector(up, -8 * MM));
     content.add(handle); place(home); wireEnds.set(handle, move); handle.children.forEach((c) => wireEnds.set(c, move));
     const key = `drag:${handle.uuid}`;
@@ -978,10 +995,14 @@ export function createStage(el) {
       g.add(face, line);
       items.push({ role, face, pin, line, at: center.clone(), shake: 0 });
     }
+    let order = [...items]; // sig, gnd, 5v: a column's pins sit in a line, so the labels go this way or reversed
     const layout = () => {
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), down = new THREE.Vector3(0, -4.8 * MM, 0).applyQuaternion(camera.quaternion);
-      [...items].sort((a, b) => a.pin.clone().project(camera).x - b.pin.clone().project(camera).x)
-        .forEach((it, k) => { it.at.copy(center).addScaledVector(right, (k - 1) * GAP); it.line.geometry.attributes.position.setXYZ(0, ...it.at.clone().add(down).toArray()); it.line.geometry.attributes.position.needsUpdate = true; });
+      // seen from above the column runs up the screen and its pins' screen x nearly ties: flip only when +5V is clearly (12 px) on
+      // the other side of Signal, or the slightest camera drift flips the labels every frame
+      const span = (pins['5v'].clone().project(camera).x - pins.sig.clone().project(camera).x) * canvas.clientWidth / 2;
+      if (span > 12) order = [...items]; else if (span < -12) order = [...items].reverse();
+      order.forEach((it, k) => { it.at.copy(center).addScaledVector(right, (k - 1) * GAP); it.line.geometry.attributes.position.setXYZ(0, ...it.at.clone().add(down).toArray()); it.line.geometry.attributes.position.needsUpdate = true; });
     };
     content.add(g);
     const room = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].map((d) => center.clone().addScaledVector(new THREE.Vector3(...d), 1.6 * GAP)); // the row needs this much space whichever way it ends up
@@ -1149,6 +1170,7 @@ export function createStage(el) {
       }
       if (hdr) { // a motor: off the board's edge right by its header (LEFT MOTOR), terminals (its back end) towards the board, as in the book
         root.rotation.y = Math.PI / 2; root.updateMatrixWorld(true);
+        if (m.wheelUrl) await fitWheel(root, m.wheelUrl, kit.group); // a wheel pushed onto the shaft, so the turning is easy to see
         const b = new THREE.Box3().setFromObject(root), out2 = Math.sign(hdr.z - (bb.min.z + bb.max.z) / 2) || -1; // the side the header is on
         root.position.set(hdr.x - (b.min.x + b.max.x) / 2 + (m.shift || 0) * MM, bb.min.y - b.min.y, // shift: mm along the board edge, clear of a module beside it
            out2 < 0 ? bb.min.z - 25 * MM - b.max.z : bb.max.z + 25 * MM - b.min.z);
@@ -1328,18 +1350,24 @@ export function createStage(el) {
       scene.add(s.halo);
       state.set(o, s);
     }
-    if (o.material.userData.led) { // a glassy LED: clearly dark when off, and lights up the board around it when on
+    const glass = o.material.userData.led, led = glass || /^leds_/.test(name); // a 5 mm LED lens: glassy epoxy (led_*) or the LED module's (leds_*)
+    if (led) { // clearly dark when off; when on, a hot core, a soft wide glow, and coloured light on the board around it
       s.base ??= o.material.color.clone();
-      s.trans ??= o.material.transmission;
-      o.material.color.copy(s.base).multiplyScalar(on ? 1 : 0.42);
-      o.material.transmission = on ? Math.min(s.trans, 0.15) : s.trans; // clear glass lets the glow pass through: a lit lens has to look lit, not dark with a halo around it (stays >0: no shader recompile)
-      if (!s.light) { s.light = new THREE.PointLight(color ?? s.base, 0, 0.06, 2); s.light.userData.fx = true; scene.add(s.light); } // stays in the scene: toggling lights would recompile shaders
-      s.light.color.set(color ?? s.base); s.light.intensity = on ? 0.00012 : 0;
+      if (s.wrote && !o.material.color.equals(s.wrote)) s.base.copy(o.material.color); // the kit recoloured the lens (Jr. colour picker): that's its colour now
+      o.material.color.copy(on && color != null ? new THREE.Color(color) : s.base).multiplyScalar(on ? 0.35 : 0.42); // lit: the lens takes its light's colour (a clear lens too) and the emissive carries it, so it stays deep red, not pink
+      s.wrote = o.material.color.clone();
+      if (glass) { s.trans ??= o.material.transmission; o.material.transmission = on ? Math.min(s.trans, 0.15) : s.trans; } // clear glass lets the glow pass through: a lit lens has to look lit (stays >0: no shader recompile)
+      if (!s.light) { s.light = new THREE.PointLight(color ?? s.base, 0, 0.14, 2); s.light.userData.fx = true; scene.add(s.light); } // stays in the scene: toggling lights would recompile shaders
+      s.light.color.set(color ?? s.base); s.light.intensity = on ? 0.0007 : 0; // throws a coloured pool on the desk and board
+      if (!s.bloom) { s.bloom = halo(color ?? s.base); Object.assign(s.bloom.material, { blending: THREE.NormalBlending, opacity: 0.7 }); s.bloom.visible = true; s.bloom.userData.fx = true; s.halo.add(s.bloom); s.bloom.scale.setScalar(Math.min(4, 42 * MM / s.halo.scale.x)); } // about 4 cm across at most: a row of LEDs doesn't merge into one haze
+      if (!s.shine) { s.shine = halo(color ?? s.base); s.shine.material.opacity = 0.5; s.shine.visible = true; s.shine.userData.fx = true; s.halo.add(s.shine); s.shine.scale.setScalar(2); } // additive: shows on a dark board, where the tint above can't // a soft glow that tints the desk: additive light vanishes on a white desk
     }
-    o.material.emissive.set(on ? (color ?? o.material.color) : 0x000000);
-    o.material.emissiveIntensity = on ? (o.material.userData.led ? 1.6 : 2.2) : 0; // glassy LEDs stay saturated instead of washing out
+    const lit = new THREE.Color(color ?? o.material.color);
+    o.material.emissive.copy(on ? lit : new THREE.Color(0));
+    o.material.emissiveIntensity = on ? (led ? 0.9 : 2.2) : 0; // LEDs stay saturated instead of washing out to pink
     s.halo.visible = on;
-    if (color != null) s.halo.material.color.set(color);
+    if (color != null) s.halo.material.color.copy(led ? lit.clone().lerp(new THREE.Color(0xffc060), 0.35) : lit); // the die is a warm hot spot (toward white turns red pink)
+    if (s.bloom && color != null) { s.bloom.material.color.copy(lit); s.shine.material.color.copy(lit); }
     s.at = find(root, anchor) || o;
     s.halo.position.copy(wp(s.at)); s.light?.position.copy(s.halo.position);
     s.halo.onBeforeRender = () => { s.halo.position.copy(wp(s.at)); s.halo.updateMatrixWorld(); s.light?.position.copy(s.halo.position); }; // follow a part that moves (assembly fly-in)
@@ -1378,6 +1406,24 @@ export function createStage(el) {
     fx.set(`spin:${o.uuid}`, () => { o.rotation.z += dir * 0.18; });
   }
   // wheel.glb on each chassis axle anchor, inside a pivot named chassis_wheel_<fl|fr|rl|rr> that spins about the axle
+  /** a wheel pushed onto a TT motor's shaft: it rides on the shaft node that spin() turns, inner face 1 mm clear of the gearbox.
+   *  parent: what root sits in (the wheel joins it while it is lined up), if anything */
+  async function fitWheel(root, url, parent) {
+    root.updateMatrixWorld(true);
+    const sh = find(root, 'tt_motor_shaft'), w = (await getModel(url)).clone(true);
+    w.quaternion.copy(sh.getWorldQuaternion(new THREE.Quaternion())); parent?.add(w); w.updateMatrixWorld(true);
+    const tip = wp(root.getObjectByName('anchor_tt_motor_shaft')), o = wp(sh), ax = new THREE.Vector3(0, 0, 1).transformDirection(sh.matrixWorld);
+    if (tip.clone().sub(o).dot(ax) < 0) ax.negate(); // ax: along the shaft, out of the gearbox on the shaft-tip side
+    const span = (obj) => { // [min, max] of obj's mesh along ax, metres from the shaft's centre
+      let lo = Infinity, hi = -Infinity; const v = new THREE.Vector3();
+      obj.traverse((m) => { if (!m.isMesh) return; const ps = m.geometry.attributes.position; for (let i = 0; i < ps.count; i++) { const d = v.fromBufferAttribute(ps, i).applyMatrix4(m.matrixWorld).sub(o).dot(ax); lo = Math.min(lo, d); hi = Math.max(hi, d); } });
+      return [lo, hi];
+    };
+    w.position.add(tip.clone().sub(wp(w.getObjectByName('anchor_wheel_hub')))); w.updateMatrixWorld(true); // hub on the shaft's axis
+    w.position.addScaledVector(ax, span(root.getObjectByName('tt_motor_gearbox'))[1] + 1 * MM - span(w)[0]); // then slid out, the shaft stub in the hub
+    w.updateMatrixWorld(true); sh.attach(w); root.updateMatrixWorld(true);
+  }
+
   async function mountWheels(chassis, url, motorUrl) { // wheel.glb on the axles, tt_motor.glb on the motor mounts
     if (!url) return;
     const [src, motor] = await Promise.all([getModel(url), motorUrl && getModel(motorUrl)]);
@@ -1511,6 +1557,14 @@ export async function assembled(board, seats) {
   g.updateMatrixWorld(true);
   const lift = new THREE.Vector3(0, 2.5 * MM, 0); // male-header spacer sits on the socket
   parts.forEach((p, i) => { p.position.copy(wp(b.getObjectByName(seats[i][1]))).add(lift); p.rotation.y = seats[i][2] || 0; });
+  return g;
+}
+
+/** Parts in a centred grid on the floor, cols across, each in a cell as big as the largest part (a level's new parts for its shelf picture). urls → Group */
+export async function lineup(urls, cols = 2, gap = 10 * MM) {
+  const parts = (await Promise.all(urls.map(getModel))).map((m) => m.clone(true)), g = new THREE.Group(), box = new THREE.Box3(), c = new THREE.Vector3(), s = new THREE.Vector3();
+  const cell = parts.reduce((m, p) => { box.setFromObject(p).getSize(s); return Math.max(m, s.x, s.z); }, 0) + gap, rows = Math.ceil(parts.length / cols);
+  parts.forEach((p, i) => { box.setFromObject(p).getCenter(c); p.position.set(((i % cols) - (cols - 1) / 2) * cell - c.x, -box.min.y, (Math.floor(i / cols) - (rows - 1) / 2) * cell - c.z); g.add(p); });
   return g;
 }
 

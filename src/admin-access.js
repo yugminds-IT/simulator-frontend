@@ -165,7 +165,7 @@ export async function grantList(el, schoolId) {
   try { ({ targets } = await api(`/admin/grants${schoolId ? `?schoolId=${encodeURIComponent(schoolId)}` : ''}`)); }
   catch (e) { el.innerHTML = `<p class="dash-empty">${esc(e.message)}</p>`; return; }
   if (!targets.length) {
-    el.innerHTML = `<p class="dash-empty">${schoolId ? 'Nothing pushed to this school yet. Its teachers and students see no books until you push some.' : 'Nothing pushed yet. Teachers and students see no books until you push some.'}
+    el.innerHTML = `<p class="dash-empty">${schoolId ? 'Nothing pushed to this school yet. Its students see no books until you push some.' : 'Nothing pushed yet. Students see no books until you push some.'}
       <a class="pill amber" href="#/admin/push${schoolId ? `/${encodeURIComponent(schoolId)}` : ''}">Push access</a></p>`;
     return;
   }

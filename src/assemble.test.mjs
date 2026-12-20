@@ -60,7 +60,8 @@ assert.equal(kit3.modules[0].plugs[0].visible, true);
 const { JR_LESSONS, jrSteps, jrWithBattery } = await import('./kit.js');
 const { JR_PROCEDURE } = await import('./assemble.js');
 for (const l of JR_LESSONS) assert.equal(jrSteps(l).length, jrWithBattery(l.kit).length + JR_PROCEDURE.length, l.id);
-// Tech Explorers L1/L2 Build: one line per module (battery included), then SW1 on and look
-const { BOOK_BUILD, steps, withBattery } = await import('./kit.js');
-for (const l of [...BOOK_BUILD[1], ...BOOK_BUILD[2]]) assert.equal(steps(l).length, withBattery(l.kit).length + JR_PROCEDURE.length, l.id);
+// Tech Explorers L1/L2 lesson builds: one line per module (battery included), then SW1 on and look
+const { steps, withBattery } = await import('./kit.js');
+const { levelLessons } = await import('./levels.js');
+for (const l of [...levelLessons(1), ...levelLessons(2)].filter((x) => x.kit?.length && !x.chassis && !x.car)) assert.equal(steps({ ...l, setup: true }).length, withBattery(l.kit).length + JR_PROCEDURE.length, l.id);
 console.log('assemble: all checks passed');

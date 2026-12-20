@@ -166,11 +166,16 @@ const jrPart = {
 export const RC_TOP = ['VIN', 'GND', 'D13', 'D12', 'D14', 'D27', 'D26', 'D25', 'D33', 'D32', 'D35', 'D34', 'VN', 'VP', 'EN'];
 export const RC_BOT = ['3V3', 'GND', 'D15', 'D2', 'D4', 'RX2', 'TX2', 'D5', 'D18', 'D19', 'D21', 'Rx0', 'Tx0', 'D22', 'D23'];
 export const rcPin = (label, top) => (label === 'GND' ? (top ? 'gnd_2' : 'gnd_1') : label.toLowerCase()); // node / anchor name
-const RC_NOTE = { VIN: '5 V into the ESP32 (it is on the +5V rail).', '3V3': '3.3 V out of the ESP32 regulator: small loads only.', GND: 'Ground.', EN: 'Reset: pull LOW to restart the ESP32.',
-  VN: 'GPIO39, input only (no pull-ups), analog ADC1.', VP: 'GPIO36, input only (no pull-ups), analog ADC1.', D34: 'Input only, analog ADC1.', D35: 'Input only, analog ADC1.',
-  Rx0: 'USB serial receive: leave it free while uploading.', Tx0: 'USB serial transmit: leave it free while uploading.',
-  D19: 'Also L293D IN1: it steers the left motor.', D21: 'Also L293D IN2: it steers the left motor.', D23: 'Also L293D IN3: it steers the right motor.', D22: 'Also L293D IN4: it steers the right motor.',
-  D2: 'Blue LED on the ESP32. Strapping pin: keep it LOW at boot.', D12: 'Strapping pin: keep it LOW at boot.', D15: 'Strapping pin.', D5: 'Strapping pin.' };
+export const RC_NOTE = { // what each header pin is for, said for kids (the 3D pop-ups and the Pinout tab)
+  VIN: 'Power into the ESP32. It is joined to 5V, so don\'t plug parts in here.', '3V3': 'A small 3.3 V supply from the ESP32. Only for tiny parts.',
+  GND: 'Ground (−). Every part needs one GND wire.', EN: 'The reset pin: LOW restarts the ESP32. Don\'t use it for parts.',
+  VN: 'Input only: it can read a sensor but can\'t light an LED. It can read analog values too.', VP: 'Input only: it can read a sensor but can\'t light an LED. It can read analog values too.',
+  D34: 'Input only: good for sensors, not for LEDs. It can read analog values too.', D35: 'Input only: good for sensors, not for LEDs. It can read analog values too.',
+  Rx0: 'Your code uploads through this pin over USB. Keep it free.', Tx0: 'Your code uploads through this pin over USB. Keep it free.',
+  D19: 'Also drives the left motor (L293D IN1). Keep it free when your robot uses its motors.', D21: 'Also drives the left motor (L293D IN2). Keep it free when your robot uses its motors.', D23: 'Also drives the right motor (L293D IN3). Keep it free when your robot uses its motors.', D22: 'Also drives the right motor (L293D IN4). Keep it free when your robot uses its motors.',
+  D2: 'Also lights the small blue LED on the ESP32. Keep it free while the board starts up.', D12: 'Keep it free while the board starts up, or the upload can fail.',
+  D15: 'Free to use. It has a small job at start-up, so a part on it may blink then.', D5: 'Free to use. It has a small job at start-up, so a part on it may blink then.' };
+export const rcPinKind = (l) => (['VIN', '3V3', 'GND'].includes(l) ? 'power' : ['D19', 'D21', 'D22', 'D23'].includes(l) ? 'motor' : ['VN', 'VP', 'D34', 'D35'].includes(l) ? 'input' : ['EN', 'Rx0', 'Tx0', 'D2', 'D12'].includes(l) ? 'care' : 'free');
 const rcPart = {
   pcb: ['Robo Coders ESP32 board', 'The ESP32 plugs into the middle. Every ESP32 pin comes out to a column of three pins: signal (inner), GND and +5V, so a module plugs in with three jumper wires.'],
   esp32_socket: ['ESP32 sockets', 'Two 15-pin female headers, 1 inch apart. The ESP32 DevKit pushes in with its USB port over the left edge.'],
@@ -187,7 +192,7 @@ const rcPart = {
   wires: ['Power wires', 'Both cells to the charger (B+, B−, in parallel); charger OUT+ through the switch (green wire) to the board\'s +5V, OUT− to GND.'],
   box: ['Battery box', '3D-printed box under the board. It holds the two 18650s and the charger. The Type-C jack and the switch sit together on this side.'],
   ...Object.fromEntries([[RC_TOP, true], [RC_BOT, false]].flatMap(([row, top]) => row.map((l) => [`hdr_${rcPin(l, top)}`,
-    [`${l} pins`, `Inner pin: ${l}. ${RC_NOTE[l] || 'General GPIO.'} Middle pin: GND. Outer pin: +5V.`]]))),
+    [`${l} pins`, `Inner pin: ${l}. ${RC_NOTE[l] || 'A free pin for an LED, a buzzer, a button or a sensor.'} Middle pin: GND. Outer pin: +5V.`]]))),
 };
 const RC_SILK = 'rgba(110,215,125,.3)'; // traces under the green solder mask
 const rcCols = (row, x0) => row.map((l, i) => [l, x0 + i * 2.54, -29.24 + i * 2.54]); // [label, header x, ESP32 pad x]

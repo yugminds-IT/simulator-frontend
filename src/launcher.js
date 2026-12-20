@@ -14,7 +14,7 @@ const MARK = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 20a22 22 0
 const GRID = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
 const LOCKED = '#5b6a88'; // a locked tile's colour: the screen goes grey instead of lighting up
 const COVER = { 1: '#1f78dc', 2: '#3a2c72', 3: '#5e2449' };
-const BOOK_THUMB = { 1: 'led', 2: 'traffic', 3: 'chassis' };
+const BOOK_THUMB = { 1: 'l1_parts', 2: 'l2_parts', 3: 'l3_car' };
 const store = { get: (k) => { try { return sessionStorage.getItem(`lx:${k}`); } catch { return null; } }, set: (k, v) => { try { sessionStorage.setItem(`lx:${k}`, v); } catch { /* private mode */ } } };
 
 /** footer pieces shared by the launchers and the subject page */
@@ -24,7 +24,7 @@ const sysBar = (back) => `<div class="lx-sys"><button type="button" class="lx-mu
 const wireMute = (root) => { const mute = root.querySelector('.lx-mute'); mute.addEventListener('click', () => { const m = !muted(); setMuted(m); mute.setAttribute('aria-pressed', String(m)); if (!m) sfx.move(); }); };
 
 /** Why a tile is locked, in the player's words. */
-const lockText = (book) => (canOpen(book) ? null : session()?.user.role === 'student' ? 'Not given to you yet. Ask your teacher for it.' : 'Not given to your school yet.');
+const lockText = (book) => (canOpen(book) ? null : session()?.user.role === 'teacher' ? 'Not given to you yet. A YugMinds admin chooses your levels.' : 'Not given to you yet. Ask your teacher for it.');
 /** a shelf meter: how many of these builds are finished (p.built: Set of build ids) */
 const builds = (ids, p) => ['Builds done', ids.filter((b) => p.built?.has(b)).length, ids.length];
 const RC1 = RC_LESSONS.filter((l) => !l.book), RC2 = RC_LESSONS.filter((l) => l.book === 2);
@@ -62,7 +62,7 @@ export function jrItems(p) {
   const got = JR_LESSONS.filter((l) => p.done.has(l.id)).length;
   const soon = (n, ac, theme, blurb) => soonBook({ id: `j${n}`, series: 'Jr. Explorer', n, ac, theme, blurb, thumb: 'jr_board' });
   return [
-    { id: 'j1', name: 'Level 1', title: 'Level 1: Inputs and outputs', series: 'Jr. Explorer', cover: 1, accent: '#1b9a47', thumb: 'jr_board',
+    { id: 'j1', name: 'Level 1', title: 'Level 1: Inputs and outputs', series: 'Jr. Explorer', cover: 1, accent: '#1b9a47', thumb: 'grid:2:button,touch,led,buzzer', // two inputs above, two outputs below
       tags: [`${JR_LESSONS.length} lessons`, 'No coding', '4 inputs, 4 outputs'], blurb: 'Plug in a button and a light, press, and watch it work. Then make two inputs steer a motor.',
       play: { label: 'Open book', href: '#/jr/1' }, alt: { label: 'Explore the parts', href: '#/jr/part/jr_board' },
       meters: [['Lessons done', got, JR_LESSONS.length], builds(bookBuilds(JR_LESSONS), p)], locked: lockText('jr') },
@@ -77,11 +77,11 @@ export function rcItems(p = { done: new Set() }) {
   const n = (k) => `${k} lesson${k === 1 ? '' : 's'}`;
   const soon = (n, ac, theme, blurb) => soonBook({ id: `r${n}`, series: 'ESP32 Board', n, ac, theme, blurb, thumb: 'rc_board+' });
   return [
-    { id: 'r1', name: 'Level 1', title: 'Level 1: Meet the board', series: 'ESP32 Board', cover: 1, accent: '#0d9488', thumb: 'rc_board+',
+    { id: 'r1', name: 'Level 1', title: 'Level 1: Meet the board', series: 'ESP32 Board', cover: 1, accent: '#0d9488', thumb: 'grid:2:leds,hcsr04,ldr_mod,fc51', // its first projects' modules
       tags: [n(L1.length), 'Blocks and C++', 'Jumper wires'], blurb: 'Get to know the ESP32 board on its battery box, then wire and code your first projects one at a time.',
       play: { label: 'Open book', href: '#/rc/1' }, alt: { label: 'Open the board', href: '#/rc/part/rc_board' },
       meters: [['Lessons done', got, L1.length], builds(bookBuilds(RC1), p)], locked: lockText('r1') },
-    { id: 'r2', name: 'Level 2', title: 'Level 2: Motors and sensors', series: 'ESP32 Board', cover: 2, accent: '#0f766e', thumb: 'rc_board+',
+    { id: 'r2', name: 'Level 2', title: 'Level 2: Motors and sensors', series: 'ESP32 Board', cover: 2, accent: '#0f766e', thumb: 'rc_car',
       tags: [n(L2.length), 'Sensors and alarms', 'Blocks and C++'], blurb: 'Read sensors and make the board react on its own: lights and a buzzer that warn when something comes close.',
       play: { label: 'Open book', href: '#/rc/2' }, alt: { label: 'Open the board', href: '#/rc/part/rc_board' },
       meters: [['Lessons done', got2, L2.length], builds(bookBuilds(RC2), p)], locked: lockText('r2') },
@@ -135,7 +135,7 @@ export function renderLauncher(el, o) {
   const saved = items.findIndex((x) => x.id === store.get(o.key));
   let at = saved >= 0 ? saved : Math.max(0, o.initial ?? 0);
   if (items[at]?.locked) at = Math.max(0, items.findIndex((x) => !x.locked));
-  const hud = o.hud && (() => {
+  const hud = o.hud && !isStaff() && (() => { // staff are not tracked: no XP or trophies
     const total = o.hud.lessons.length, finished = o.hud.lessons.filter((l) => o.hud.done.has(l.id)).length, lv = levelOf(finished + (o.hud.scratchDone || 0), o.hud.xpChecks ?? o.hud.checks);
     const badges = badgesOf(finished, total, o.hud.xpChecks ?? o.hud.checks);
     return { lv, badges };
@@ -151,7 +151,7 @@ export function renderLauncher(el, o) {
         <button class="lx-tile${x.locked ? ' locked' : ''}${x.system ? ' sys' : ''}" role="option" data-i="${i}" aria-selected="${i === at}" tabindex="${i === at ? 0 : -1}" style="--ac:${x.accent}">
           ${x.cover ? `<span class="lx-cover"><b>${esc(x.series || 'Tech Explorers')}</b><i>Level ${x.cover}</i></span>` : x.icon ? `<span class="lx-icon">${x.icon}</span>` : x.art ? `<span class="lx-mini">${x.art}</span>` : `<span class="lx-shot" data-thumb="${x.thumb}"></span>`}
           ${x.seq ? `<span class="lx-seq">${x.seq}</span>` : ''}${x.done ? '<span class="lx-done" title="Done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : ''}
-          ${x.locked ? `<span class="lx-lock">${LOCK}</span>` : x.meters?.[0]?.[2] ? `<span class="lx-prog" aria-hidden="true"><i style="width:${(x.meters[0][1] / x.meters[0][2]) * 100}%"></i></span>` : ''}<span class="lx-name">${esc(x.name)}</span></button>`).join('')}</div>
+          ${x.locked ? `<span class="lx-lock">${LOCK}</span>` : x.meters?.[0]?.[2] && !isStaff() ? `<span class="lx-prog" aria-hidden="true"><i style="width:${(x.meters[0][1] / x.meters[0][2]) * 100}%"></i></span>` : ''}<span class="lx-name">${esc(x.name)}</span></button>`).join('')}</div>
       <section class="lx-info" aria-live="polite"></section>
     </main>
     <footer class="lx-foot">
@@ -169,7 +169,7 @@ export function renderLauncher(el, o) {
       <p class="lx-blurb">${esc(x.blurb)}</p>${x.note ? `<p class="lx-note">${esc(x.note)}</p>` : ''}
       ${x.locked ? `<p class="lx-locked">${LOCK}<span>${esc(x.locked)}</span></p>`
         : `<div class="lx-acts"><a class="lx-play" href="${x.play.href}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>${esc(x.play.label)}</a>${x.alt ? `<a class="lx-alt" href="${x.alt.href}">${esc(x.alt.label)}</a>` : ''}</div>`}
-      ${x.meters && !x.locked ? `<dl class="lx-meters">${x.meters.map(([k, n, of]) => `<div><dt>${esc(k)}</dt><dd>${n} of ${of}</dd><span><i style="width:${of ? (n / of) * 100 : 0}%"></i></span></div>`).join('')}</dl>` : ''}`;
+      ${x.meters && !x.locked && !isStaff() ? `<dl class="lx-meters">${x.meters.map(([k, n, of]) => `<div><dt>${esc(k)}</dt><dd>${n} of ${of}</dd><span><i style="width:${of ? (n / of) * 100 : 0}%"></i></span></div>`).join('')}</dl>` : ''}`;
     if (focus) tiles[i].focus();
   };
   show(at);
@@ -205,8 +205,9 @@ export function renderLauncher(el, o) {
  *  p: { states (lessonStates of the book), staff, name(partId), firstNew(n) } → the 3D shots to render */
 export function renderBookHub(el, n, p) {
   const l = LEVELS.find((x) => x.n === n), uses = Object.fromEntries(l.projects.filter((x) => x.lesson).map((x) => [x.lesson, x.uses]));
-  const list = p.states.map((x) => ({ ...x, sub: `Uses: ${uses[x.id].map((u) => p.name(u)).join(', ')}`, art: `<span class="sc-thumb te-thumb" data-thumb="${uses[x.id][0]}"></span>` }));
-  const acts = `<a class="pill ghost" href="#/l${n}/part/${p.firstNew(n)}">Explore your kit</a>${n === 3 ? '<a class="pill ghost" href="#/l3/build/parts">Chassis assembly</a>' : ''}`;
+  const list = p.states.map((x) => (x.kitbox ? { ...x, sub: 'Meet every part in your kit box', art: '<span class="sc-thumb te-thumb" data-thumb="base"></span>' }
+    : { ...x, sub: `Uses: ${uses[x.id].map((u) => p.name(u)).join(', ')}`, art: `<span class="sc-thumb te-thumb" data-thumb="${uses[x.id][0]}"></span>` }));
+  const acts = `${n === 3 ? '<a class="pill ghost" href="#/l3/build/parts">Chassis assembly</a>' : ''}`;
   renderLessonIndex(el, { cls: 'te-page', head: head('<a class="pill ghost" href="#/levels">All books</a>'), art: `<span class="te-hero" data-big="${BOOK_THUMB[n]}" data-fit="1"></span>`,
     title: `Level ${n}: ${l.theme}`, lede: 'Lessons open one by one: build and code the project, and the next lesson unlocks.', noQuiz: true, list, staff: p.staff, acts });
   return [...el.querySelectorAll('[data-thumb]')].map((d) => ({ el: d, model: d.dataset.thumb })).concat([...el.querySelectorAll('[data-big]')].map((d) => ({ el: d, model: d.dataset.big, size: [1100, 760, 1] })));
@@ -227,7 +228,7 @@ export function renderKitHub(el, kit, n, p) {
  * p: { scratchDone, scratchTotal, projectsDone, projectsTotal, lessons, done, checks } (lessons/done/checks: the trophies, as in the kit picker). Returns the 3D shot to render (the Robotics board).
  */
 export function renderSubjects(el, p) {
-  const meter = (n, of, what) => `<p class="sj-meter"><span><i style="width:${of ? (n / of) * 100 : 0}%"></i></span>${n} of ${of} ${what}</p>`;
+  const meter = (n, of, what) => isStaff() ? '' : `<p class="sj-meter"><span><i style="width:${of ? (n / of) * 100 : 0}%"></i></span>${n} of ${of} ${what}</p>`;
   const card = (x) => {
     const inner = `<span class="sj-age">Ages ${x.age}</span><div class="sj-art">${x.art}</div>
       <div class="sj-body"><h2>${x.name}</h2><p>${x.blurb}</p>${x.locked ? '' : x.meter || ''}
@@ -262,7 +263,7 @@ export function renderSubjects(el, p) {
     <header class="hhead lx-top"><a class="hmark" href="#/" aria-label="Robo Coders home">${MARK}<span>Robo Coders</span></a></header>
     <main class="sj-main"><div class="sj-top"><div>${head}</div>${shelf}</div>
       <ul class="sj-row">${subjects.map(card).join('')}</ul></main>
-    <footer class="lx-foot">${trophies(badgesOf(p.lessons.filter((l) => p.done.has(l.id)).length, p.lessons.length, p.checks))}${sysBar()}</footer></div>`;
+    <footer class="lx-foot">${isStaff() ? '<span></span>' : trophies(badgesOf(p.lessons.filter((l) => p.done.has(l.id)).length, p.lessons.length, p.checks))}${sysBar()}</footer></div>`;
   const root = el.querySelector('.sj'), cards = [...root.querySelectorAll('a.sj-card')];
   cards.forEach((a) => a.addEventListener('click', () => sfx.play()));
   wireMute(root);

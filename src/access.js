@@ -4,8 +4,8 @@
 import { sfx, muted, setMuted } from './sfx.js';
 import { SCENE, attract } from './title.js';
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const STAFF = ['teacher', 'school_admin', 'admin'];
-const ROLE = { teacher: 'Teacher', school_admin: 'School admin', admin: 'Admin', student: 'Student' };
+const STAFF = ['teacher', 'admin']; // school admins cannot sign in (backend auth.service.ts)
+const ROLE = { teacher: 'Teacher', admin: 'Admin', student: 'Student' };
 
 let me = null; // { user, books: Set, catalog: [{ id, module, kit, title, blurb, soon? }], modules: [{ id, name }] }
 
@@ -55,7 +55,7 @@ export async function signIn() {
         <form class="lg-form" novalidate hidden>
           <h1>Sign in to play</h1><p>Use your YugMinds email and password.</p>
           <label>Email<input name="email" type="email" autocomplete="username" required></label>
-          <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+          <label>Password<span class="lg-pw"><input name="password" type="password" autocomplete="current-password" required><button type="button" class="lg-eye" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="off" d="M4 4l16 16"/></svg></button></span></label>
           <p class="lg-err" role="alert" hidden></p>
           <div class="lg-acts"><button class="lg-go" type="submit">Sign in</button><button class="lg-back" type="button">Back</button></div>
         </form>
@@ -73,6 +73,8 @@ export async function signIn() {
     const back = () => { sfx.back(); err.hidden = true; step('title'); };
     title.querySelector('.lg-start').addEventListener('click', start);
     f.querySelector('.lg-back').addEventListener('click', back);
+    const eye = f.querySelector('.lg-eye');
+    eye.addEventListener('click', () => { const on = f.password.type === 'password'; f.password.type = on ? 'text' : 'password'; eye.setAttribute('aria-pressed', String(on)); eye.setAttribute('aria-label', on ? 'Hide password' : 'Show password'); });
     mute.addEventListener('click', () => { const m = !muted(); setMuted(m); mute.setAttribute('aria-pressed', String(m)); if (!m) sfx.move(); });
     const onKey = (e) => {
       if (box.dataset.step === 'title' && e.key === 'Enter' && !e.target.closest?.('button')) { e.preventDefault(); start(); }
