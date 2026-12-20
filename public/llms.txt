@@ -1,10 +1,10 @@
 # RoboCoders Simulator
 
-> RoboCoders Simulator (https://simulator.yugminds.org) is a 3D robotics, coding and AI lab that runs in a web browser. Students assemble the RoboCoders robot kits part by part, wire every pin of an ESP32 board, program it with blocks or C++, and test-drive a robot car in a simulated arena before they build the real thing. In the AI & ML course they learn what AI is and train their own image models. It is made by YugMinds (https://yugminds.org) for RoboCoders (https://robocoders.yugminds.org), the YugMinds coding, robotics and AI program for schools in India.
+> RoboCoders Simulator (https://simulator.yugminds.org) is a 3D robotics, coding and AI lab that runs in a web browser. Students assemble the RoboCoders robot kits part by part, wire every pin of an ESP32 board, program it with blocks or C++, and test-drive a robot car in a simulated arena before they build the real thing. In the block coding course they make a cat talk, glide and dance with Scratch-style blocks, and in the AI & ML course they learn what AI is and train their own image models. It is made by YugMinds (https://yugminds.org) for RoboCoders (https://robocoders.yugminds.org), the YugMinds coding, robotics and AI program for schools in India.
 
 ## Pages
 
-- [RoboCoders Simulator](https://simulator.yugminds.org/): the simulator itself. Sign in with a YugMinds school account. Needs JavaScript and WebGL.
+- [RoboCoders Simulator](https://simulator.yugminds.org/): the simulator itself. Before sign-in, its title screen plays a 3D demo of each subject: a robot car builds itself and drives an obstacle run, a cat runs a block script, and an AI sorts cats from dogs. Sign in with a YugMinds school account. Needs JavaScript and WebGL.
 - [AI & Machine Learning course](https://simulator.yugminds.org/ai-ml/): the 10-chapter AI & ML Level 1 course "Teach a computer": what AI is, Train, Test, Use, good data, faces and expressions, testing AI fairly, and real-world AI.
 - [About RoboCoders Simulator](https://simulator.yugminds.org/about/): what it does, the courses inside it, how a lesson works, and answers to common questions.
 
@@ -24,7 +24,7 @@
 - Responsible AI: varied and balanced training data, fair testing, accuracy vs confidence, being safe with face data
 - AI models are trained in RoboCoders Studio (https://rcstudio.yugminds.org); no typed code, students use blocks; webcam optional
 - Progress: every finished lesson earns XP and levels; each AI chapter ends with a quiz worth 100 XP.
-- Updated: 2026-12-14
+- Updated: 2026-12-20
 
 ## Related
 
