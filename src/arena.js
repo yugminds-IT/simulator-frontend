@@ -32,11 +32,25 @@ export const SONAR_MAX = 400; // HC-SR04 range, cm
 export function carPoints({ x, z, th }, { cx, cz, hx, hz }) {
   const c = Math.cos(th), s = Math.sin(th), at = (u, v) => [x + (cx + u) * c + (cz + v) * s, z - (cx + u) * s + (cz + v) * c];
   return [[hx, hz], [hx, -hz], [-hx, hz], [-hx, -hz], [hx, 0], [-hx, 0], [0, hz], [0, -hz]].map(([u, v]) => at(u, v));
-  // ponytail: 8 sample points, not a full box-box test; a 6 cm cone can slip between two of them
+  // ponytail: 8 sample points; blocked() also checks the blocks' corners against the car, so only a shape crossing the car
+  // without a corner inside it (thinner than the car's side) could slip through. The arenas' blocks are all wider than that.
 }
 const inBox = ([px, pz], [bx, bz, w, d]) => Math.abs(px - bx) < w / 2 && Math.abs(pz - bz) < d / 2;
-/** true when any point is outside the walls or inside a block */
-export const blocked = (pts, A = ARENA) => pts.some((p) => p[0] < A.x[0] || p[0] > A.x[1] || p[1] < A.z[0] || p[1] > A.z[1] || A.boxes.some((b) => inBox(p, b))) || underGate(pts, A);
+/** is q inside the car? pts[0..3] are its corners from carPoints (front left, front right, back left, back right) */
+const inCar = (q, pts) => {
+  const R = [pts[0], pts[1], pts[3], pts[2]]; // round the rectangle in order
+  let side = 0;
+  for (let i = 0; i < 4; i++) {
+    const [ax, az] = R[i], [bx, bz] = R[(i + 1) % 4], c = Math.sign((bx - ax) * (q[1] - az) - (bz - az) * (q[0] - ax));
+    if (c && side && c !== side) return false;
+    side ||= c;
+  }
+  return true;
+};
+const corners = ([bx, bz, w, d]) => [[bx - w / 2, bz - d / 2], [bx + w / 2, bz - d / 2], [bx + w / 2, bz + d / 2], [bx - w / 2, bz + d / 2]];
+/** true when any point is outside the walls or inside a block, or a block's corner pokes into the car between the points */
+export const blocked = (pts, A = ARENA) => pts.some((p) => p[0] < A.x[0] || p[0] > A.x[1] || p[1] < A.z[0] || p[1] > A.z[1] || A.boxes.some((b) => inBox(p, b)))
+  || A.boxes.some((b) => corners(b).some((q) => inCar(q, pts))) || underGate(pts, A);
 /** the lowered barrier: the car can't be on both sides of it (on the road) */
 const underGate = (pts, A) => !!A.gate?.isDown && pts.some(([x, z]) => x < A.gate.x && Math.abs(z) < A.road / 2) && pts.some(([x, z]) => x > A.gate.x && Math.abs(z) < A.road / 2);
 /** is the barrier down `t` seconds into the course? [arm lowering, road shut] */

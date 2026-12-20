@@ -7,6 +7,10 @@ for (const [k, A] of Object.entries(ARENAS)) assert.ok(!blocked(carPoints(start,
 const O = ARENAS.obstacle;
 assert.ok(blocked(carPoints({ x: 1.2, z: 0, th: 0 }, car), O), 'past the right wall is blocked');
 assert.ok(blocked(carPoints({ x: 0, z: -0.5, th: 0 }, car), O), 'inside the middle block is blocked');
+// a block's corner poking into the car's side between two sample points (front corner and side middle) still counts
+const poke = { ...O, boxes: [[0.065, 0.2, 0.06, 0.25]] }; // x 0.035–0.095, z from 0.075: inside the car (hz 0.09), no sample point in it
+assert.ok(blocked(carPoints(start, car), poke), 'a block corner inside the car is blocked');
+assert.ok(!blocked(carPoints(start, car), { ...poke, boxes: [[0.065, 0.23, 0.06, 0.25]] }), 'the same block just clear of the car is not');
 const d = sonar(car.hx, 0, 0, O);
 assert.ok(Math.abs(d - 57) < 0.5, `sonar sees the block ahead (${d.toFixed(1)} cm)`);
 assert.ok(Math.abs(sonar(0, 0, Math.PI / 2, O) - 40) < 0.5, 'turned left, it sees the yellow block at 40 cm');

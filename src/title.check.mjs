@@ -11,7 +11,7 @@ const dt = 1 / 60;
 const ob = { A: ARENAS.obstacle, half, v: 0, read: {} }, step = obstacleStep(ob, sonar, blocked, carPoints);
 let turned = 0, moved = 0, cuts = 0, last = { ...ob.pose() };
 for (let i = 0; i < 3600; i++) {
-  if (ob.stuck) { cuts++; ob.reset(); last = { ...ob.pose() }; } // what the reel does: cut away, start over next time
+  if (ob.stuck) { cuts++; ob.reset(); last = { ...ob.pose() }; } // what the demo does: take the car apart, rebuild it at the start
   const { hud } = step(dt, i * dt * 1000, false, false), p = ob.pose();
   assert.ok(!blocked(carPoints(p, half), ob.A), `obstacle car inside something at ${(i * dt).toFixed(1)} s`);
   if (hud.act === 'Turning right') { turned++; assert.ok(ob.read.cm < 30 || hud.row === 'turn'); }

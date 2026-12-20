@@ -48,8 +48,8 @@ export async function signIn() {
         <button type="button" class="lx-mute" aria-pressed="${muted()}" aria-label="Mute sounds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button></header>
       <main class="lg-main">
         <section class="lg-title">
-          <h1>Build robots.<br>Break nothing.</h1>
-          <p>A 3D robot lab in your browser. Snap the kit together part by part, wire every pin, code it with blocks or C++, then test-drive your car in the arena. Every lesson you finish earns XP.</p>
+          <h1><span data-ch="0">Build robots.</span> <span data-ch="1">Code with blocks.</span> <span data-ch="2">Train an AI.</span></h1>
+          <p>A 3D lab in your browser. Build a robot car part by part and drive it, snap blocks together to make a cat move and talk, and train an AI to tell cats from dogs. Every lesson you finish earns XP.</p>
           <button type="button" class="lg-go lg-start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Press start</button>
         </section>
         <form class="lg-form" novalidate hidden>
@@ -60,7 +60,7 @@ export async function signIn() {
           <div class="lg-acts"><button class="lg-go" type="submit">Sign in</button><button class="lg-back" type="button">Back</button></div>
         </form>
       </main>
-      <footer class="lg-foot"><p class="lg-keys" data-for="title"><kbd>Enter</kbd> start</p><p class="lg-keys" data-for="form"><kbd>Tab</kbd> next <kbd>Enter</kbd> sign in <kbd>Esc</kbd> back</p><span class="lg-links"><a class="lg-about" href="/ai-ml/">AI &amp; ML course</a><a class="lg-about" href="/about/">About the simulator</a></span></footer>`;
+      <footer class="lg-foot"><p class="lg-keys" data-for="title"><kbd>Enter</kbd> start</p><p class="lg-keys" data-for="form"><kbd>Tab</kbd> next <kbd>Enter</kbd> sign in <kbd>Esc</kbd> back</p><span class="lg-links"><a class="lg-about" href="/about/">About the simulator</a></span></footer>`;
     document.body.append(box);
     const demo = attract(box);
     const f = box.querySelector('form'), err = box.querySelector('.lg-err'), btn = f.querySelector('.lg-go'), title = box.querySelector('.lg-title'), mute = box.querySelector('.lx-mute');
@@ -76,6 +76,7 @@ export async function signIn() {
     const eye = f.querySelector('.lg-eye');
     eye.addEventListener('click', () => { const on = f.password.type === 'password'; f.password.type = on ? 'text' : 'password'; eye.setAttribute('aria-pressed', String(on)); eye.setAttribute('aria-label', on ? 'Hide password' : 'Show password'); });
     mute.addEventListener('click', () => { const m = !muted(); setMuted(m); mute.setAttribute('aria-pressed', String(m)); if (!m) sfx.move(); });
+    box.addEventListener('pointerover', (e) => { const b = e.target.closest?.('.lg-go, .lg-back, .lg-about, .lx-mute, [data-ch]'); if (b && !b.contains(e.relatedTarget)) sfx.move(); }); // hover tick, once the page has been clicked
     const onKey = (e) => {
       if (box.dataset.step === 'title' && e.key === 'Enter' && !e.target.closest?.('button')) { e.preventDefault(); start(); }
       else if (box.dataset.step === 'form' && e.key === 'Escape' && !btn.disabled) back();

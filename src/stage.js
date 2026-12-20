@@ -1578,24 +1578,25 @@ export async function assembledCar(url, sensor = 'ultrasonic') {
   const ids = ['chassis', 'base', 'esp32', 'tb6612', 'battery', 'wheel', 'tt_motor', sensor];
   const [chassis, base, esp, tb, bat, wheel, motor, sens] = (await Promise.all(ids.map((id) => getModel(url(id))))).map((m) => m.clone(true));
   const gone = []; bat.traverse((o) => { if (/^battery_(lead|plug)/.test(o.name)) gone.push(o); }); gone.forEach((o) => o.removeFromParent());
-  const robot = new THREE.Group().add(chassis), at = (o, n) => wp(o.getObjectByName(n));
+  const step = (o, n) => { o.userData.step = n; return o; }; // build order for the title screen: chassis, motors, wheels, battery, base, boards, sensor
+  const robot = new THREE.Group().add(step(chassis, 0)), at = (o, n) => wp(o.getObjectByName(n));
   robot.updateMatrixWorld(true);
   const top = at(chassis, 'anchor_chassis_mount'), lift = new THREE.Vector3(0, 2.5 * MM, 0);
-  base.rotation.y = -Math.PI / 2; base.position.copy(top).add(new THREE.Vector3(0, 10 * MM, 0)); robot.add(base); // 10 mm standoffs
+  base.rotation.y = -Math.PI / 2; base.position.copy(top).add(new THREE.Vector3(0, 10 * MM, 0)); robot.add(step(base, 4)); // 10 mm standoffs
   robot.updateMatrixWorld(true);
-  for (const [m, a] of [[esp, 'anchor_base_esp32_socket'], [tb, 'anchor_base_tb6612_socket']]) { m.rotation.y = -Math.PI / 2; m.position.copy(at(base, a)).add(lift); robot.add(m); }
+  for (const [m, a] of [[esp, 'anchor_base_esp32_socket'], [tb, 'anchor_base_tb6612_socket']]) { m.rotation.y = -Math.PI / 2; m.position.copy(at(base, a)).add(lift); robot.add(step(m, m === esp ? 5 : 6)); }
   bat.rotation.y = Math.PI; bat.position.set(-92 * MM, top.y, -24.5 * MM);
-  robot.add(bat);
+  robot.add(step(bat, 3));
   const eyes = [], mark = (p) => { const e = new THREE.Object3D(); e.position.copy(p); robot.add(e); eyes.push(e); };
   if (sensor === 'ultrasonic') { // HC-SR04 upright at the front edge, transducers forward
-    sens.rotation.y = Math.PI; sens.position.set(98 * MM, top.y, 0); robot.add(sens); robot.updateMatrixWorld(true);
+    sens.rotation.y = Math.PI; sens.position.set(98 * MM, top.y, 0); robot.add(step(sens, 7)); robot.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(sens); mark(new THREE.Vector3(b.max.x, (b.min.y + b.max.y) / 2, 0));
   } else { // two IR modules flat under the bottom deck, LEDs 12 mm past the front edge, left (D36) then right (D35)
     const deckUnder = new THREE.Box3().setFromObject(chassis.getObjectByName('chassis_plate_bottom')).min.y;
     [-28, 28].forEach((z) => {
       const m = sens.clone(true), c0 = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
       m.quaternion.setFromUnitVectors(wp(m.getObjectByName('anchor_ir_ir_led')).sub(c0).setY(0).normalize(), new THREE.Vector3(1, 0, 0));
-      robot.add(m); m.updateMatrixWorld(true);
+      robot.add(step(m, 7)); m.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3());
       m.position.set(140 * MM - b.max.x, deckUnder - b.max.y, z * MM - c.z); m.updateMatrixWorld(true);
       mark(at(m, 'anchor_ir_ir_led'));
@@ -1604,10 +1605,10 @@ export async function assembledCar(url, sensor = 'ultrasonic') {
   const spinners = {};
   for (const m of ['fl', 'rl', 'fr', 'rr']) {
     const mo = motor.clone(true);
-    mo.position.copy(at(chassis, `anchor_chassis_motor_mount_${m}`)); mo.rotation.y = m[0] === 'r' ? Math.PI : 0; robot.add(mo);
+    mo.position.copy(at(chassis, `anchor_chassis_motor_mount_${m}`)); mo.rotation.y = m[0] === 'r' ? Math.PI : 0; robot.add(step(mo, 1));
     const holder = new THREE.Group(), spinner = new THREE.Group(), turn = new THREE.Group(), w = wheel.clone(true);
     holder.position.copy(at(chassis, `anchor_chassis_axle_${m}`)); turn.rotation.y = m[1] === 'r' ? Math.PI : 0; w.position.y = -32.5 * MM;
-    turn.add(w); spinner.add(turn); holder.add(spinner); robot.add(holder); spinners[m] = spinner;
+    turn.add(w); spinner.add(turn); holder.add(spinner); robot.add(step(holder, 2)); spinners[m] = spinner;
   }
   robot.traverse((o) => { // same materials as on the stage: clear acrylic plates, glassy LEDs
     if (!o.isMesh) return;
