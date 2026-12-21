@@ -43,6 +43,7 @@ export const sfx = {
   snap: (step = 0) => { burst(0.03, 2400 + step * 260, 0.9, 1.6); play([[170, 0, 0.07]], { type: 'sine', vol: 0.09 }); },
   pop: () => { burst(0.16, 1100, 0.6, 0.7); play([[520, 0, 0.06], [260, 0.05, 0.12]], { type: 'triangle', vol: 0.05 }); },
   card: () => burst(0.05, 4200, 0.5, 0.9),
+  learn: (i = 0) => play([[520 * 2 ** (i / 6), 0, 0.12]], { type: 'sine', vol: 0.035 }), // the AI learns from one more example: a note a step higher
   levelup: () => play([[523, 0, 0.1], [659, 0.1, 0.1], [784, 0.2, 0.1], [1047, 0.3, 0.12], [784, 0.44, 0.08], [1047, 0.52, 0.1], [1319, 0.62, 0.1], [1568, 0.74, 0.6]], { type: 'square', vol: 0.035 }), // player level up
 };
 

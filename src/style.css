@@ -1454,6 +1454,13 @@ body:not(.at-home) { background: #06142f; }
 .lg-say::after { content: ''; position: absolute; left: 20%; bottom: -7px; border: 8px solid transparent; border-bottom: 0; border-top-color: var(--chalk); }
 .lg-guess { transform: translate(-50%, -100%); transform-origin: 50% 100%; background: var(--wheel); font-variant-numeric: tabular-nums; }
 .lg-say.on, .lg-guess.on { opacity: 1; scale: 1; }
+.lg-guess [data-g=pct] { display: inline-block; min-width: 2.6em; text-align: right; }
+.lg-split { display: flex; align-items: center; gap: .35rem; margin-top: .3rem; font: 600 .72rem/1 var(--print); }
+.lg-split > span { position: relative; width: 6.5rem; height: .5rem; border-radius: 99px; overflow: hidden; background: #8a5a1f; } /* dog side */
+.lg-split i { position: absolute; inset: 0 auto 0 0; background: #c2410c; } /* cat side, the share the model gives "cat" */
+.lg-split > span::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--wheel); } /* the 50/50 line */
+.lg-guess.sure { animation: lg-sure .3s var(--ease); }
+@keyframes lg-sure { 40% { scale: 1.08; } }
 .lg-tray { transform: translate(-50%, 4px); padding: .15rem .6rem; border-radius: 6px; background: rgb(var(--shade) / .7); font: 600 1rem/1.3 var(--print); }
 .lg-tray b { font-weight: 700; }
 

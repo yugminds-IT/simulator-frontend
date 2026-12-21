@@ -45,7 +45,8 @@ const RUN_T = 10 * (MOVE_T + TURN_T) + SAY_T;
 // AI & ML: the AI book's loop, Examples → Learn → Guess, with its cat and dog drawings (ai-common.js)
 const EXAMPLES = [['cat', 0], ['dog', 0], ['cat', 1], ['dog', 1], ['cat', 2], ['dog', 2]];
 const TESTS = [['cat', 3, 96], ['dog', 3, 93], ['cat', 'fold', 61], ['dog', 4, 89], ['cat', 4, 95], ['dog', 5, 91]]; // the folded-ear cat is a hard one
-const EX_AT = (i) => 0.3 + i * 0.42, LEARN_AT = 3.0, GUESS_AT = 4.1, GUESS_GAP = 1.55;
+const EX_AT = (i) => 0.3 + i * 0.42, LEARN_AT = 3.0, GUESS_AT = 4.1, GUESS_GAP = 1.8;
+const LOOK = 0.4, DECIDE = 0.75, THINK = 1.35, LAND = 0.45; // a test picture: rises for LOOK s, the meter swings for DECIDE s, it leaves at THINK s and lands LAND s later
 const CODE_AI = blk('hat', 'When a picture comes in', 'in', 0) + blk('ml', 'Ask the model: cat or dog?', 'ask', 1)
   + cBlk(2, ['If it says cat', blk('mo', 'Put it in the Cat tray', 'cat', 3)], ['Otherwise', blk('mo', 'Put it in the Dog tray', 'dog', 4)]);
 
@@ -231,18 +232,19 @@ async function run(root, ctl) {
   // ---- AI & ML: examples into labelled trays, then the model guesses new pictures ----
   const aiG = new THREE.Group(); aiG.rotation.y = FACE; aiG.position.set(0, 0, 0.05); aiG.visible = false; scene.add(aiG);
   const TRAY = { cat: new THREE.Vector3(-0.14, 0, 0), dog: new THREE.Vector3(0.14, 0, 0) }, STACK = new THREE.Vector3(0, 0, 0.17), HOVER = new THREE.Vector3(0, 0.13, 0.08);
+  const trays = {};
   for (const [kind, at] of Object.entries(TRAY)) {
-    const m = new THREE.MeshStandardMaterial({ color: kind === 'cat' ? 0xfb923c : 0xd6a35c, roughness: 0.6 }), t = new THREE.Group();
+    const m = new THREE.MeshStandardMaterial({ color: kind === 'cat' ? 0xfb923c : 0xd6a35c, roughness: 0.6 }), t = new THREE.Group(); trays[kind] = t;
     [[0.14, 0.006, 0.14, 0, 0.003, 0], [0.14, 0.02, 0.008, 0, 0.01, -0.066], [0.14, 0.02, 0.008, 0, 0.01, 0.066], [0.008, 0.02, 0.14, -0.066, 0.01, 0], [0.008, 0.02, 0.14, 0.066, 0.01, 0]]
       .forEach(([w, h, d, x, y, z]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; t.add(b); });
     t.position.copy(at); aiG.add(t);
   }
   const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
   const cards = [...EXAMPLES, ...TESTS].map(([kind, k, sure], i) => {
-    const pic = k === 'fold' ? art.cat('#d6d3d1', true) : art.pic(kind, k), top = new THREE.MeshStandardMaterial({ map: cardTex(THREE, pic), roughness: 0.6 });
+    const pic = k === 'fold' ? art.cat('#d6d3d1', true) : art.pic(kind, k), top = new THREE.MeshStandardMaterial({ map: cardTex(THREE, pic), roughness: 0.6, emissive: 0xffd459, emissiveIntensity: 0 }); // glows as the model learns from it
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.0025, 0.075), [white, white, top, white, white, white]);
     mesh.castShadow = true; aiG.add(mesh);
-    return { kind, sure, mesh, test: i >= EXAMPLES.length, j: i - EXAMPLES.length, i };
+    return { kind, sure, mesh, top, test: i >= EXAMPLES.length, j: i - EXAMPLES.length, i };
   });
   const inTray = { cat: 0, dog: 0 };
   cards.forEach((c) => { c.slot = inTray[c.kind]++; c.yaw = (Math.random() - 0.5) * 0.4; });
@@ -253,18 +255,20 @@ async function run(root, ctl) {
     const s = c.test ? GUESS_AT + c.j * GUESS_GAP : EX_AT(c.i), fly = (a, b, u, h) => { m.position.lerpVectors(a, b, easeOut(u)).y += Math.sin(Math.PI * u) * h; };
     m.rotation.set(0, 0, 0);
     if (t < s) { m.position.copy(stack); return 'stack'; }
-    if (!c.test) { const u = (t - s) / 0.45; if (u < 1) { fly(stack, tray, u, 0.07); m.rotation.x = Math.sin(Math.PI * u) * 0.5; return 'fly'; } }
+    c.landAt = c.test ? s + THINK + LAND : s + LAND;
+    if (!c.test) { const u = (t - s) / LAND; if (u < 1) { fly(stack, tray, u, 0.07); m.rotation.x = Math.sin(Math.PI * u) * 0.5; m.rotation.z = Math.sin(Math.PI * u) * 0.35; return 'fly'; } }
     else {
-      const u1 = (t - s) / 0.4, u2 = (t - s - 1.1) / 0.45;
+      const u1 = (t - s) / LOOK, u2 = (t - s - THINK) / LAND;
       if (u1 < 1) { fly(stack, HOVER, u1, 0.02); m.rotation.x = easeOut(u1) * 0.95; return 'rise'; }
       if (u2 < 0) { m.position.copy(HOVER).y += Math.sin(t * 4) * 0.003; m.rotation.x = 0.95; return 'think'; } // tilted up to the camera while the model looks
       if (u2 < 1) { fly(HOVER, tray, u2, 0.04); m.rotation.x = 0.95 * (1 - easeOut(u2)); return 'fly'; }
     }
-    m.position.copy(tray); m.rotation.y = c.yaw; return 'in';
+    const a = (t - c.landAt) / 0.3; // lands with a little bounce
+    m.position.copy(tray); if (a < 1) m.position.y += Math.sin(Math.PI * a) * 0.012 * (1 - a); m.rotation.y = c.yaw; return 'in';
   };
   const aiFocus = new THREE.Vector3();
   const ai = {
-    name: 'Cat or dog?', place: 'Image model', hit: aiG, code: CODE_AI,
+    name: 'Cat or dog?', place: 'Image model', hit: aiG, code: CODE_AI, for: (GUESS_AT + TESTS.length * GUESS_GAP + 1.6) * 1000,
     hud: `<div><dt>Examples</dt><dd data-k="ex">0 of 6</dd></div><div><dt>Guess</dt><dd data-k="guess">–</dd></div><div><dt>Sure</dt><dd data-k="sure">–</dd></div>
       <div class="wide"><dt>Doing</dt><dd data-k="act">–</dd></div><div class="wide"><dt>How sure the model is</dt><dd><span class="lg-bar"><i data-k="bar"></i></span></dd></div>`,
     enter(now, loud) {
@@ -272,6 +276,8 @@ async function run(root, ctl) {
       aiG.visible = true;
       this.tags = Object.entries(TRAY).map(([kind, at]) => [kind, pin('lg-tray', () => aiG.localToWorld(pv.copy(at).setY(0).setZ(0.085)))]);
       this.tag = pin('lg-guess', () => aiG.localToWorld(pv.copy(HOVER).setY(HOVER.y + 0.06)));
+      this.tag.innerHTML = '<b data-g="name">Cat</b> <span data-g="pct">50%</span><span class="lg-split"><small>Cat</small><span><i></i></span><small>Dog</small></span>';
+      this.g = { name: this.tag.querySelector('[data-g=name]'), pct: this.tag.querySelector('[data-g=pct]'), cat: this.tag.querySelector('.lg-split i') };
     },
     hide() { aiG.visible = false; },
     frame(dt, now) {
@@ -284,17 +290,35 @@ async function run(root, ctl) {
         if (c.test && ph === 'fly') flying = c;
       }
       this.tags.forEach(([kind, p]) => { p.innerHTML = `<b>${kind === 'cat' ? 'Cat' : 'Dog'}</b> ${n[kind]}`; });
-      const thinking = live && t > GUESS_AT + live.j * GUESS_GAP + 0.4, sure = thinking ? Math.round(live.sure * easeOut(clamp01((t - GUESS_AT - live.j * GUESS_GAP - 0.4) / 0.5))) : 0;
-      const shown = thinking ? live : flying, name = shown && (shown.kind === 'cat' ? 'Cat' : 'Dog');
-      this.tag.classList.toggle('on', !!thinking); if (thinking) this.tag.textContent = `${name} ${sure}%`;
-      if (thinking && this.loud && !this.heard.has(`g${live.j}`)) { this.heard.add(`g${live.j}`); sfx.ping(); }
+      // learning: a glow runs through the sorted examples, one note higher for each
+      const lt = t - LEARN_AT;
+      for (const c of cards) if (!c.test) {
+        const g = clamp01(1 - Math.abs(lt - 0.1 - c.i * 0.15) / 0.2);
+        c.top.emissiveIntensity = g * 0.55; c.mesh.position.y += g * 0.01;
+        if (g > 0.9 && this.loud && !this.heard.has(`l${c.i}`)) { this.heard.add(`l${c.i}`); sfx.learn(c.i); }
+      }
+      for (const [kind, tr] of Object.entries(trays)) { // a tray gives a little when a picture lands in it
+        let a = 1; for (const c of cards) if (c.kind === kind && c.landAt <= t) a = Math.min(a, (t - c.landAt) / 0.25);
+        tr.scale.setScalar(1 + Math.sin(Math.PI * a) * 0.05);
+      }
+      // deciding: the meter starts at 50/50, swings (wider for a hard picture) and settles on the model's answer
+      const look = live ? t - (GUESS_AT + live.j * GUESS_GAP) - LOOK : -1, thinking = !!live && look > 0, decided = thinking && look >= DECIDE;
+      let cat = 50;
+      if (thinking) {
+        const u = clamp01(look / DECIDE), goal = live.kind === 'cat' ? live.sure : 100 - live.sure;
+        cat = Math.min(97, Math.max(3, 50 + (goal - 50) * easeOut(u) + Math.sin(u * Math.PI * 3) * (8 + (100 - live.sure) * 0.8) * (1 - u)));
+      } else if (flying) cat = flying.kind === 'cat' ? flying.sure : 100 - flying.sure;
+      const shown = thinking ? live : flying, lead = cat >= 50 ? 'Cat' : 'Dog', pct = Math.round(Math.max(cat, 100 - cat));
+      this.tag.classList.toggle('on', thinking); this.tag.classList.toggle('sure', decided);
+      if (thinking) { this.g.name.textContent = lead; this.g.pct.textContent = `${pct}%`; this.g.cat.style.width = `${cat}%`; }
+      if (decided && this.loud && !this.heard.has(`g${live.j}`)) { this.heard.add(`g${live.j}`); sfx.ping(); }
       const learning = t < GUESS_AT, step = t < LEARN_AT ? { n: 1, of: 'of 3', label: 'Show it examples', count: EXAMPLES.length } : learning ? { n: 2, of: 'of 3', label: 'Let it learn' }
         : { n: 3, of: 'of 3', label: 'Let it guess new pictures' };
-      const act = t < LEARN_AT ? 'Sorting the examples' : learning ? 'Learning from 6 examples' : t > GUESS_AT + TESTS.length * GUESS_GAP ? 'All sorted' : thinking ? 'Looking at the picture' : 'Sorting';
-      const pct = thinking ? sure : flying ? flying.sure : 0;
+      const act = t < LEARN_AT ? 'Sorting the examples' : learning ? 'Learning from 6 examples' : t > GUESS_AT + TESTS.length * GUESS_GAP ? 'All sorted'
+        : decided ? (live.sure < 70 ? 'Not so sure: a hard one' : `Sure it's a ${lead.toLowerCase()}`) : thinking ? 'Deciding: cat or dog?' : 'Sorting';
       return { focus: aiG.localToWorld(aiFocus.set(0.05, 0.03, 0.04)), zoom: 0.9, step, done: t > GUESS_AT + TESTS.length * GUESS_GAP + 1.2,
         on: thinking ? ['ask'] : flying ? [flying.kind] : live ? ['in'] : [],
-        hud: { ex: `${ex} of ${EXAMPLES.length}`, guess: shown ? name : '–', sure: shown ? `${pct}%` : '–', bar: `${pct}%`, act } };
+        hud: { ex: `${ex} of ${EXAMPLES.length}`, guess: shown ? lead : '–', sure: shown ? `${pct}%` : '–', bar: `${shown ? pct : 0}%`, act } };
     },
   };
 
@@ -352,7 +376,7 @@ async function run(root, ctl) {
     }
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const out = cur.frame(dt, now);
-    if (!still && !swap && (now - shownAt > SHOW_FOR || out.done)) { // channel change: wipe, swap mid-wipe
+    if (!still && !swap && (now - shownAt > (cur.for ?? SHOW_FOR) || out.done)) { // channel change: wipe, swap mid-wipe
       el.classList.remove('lg-switch'); void el.offsetWidth; el.classList.add('lg-switch');
       swap = setTimeout(() => { swap = 0; show((at + 1) % shows.length); el.classList.add('lg-switch'); }, 260);
     }
