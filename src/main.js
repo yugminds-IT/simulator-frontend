@@ -665,7 +665,7 @@ async function showBook(n) { // n = 0: the shelf of books, else one book's page
   fillShots(n ? renderBookHub($('#home'), n, p) : renderLauncher($('#home'), { key: 'books', heading: 'Choose your book', items: bookItems(p), back: '#/robotics', backLabel: 'All kits' }));
 }
 // The base board is only ever shown finished, with the ESP32 and TB6612 seated (model 'base' or 'base+').
-const shotModel = (m) => (m === 'base+' || m === 'base' ? mod.assembled(modelUrl('base'), [[modelUrl('esp32'), 'anchor_base_esp32_socket'], [modelUrl('tb6612'), 'anchor_base_tb6612_socket']])
+const shotModel = (m) => (m === 'cat' ? '/models/cat.glb' /* the title screen's block-coding cat, not a kit part */ : m === 'base+' || m === 'base' ? mod.assembled(modelUrl('base'), [[modelUrl('esp32'), 'anchor_base_esp32_socket'], [modelUrl('tb6612'), 'anchor_base_tb6612_socket']])
   : m === 'rc_board+' || m === 'rc_board' ? mod.assembled(modelUrl('rc_board'), [[modelUrl('esp32'), 'anchor_rc_board_esp32_socket', Math.PI / 2]])
   : m === 'rc_car' ? carShot('rc_board') : m === 'l3_car' ? carShot('base+') : m.startsWith('grid:') ? mod.lineup(m.split(':')[2].split(',').map(modelUrl), +m.split(':')[1]) // grid:cols:part,part… (a book's parts)
   : /^l\d_parts$/.test(m) ? mod.lineup(LEVELS.find((l) => l.n === +m[1]).parts.map(modelUrl)) : modelUrl(m)); // a level's new parts, as listed in levels.js

@@ -94,9 +94,9 @@ const card = (i, name, acts = '', head = '', thumbs = '', n = 0) => `<section cl
 const pen = (del) => `<button type="button" class="ml-pen" aria-label="Rename this class">${icon(I.pen)}</button>${del ? `<button type="button" class="ml-del" data-del aria-label="Delete this class">${icon(I.bin)}</button>` : ''}`;
 const after = (html) => `<div class="ml-after">${html}</div>`;
 const FOLDER = svg('<path d="M6 16h18l5 6h29v32H6z" fill="#fbbf24"/><path d="M6 26h52" fill="none"/>');
-const nodeAt = (x, y) => `<g class="ml-node"><circle cx="${x}" cy="${y}" r="13" fill="#fb923c"/><circle cx="${x - 4}" cy="${y - 3}" r="1.6" fill="#0a1f4d" stroke="none"/><circle cx="${x + 4}" cy="${y - 3}" r="1.6" fill="#0a1f4d" stroke="none"/><path d="M${x - 5} ${y + 4}q5 4 10 0" fill="none"/></g>`;
+const nodeAt = (x, y) => `<g class="ml-node"><circle cx="${x}" cy="${y}" r="13" fill="#fb923c"/><circle cx="${x - 4}" cy="${y - 3}" r="1.6" fill="#10291f" stroke="none"/><circle cx="${x + 4}" cy="${y - 3}" r="1.6" fill="#10291f" stroke="none"/><path d="M${x - 5} ${y + 4}q5 4 10 0" fill="none"/></g>`;
 const IN = [[70, 28], [70, 80], [70, 132]], MID = [[150, 54], [150, 106]], OUT = [225, 80];
-const NET = `<svg class="ml-net" viewBox="0 0 330 160" aria-hidden="true"><g stroke="#0a1f4d" stroke-width="2">
+const NET = `<svg class="ml-net" viewBox="0 0 330 160" aria-hidden="true"><g stroke="#10291f" stroke-width="2">
   ${IN.flatMap(([x, y]) => MID.map(([a, b]) => `<path class="ml-ln" d="M${x} ${y}L${a} ${b}" pathLength="1"/>`)).join('')}${MID.map(([a, b]) => `<path class="ml-ln" d="M${a} ${b}L${OUT[0]} ${OUT[1]}" pathLength="1"/>`).join('')}
   <path class="ml-ln" d="M240 80h24M258 74l6 6-6 6" pathLength="1" fill="none"/>${[...IN, ...MID, OUT].map(([x, y]) => nodeAt(x, y)).join('')}</g>
   ${['Ears', 'Whiskers', 'Nose'].map((t, k) => `<text x="50" y="${IN[k][1] + 4}" text-anchor="end">${t}</text>`).join('')}<text x="270" y="84">Cat or Dog</text></svg>`;

@@ -27,6 +27,7 @@ function play(notes, { type = 'sine', vol = 0.06 } = {}) {
 }
 
 export const sfx = {
+  pick: () => play([[660, 0, 0.09], [880, 0.06, 0.14]], { type: 'sine', vol: 0.045 }),                       // subject page: a soft two-note lift
   move: () => play([[1320, 0, 0.05]], { type: 'triangle', vol: 0.05 }),                              // tick between tiles
   play: () => play([[660, 0, 0.09], [990, 0.07, 0.11], [1320, 0.14, 0.22]], { type: 'triangle', vol: 0.07 }), // rising start chime
   locked: () => play([[180, 0, 0.12], [150, 0.09, 0.16]], { type: 'square', vol: 0.03 }),          // low "can't"

@@ -6,16 +6,16 @@ import { CH2_ID, ROBOT, sb } from './scratch.js';
 import { chapterPage, esc, icon, quizGoals, missionTabs, wireMissions } from './scratch-chapter.js';
 import { sfx } from './sfx.js';
 
-const svg = (body, vb = '0 0 64 64') => `<svg viewBox="${vb}" aria-hidden="true"><g stroke="#0a1f4d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
+const svg = (body, vb = '0 0 64 64') => `<svg viewBox="${vb}" aria-hidden="true"><g stroke="#10291f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
 // the library: [name, [costume svg, costume svg]], first costume shown in the library
 export const SPRITES = {
-  robot: ['Robo', [ROBOT, ROBOT.replace('fill="#fbbf24"/><rect x="10"', 'fill="#ef4444"/><rect x="10"').replace(/r="2.6" fill="#0a1f4d"/g, 'r="1" fill="#0a1f4d"')]],
+  robot: ['Robo', [ROBOT, ROBOT.replace('fill="#fbbf24"/><rect x="10"', 'fill="#ef4444"/><rect x="10"').replace(/r="2.6" fill="#10291f"/g, 'r="1" fill="#10291f"')]],
   ball: ['Ball', [svg('<circle cx="32" cy="34" r="22" fill="#f97316"/><path d="M12 30c12 6 28 6 40 0M32 12c-6 12-6 32 0 44" fill="none"/>'),
     svg('<ellipse cx="32" cy="44" rx="26" ry="14" fill="#f97316"/><path d="M8 42c14 4 34 4 48 0" fill="none"/>')]],
   star: ['Star', [svg('<path d="M32 6l7.6 16.4 17.9 2-13.3 12.2 3.7 17.7L32 45.4l-15.9 8.9 3.7-17.7L6.5 24.4l17.9-2z" fill="#fbbf24"/>'),
-    svg('<path d="M32 6l7.6 16.4 17.9 2-13.3 12.2 3.7 17.7L32 45.4l-15.9 8.9 3.7-17.7L6.5 24.4l17.9-2z" fill="#fbbf24"/><circle cx="26" cy="29" r="1.5" fill="#0a1f4d"/><circle cx="38" cy="29" r="1.5" fill="#0a1f4d"/><path d="M27 36c3 3 7 3 10 0" fill="none"/>')]],
-  fish: ['Fish', [svg('<path d="M8 32c8-14 30-16 40 0-10 16-32 14-40 0z" fill="#38bdf8"/><path d="M48 32l12-10v20z" fill="#38bdf8"/><circle cx="20" cy="29" r="2" fill="#0a1f4d"/>'),
-    svg('<path d="M8 36c8-14 30-16 40 0-10 16-32 14-40 0z" fill="#38bdf8"/><path d="M48 36l12-14v18z" fill="#38bdf8"/><circle cx="20" cy="33" r="2" fill="#0a1f4d"/><circle cx="10" cy="16" r="3" fill="#fff"/><circle cx="16" cy="8" r="2" fill="#fff"/>')]],
+    svg('<path d="M32 6l7.6 16.4 17.9 2-13.3 12.2 3.7 17.7L32 45.4l-15.9 8.9 3.7-17.7L6.5 24.4l17.9-2z" fill="#fbbf24"/><circle cx="26" cy="29" r="1.5" fill="#10291f"/><circle cx="38" cy="29" r="1.5" fill="#10291f"/><path d="M27 36c3 3 7 3 10 0" fill="none"/>')]],
+  fish: ['Fish', [svg('<path d="M8 32c8-14 30-16 40 0-10 16-32 14-40 0z" fill="#38bdf8"/><path d="M48 32l12-10v20z" fill="#38bdf8"/><circle cx="20" cy="29" r="2" fill="#10291f"/>'),
+    svg('<path d="M8 36c8-14 30-16 40 0-10 16-32 14-40 0z" fill="#38bdf8"/><path d="M48 36l12-14v18z" fill="#38bdf8"/><circle cx="20" cy="33" r="2" fill="#10291f"/><circle cx="10" cy="16" r="3" fill="#fff"/><circle cx="16" cy="8" r="2" fill="#fff"/>')]],
   rocket: ['Rocket', [svg('<path d="M32 4c10 8 12 22 10 36H22C20 26 22 12 32 4z" fill="#e2e8f0"/><circle cx="32" cy="22" r="5" fill="#38bdf8"/><path d="M22 34l-8 10h10M42 34l8 10H40" fill="#ef4444"/>'),
     svg('<path d="M32 4c10 8 12 22 10 36H22C20 26 22 12 32 4z" fill="#e2e8f0"/><circle cx="32" cy="22" r="5" fill="#38bdf8"/><path d="M22 34l-8 10h10M42 34l8 10H40" fill="#ef4444"/><path d="M25 42c0 8 7 16 7 16s7-8 7-16z" fill="#fbbf24"/>')]],
   apple: ['Apple', [svg('<path d="M32 18c-12-6-24 2-22 16 2 14 12 24 22 20 10 4 20-6 22-20 2-14-10-22-22-16z" fill="#ef4444"/><path d="M32 18c0-6 2-10 6-12M34 12c6-4 12-2 14 2-6 2-10 2-14-2z" fill="#22c55e"/>'),

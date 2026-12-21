@@ -38,7 +38,7 @@ export function chapterPage(el, p, cfg) {
         <div class="acts"><button type="button" class="pill ghost" data-retry>Try the quiz again</button><a class="pill amber" href="${bk.home}">See your progress</a>${next ? `<a class="pill ghost" href="${next.href}">Next: ${esc(next.title)}</a>` : ''}</div></div>
       <div class="sc-done ch-qlock" hidden><b>Quiz locked</b><p></p><div class="acts"><button type="button" class="pill amber" data-go="0">Go to the next Learn step</button></div></div>`;
   el.innerHTML = `<div class="app ch-app">
-  <header class="top"><a class="mark" href="${bk.home}" title="Back to the lessons"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 20a22 22 0 0 1 32 0M14 26a13 13 0 0 1 20 0M20 32a5 5 0 0 1 8 0" /><circle cx="24" cy="38" r="3" /></svg><span>Robo Coders</span></a>
+  <header class="top"><a class="mark" href="${bk.home}" title="Back to the lessons"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 17h20a8 8 0 0 1 8 8v9a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8v-9a8 8 0 0 1 8-8zM24 17v-7M2.5 26v7M45.5 26v7M15 25.5l5 4-5 4M28 33.5h7"/><circle cx="24" cy="7" r="3.6"/></svg><span>Robo Coders</span></a>
     <div class="brand"><h1>${esc(bk.name)} <span>Chapter ${cfg.num}</span></h1></div>
     <nav class="rail" aria-label="Sections"><a class="navbtn" href="${bk.home}">${icon(IC.book)}Lessons</a>
       <button type="button" class="navbtn" data-rail="learn">${icon(IC.grid)}Learn</button><button type="button" class="navbtn" data-rail="quiz">${icon(IC.quiz)}Quiz</button></nav>

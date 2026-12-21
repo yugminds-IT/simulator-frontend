@@ -56,7 +56,7 @@ export const accOpts = (c, k) => { const o = [`${c}%`, `${accuracy(c, 10)}%`, `$
 export const VS = [['How sure the AI is about one specific answer', true], ['How often the AI is correct overall', false], ['Shown as a % in the Testing section', true], ['Calculated after many tests', false],
   ['"Apple: 93%"', true], ['"7 out of 10 = 70%"', false], ['Changes for every picture', true], ['Changes after adding more training data', false]];
 const gauge = (v) => `<svg class="c9-gauge" viewBox="0 0 100 60" aria-hidden="true"><path d="M10 52a40 40 0 0 1 26-37" stroke="#ef4444" stroke-width="10" fill="none"/><path d="M36 15a40 40 0 0 1 28 0" stroke="#facc15" stroke-width="10" fill="none"/>
-  <path d="M64 15a40 40 0 0 1 26 37" stroke="#22c55e" stroke-width="10" fill="none"/><g style="transform:rotate(${-90 + 1.8 * v}deg);transform-origin:50px 52px;transition:transform .6s"><path d="M50 52V20" stroke="#0a1f4d" stroke-width="3" stroke-linecap="round"/></g><circle cx="50" cy="52" r="4" fill="#0a1f4d"/></svg>`;
+  <path d="M64 15a40 40 0 0 1 26 37" stroke="#22c55e" stroke-width="10" fill="none"/><g style="transform:rotate(${-90 + 1.8 * v}deg);transform-origin:50px 52px;transition:transform .6s"><path d="M50 52V20" stroke="#10291f" stroke-width="3" stroke-linecap="round"/></g><circle cx="50" cy="52" r="4" fill="#10291f"/></svg>`;
 
 // --- step 4: the Interactive Pet Trainer ---
 const SKIN = '#f1c27d';

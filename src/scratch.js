@@ -35,10 +35,10 @@ export const kv = (cat) => `--c:${K[cat].c};--e:${K[cat].e}`;
 export const FLAG = '<svg class="flag" viewBox="0 0 24 24" role="img" aria-label="green flag"><path d="M6 21V4" stroke="#45993d" stroke-width="2.2" stroke-linecap="round"/><path d="M6 4.5c3.5-2 6.5 2 11 0v9c-4.5 2-7.5-2-11 0z" fill="#4cbf56" stroke="#45993d" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 export const STOP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z" fill="#ec5959" stroke="#b84848" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 // an original robot sprite (facing right, like every Scratch costume at direction 90)
-export const ROBOT = `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0a1f4d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+export const ROBOT = `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#10291f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
   <path d="M30 11V5"/><circle cx="30" cy="4.5" r="3.2" fill="#fbbf24"/><rect x="10" y="11" width="40" height="26" rx="8" fill="#2563eb"/>
-  <path d="M44 45h11"/><rect x="16" y="38" width="28" height="16" rx="4" fill="#fbbf24"/><circle cx="22" cy="58" r="4" fill="#0a1f4d"/><circle cx="38" cy="58" r="4" fill="#0a1f4d"/></g>
-  <rect x="24" y="16" width="22" height="15" rx="5" fill="#e3ecfd"/><circle cx="31" cy="23.5" r="2.6" fill="#0a1f4d"/><circle cx="40" cy="23.5" r="2.6" fill="#0a1f4d"/><circle cx="15" cy="24" r="2.4" fill="#fbbf24"/></svg>`;
+  <path d="M44 45h11"/><rect x="16" y="38" width="28" height="16" rx="4" fill="#fbbf24"/><circle cx="22" cy="58" r="4" fill="#10291f"/><circle cx="38" cy="58" r="4" fill="#10291f"/></g>
+  <rect x="24" y="16" width="22" height="15" rx="5" fill="#e3ecfd"/><circle cx="31" cy="23.5" r="2.6" fill="#10291f"/><circle cx="40" cy="23.5" r="2.6" fill="#10291f"/><circle cx="15" cy="24" r="2.4" fill="#fbbf24"/></svg>`;
 
 const turn = (d, side) => `<svg class="turn" viewBox="0 0 24 24" role="img" aria-label="${side}"><path d="${d}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const icons = (t) => t.replace(/⚑/g, FLAG).replace(/↻/g, turn('M19 12a7 7 0 1 1-2-4.9M19 3v5h-5', 'right')).replace(/↺/g, turn('M5 12a7 7 0 1 0 2-4.9M5 3v5h5', 'left'));

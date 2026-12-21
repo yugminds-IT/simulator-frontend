@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const COLORS = ['#2563eb', '#f59e0b', '#8a4fd6', '#18a36b', '#e0393e', '#0e9fb5'];
+const COLORS = ['#1f6e52']; // one mat green for every callout and its leader line, like the rest of the book screens
 const WIRE = [0x1c1c1c, 0xd63a1f, 0xe8781c, 0xe9b81c]; // black, red, orange (+ yellow) — workbook cable colours
 // servo: its own lead goes straight onto the 3 male pins of the SERVO header (pin 1 GND, 2 VCC, 3 signal) in a black plug
 const SERVO_LEAD = { lead_gnd: [1, 0x5a2a12], lead_vcc: [2, 0xd02a1a], lead_signal: [3, 0xf08a1a] };
@@ -908,7 +908,7 @@ export function createStage(el) {
   function pill(text) { // a small dark label that always faces the camera
     const c = document.createElement('canvas'); c.width = 128; c.height = 56;
     const g = c.getContext('2d');
-    g.fillStyle = 'rgba(11,27,58,.9)'; g.beginPath(); g.roundRect(4, 4, 120, 48, 24); g.fill();
+    g.fillStyle = 'rgba(16,41,31,.9)'; // mat ink, like the lesson screens g.beginPath(); g.roundRect(4, 4, 120, 48, 24); g.fill();
     g.fillStyle = '#fff'; g.font = '600 27px Figtree, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 64, 31);
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true }));

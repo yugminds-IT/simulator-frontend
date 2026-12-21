@@ -16,7 +16,7 @@ const HEART = svg('<path d="M32 54S10 40 10 25a11 11 0 0 1 22-3 11 11 0 0 1 22 3
 const FVB = '0 -24 64 88';
 const FILTERS = {
   ears: ['Bunny ears', svg('<path d="M22 16c-7-10-7-36 0-38s10 26 6 38z" fill="#fff"/><path d="M42 16c7-10 7-36 0-38s-10 26-6 38z" fill="#fff"/><path d="M22 10c-3-8-3-22 0-26M42 10c3-8 3-22 0-26" stroke="#f9a8d4" fill="none"/><circle cx="32" cy="39" r="3" fill="#f9a8d4"/>', FVB)],
-  glasses: ['Sunglasses', svg('<rect x="15" y="30" width="15" height="10" rx="4" fill="#0a1f4d"/><rect x="34" y="30" width="15" height="10" rx="4" fill="#0a1f4d"/><path d="M30 34h4" fill="none"/>', FVB)],
+  glasses: ['Sunglasses', svg('<rect x="15" y="30" width="15" height="10" rx="4" fill="#10291f"/><rect x="34" y="30" width="15" height="10" rx="4" fill="#10291f"/><path d="M30 34h4" fill="none"/>', FVB)],
   crown: ['Crown', svg('<path d="M17 16l-3-18 10 9 8-14 8 14 10-9-3 18z" fill="#fbbf24"/><circle cx="32" cy="5" r="2.5" fill="#ef4444"/>', FVB)],
 };
 const ic = {

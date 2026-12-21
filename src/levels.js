@@ -153,5 +153,5 @@ export const partLevel = (id) => (CORE.includes(id) ? 0 : LEVELS.find((l) => l.p
 export const BADGE = { 0: 'Every book', 1: 'Level 1', 2: 'Level 2', 3: 'Level 3', '-1': 'Extra' };
 
 export const head = (back) => `<header class="hhead hwrap">
-  <a class="hmark" href="#/" aria-label="Robo Coders home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 20a22 22 0 0 1 32 0M14 26a13 13 0 0 1 20 0M20 32a5 5 0 0 1 8 0"/><circle cx="24" cy="38" r="3"/></svg><span>Robo Coders</span></a>
+  <a class="hmark" href="#/" aria-label="Robo Coders home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 17h20a8 8 0 0 1 8 8v9a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8v-9a8 8 0 0 1 8-8zM24 17v-7M2.5 26v7M45.5 26v7M15 25.5l5 4-5 4M28 33.5h7"/><circle cx="24" cy="7" r="3.6"/></svg><span>Robo Coders</span></a>
   ${back}</header>`;

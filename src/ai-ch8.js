@@ -13,7 +13,7 @@ import { sfx, muted } from './sfx.js';
 export const AI_CH8_ID = 'ai-ch8';
 
 // --- pictures and sounds ---
-const EYES = '<circle cx="24" cy="27" r="3.4" fill="#0a1f4d" stroke="none"/><circle cx="40" cy="27" r="3.4" fill="#0a1f4d" stroke="none"/>';
+const EYES = '<circle cx="24" cy="27" r="3.4" fill="#10291f" stroke="none"/><circle cx="40" cy="27" r="3.4" fill="#10291f" stroke="none"/>';
 const MOUTH = { happy: '<path d="M20 37c5 9 19 9 24 0" fill="none"/>', sad: '<path d="M22 46c5-7 15-7 20 0" fill="none"/>', meh: '<path d="M23 42h18" fill="none"/>' };
 const FILL = { happy: ['#facc15', '#fb923c'], sad: ['#818cf8', '#7dd3fc'], meh: ['#fde68a'] };
 /** a round face costume like the book's: happy (yellow), sad (blue, j odd: a tear) or meh */
@@ -31,7 +31,7 @@ export const SOUNDS = {
 /** plays a sound (quiet when muted) → how long it lasts, in ms */
 const hear = (k) => { const s = { notes: SOUNDS[k][1] }; if (!muted()) playSound(s, { volume: 40 }); return length(s) * 1000; };
 const SPK = icon(ic.sounds);
-const CATI = svg('<path d="M14 50V22l9 8h18l9-8v28c0 5-4 8-8 8H22c-4 0-8-3-8-8z" fill="#fff"/><circle cx="26" cy="40" r="2.5" fill="#0a1f4d" stroke="none"/><circle cx="38" cy="40" r="2.5" fill="#0a1f4d" stroke="none"/><path d="M50 12v12M44 18h12" stroke="#fff" stroke-width="4"/>');
+const CATI = svg('<path d="M14 50V22l9 8h18l9-8v28c0 5-4 8-8 8H22c-4 0-8-3-8-8z" fill="#fff"/><circle cx="26" cy="40" r="2.5" fill="#10291f" stroke="none"/><circle cx="38" cy="40" r="2.5" fill="#10291f" stroke="none"/><path d="M50 12v12M44 18h12" stroke="#fff" stroke-width="4"/>');
 
 // --- step 1: the AI label switches the costume ---
 /** what the AI detects each round → the costume to switch to */

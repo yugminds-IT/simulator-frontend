@@ -29,7 +29,7 @@ export const MAP = [['jaw', 'Jawline and chin', ell(50, 58, 30, 36, 17, 0.08, Ma
   ['nose', 'Nose (tip and bridge)', [[50, 54], [50, 58], [50, 62], [50, 66], [44, 70], [47, 71], [50, 72], [53, 71], [56, 70]]], ['eyes', 'Eyes', [...ell(38, 55, 5, 2.5, 6), ...ell(62, 55, 5, 2.5, 6)]],
   ['mouth', 'Mouth corners and lips', [...ell(50, 82, 11, 5, 12), ...ell(50, 82, 6, 2, 8)]]];
 const FACE = (smile) => `<ellipse cx="50" cy="58" rx="30" ry="36" fill="#f1c27d"/><path d="M20 52c-2-28 14-36 30-36s32 8 30 36c-6-12-18-16-30-16s-24 4-30 16z" fill="#3b2716"/>
-  <circle cx="38" cy="55" r="2.6" fill="#0a1f4d" stroke="none"/><circle cx="62" cy="55" r="2.6" fill="#0a1f4d" stroke="none"/><path d="M50 58v10h-4" fill="none"/><path d="M40 82q10 ${smile ? 9 : 2} 20 0" fill="none"/>`;
+  <circle cx="38" cy="55" r="2.6" fill="#10291f" stroke="none"/><circle cx="62" cy="55" r="2.6" fill="#10291f" stroke="none"/><path d="M50 58v10h-4" fill="none"/><path d="M40 82q10 ${smile ? 9 : 2} 20 0" fill="none"/>`;
 /** filter items: [key, name, where it goes (MAP key), its drawing] (the book: ears above the eyebrows, whiskers near the nose, nose effects on the tip) */
 export const ITEMS = [['ears', 'Cat ears', 'brows', '<path d="M24 36l4-24 14 14zM76 36l-4-24-14 14z" fill="#fb923c"/><path d="M29 30l2-11 6 7zM71 30l-2-11-6 7z" fill="#f9a8d4" stroke="none"/>'],
   ['whiskers', 'Whiskers', 'nose', '<path d="M40 72l-18-4M40 75l-18 2M60 72l18-4M60 75l18 2" fill="none"/>'], ['nose', 'A pink cat nose', 'tip', '<path d="M45 69h10l-5 6z" fill="#ec4899"/>']];
@@ -41,7 +41,7 @@ const MOVES = [['turn', 'Turn your head', 'the filter turns with you'], ['smile'
 export const NEXT = { '': ['I', 'Good', 'Can'], I: ['am', 'love', 'like'], am: ['happy', 'going', 'learning'], love: ['robots', 'pizza', 'coding'], like: ['cats', 'football', 'games'],
   Good: ['morning', 'night', 'job'], Can: ['we', 'you', 'I'], we: ['play', 'go', 'code'], you: ['help', 'play', 'come'], going: ['home', 'to', 'out'], learning: ['AI', 'robots', 'coding'], to: ['school', 'the', 'play'], play: ['football', 'games', 'outside'] };
 export const suggest = (w) => NEXT[w] || ['and', 'today', 'everyone'];
-const BALL = svg('<circle cx="32" cy="32" r="20" fill="#fff"/><path d="M32 22l8 6-3 10H27l-3-10z" fill="#0a1f4d"/>');
+const BALL = svg('<circle cx="32" cy="32" r="20" fill="#fff"/><path d="M32 22l8 6-3 10H27l-3-10z" fill="#10291f"/>');
 const ROCKET = svg('<path d="M32 8c10 8 12 22 8 34H24c-4-12-2-26 8-34z" fill="#e2e8f0"/><circle cx="32" cy="26" r="5" fill="#38bdf8"/><path d="M24 42l-6 10 10-4M40 42l6 10-10-4" fill="#ef4444"/><path d="M28 48l4 10 4-10" fill="#f97316"/>');
 export const TOPICS = { cats: ['Funny cats', cat('#fb923c')], football: ['Football goals', BALL], space: ['Space rockets', ROCKET], dogs: ['Clever dogs', dog()] };
 /** the feed: 4 videos. Once you like one topic twice, 3 of the 4 are that topic */
@@ -175,7 +175,7 @@ export function renderAiChapter10(el, p) {
       (k, b) => { const [n, g] = ALBUMS[k], ok = b.dataset.grp === g, q = GROUPS.find(([x]) => x === g)[1]; fb(m, ok ? `"${n}" answers: ${q}` : `Is "${n}" a person, a place, a date, or an event?`, ok ? 'ok' : 'no'); return ok; }, '[data-grp]'); }
 
   // 2 · face filters: the same face drawing in all 3 missions
-  const faceSvg = ({ box = false, pts = [], items = [], smile = false }) => `<svg viewBox="0 0 100 110" aria-hidden="true"><g class="c10-fg" stroke="#0a1f4d" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${FACE(smile)}
+  const faceSvg = ({ box = false, pts = [], items = [], smile = false }) => `<svg viewBox="0 0 100 110" aria-hidden="true"><g class="c10-fg" stroke="#10291f" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${FACE(smile)}
     ${items.map((k) => ITEMS.find(([x]) => x === k)[3]).join('')}${pts.map((k) => MAP.find(([x]) => x === k)[2].map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.3" fill="#22c55e" stroke="none"/>`).join('')).join('')}
     ${box ? '<rect x="14" y="14" width="72" height="84" rx="4" fill="none" stroke="#22c55e" stroke-width="1.8"/>' : ''}</g></svg>`;
   { const m = pane(1, 'detect'), pts = has(1, 0) ? MAP.map(([k]) => k) : []; let box = has(1, 0);

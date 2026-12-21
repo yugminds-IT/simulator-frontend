@@ -11,7 +11,7 @@ export const AI_CH5_ID = 'ai-ch5';
 // --- pictures ---
 const ORANGE = '#fb923c', BLACK = '#1f2937', GREY = '#9ca3af', WHITE = '#f5f5f4';
 const head = (x, y, fur) => {
-  const e = fur === BLACK ? '#fde047' : '#0a1f4d';
+  const e = fur === BLACK ? '#fde047' : '#10291f';
   return `<path d="M${x - 12} ${y - 3}l-2-15 12 8z" fill="${fur}"/><path d="M${x + 12} ${y - 3}l2-15-12 8z" fill="${fur}"/><circle cx="${x}" cy="${y}" r="13" fill="${fur}"/>
     <circle cx="${x - 5}" cy="${y - 1}" r="2.2" fill="${e}" stroke="none"/><circle cx="${x + 5}" cy="${y - 1}" r="2.2" fill="${e}" stroke="none"/><path d="M${x - 2.5} ${y + 4}h5l-2.5 2.5z" fill="#f472b6" stroke-width="1.5"/>`;
 };

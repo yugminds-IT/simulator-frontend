@@ -14,13 +14,13 @@ const PEOPLE = [ME, { skin: '#c68642', hair: '#111827' }, { skin: '#8d5524', hai
 /** the j-th person, happy or sad */
 export const person = (j, mood = 'happy') => face({ ...PEOPLE[j % PEOPLE.length], mood });
 /** the face pattern, built part by part: an oval, then eyes, nose, mouth */
-const PARTS = { eyes: '<circle cx="25" cy="27" r="3" fill="#0a1f4d"/><circle cx="39" cy="27" r="3" fill="#0a1f4d"/>', nose: '<path d="M32 31v8h-3" fill="none"/>', mouth: '<path d="M24 45c4 5 12 5 16 0" fill="none"/>' };
+const PARTS = { eyes: '<circle cx="25" cy="27" r="3" fill="#10291f"/><circle cx="39" cy="27" r="3" fill="#10291f"/>', nose: '<path d="M32 31v8h-3" fill="none"/>', mouth: '<path d="M24 45c4 5 12 5 16 0" fill="none"/>' };
 const oval = (got) => svg(`<ellipse cx="32" cy="34" rx="19" ry="25" fill="#fde7c7"/>${got.map((k) => PARTS[k]).join('')}`);
 /** [part, name, where it goes] (the book's pattern) */
 export const BUILD = [['eyes', 'Two eyes', 'top'], ['nose', 'A nose', 'middle'], ['mouth', 'A mouth', 'bottom']];
 const ball = svg('<circle cx="32" cy="32" r="22" fill="#f97316"/><path d="M10 32h44M32 10c-8 8-8 36 0 44M32 10c8 8 8 36 0 44" fill="none"/>');
 const house = svg('<path d="M12 30L32 12l20 18v24H12z" fill="#fde68a"/><rect x="27" y="40" width="10" height="14" fill="#92400e"/><rect x="17" y="33" width="7" height="7" fill="#bae6fd"/><rect x="40" y="33" width="7" height="7" fill="#bae6fd"/>');
-const clock = svg('<circle cx="32" cy="32" r="22" fill="#fff"/><path d="M32 18v14l9 6" fill="none"/><g fill="#0a1f4d" stroke="none"><circle cx="32" cy="13" r="1.5"/><circle cx="51" cy="32" r="1.5"/><circle cx="32" cy="51" r="1.5"/><circle cx="13" cy="32" r="1.5"/></g>');
+const clock = svg('<circle cx="32" cy="32" r="22" fill="#fff"/><path d="M32 18v14l9 6" fill="none"/><g fill="#10291f" stroke="none"><circle cx="32" cy="13" r="1.5"/><circle cx="51" cy="32" r="1.5"/><circle cx="32" cy="51" r="1.5"/><circle cx="13" cy="32" r="1.5"/></g>');
 /** [picture, is it a face?, what the AI found: [eyes, nose, mouth, oval]] */
 export const SCAN = [[person(1), true, [1, 1, 1, 1]], [fruit('apple'), false, [0, 0, 0, 1]], [house, false, [0, 0, 0, 0]], [person(3, 'sad'), true, [1, 1, 1, 1]], [clock, false, [0, 0, 0, 1]], [person(5), true, [1, 1, 1, 1]], [ball, false, [0, 0, 0, 1]]];
 const FEAT = ['Two eyes at the top', 'A nose in the middle', 'A mouth at the bottom', 'An oval shape'];

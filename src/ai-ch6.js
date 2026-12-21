@@ -19,7 +19,7 @@ export const fruit = (k, j = 0, c = SHADE[k][j % 5]) => svg(k === 'apple'
   ? `<path d="M32 20c-5-5-21-5-22 12-1 14 9 26 15 26 3 0 5-2 7-2s4 2 7 2c6 0 16-12 15-26-1-17-17-17-22-12z" fill="${c}"/><path d="M32 20c0-5 1-9 4-12" fill="none"/><path d="M36 12c4-6 11-6 14-3-3 6-10 7-14 3z" fill="#16a34a"/>`
   : k === 'banana'
     ? `<path d="M9 18c2 25 24 38 47 28 2-1 1-5-1-5-19 4-34-7-38-24-1-4-8-3-8 1z" fill="${c}"/><path d="M9 18l-2-6" fill="none"/><path d="M17 24c5 12 17 19 31 19" fill="none" stroke-width="1.5"/>`
-    : `<circle cx="32" cy="37" r="20" fill="${c}"/><path d="M32 17v-5" fill="none"/><path d="M32 16c3-5 8-7 12-5-3 6-8 7-12 5z" fill="#16a34a"/><g fill="#0a1f4d" stroke="none" opacity=".25"><circle cx="24" cy="32" r="1.2"/><circle cx="39" cy="43" r="1.2"/><circle cx="29" cy="48" r="1.2"/><circle cx="42" cy="30" r="1.2"/></g>`);
+    : `<circle cx="32" cy="37" r="20" fill="${c}"/><path d="M32 17v-5" fill="none"/><path d="M32 16c3-5 8-7 12-5-3 6-8 7-12 5z" fill="#16a34a"/><g fill="#10291f" stroke="none" opacity=".25"><circle cx="24" cy="32" r="1.2"/><circle cx="39" cy="43" r="1.2"/><circle cx="29" cy="48" r="1.2"/><circle cx="42" cy="30" r="1.2"/></g>`);
 const PALE = fruit('orange', 0, '#fecaca');
 const BOWL = svg('<path d="M6 30h52c-2 14-12 22-26 22S8 44 6 30z" fill="#92400e"/><ellipse cx="32" cy="30" rx="26" ry="6" fill="#78350f"/>', '0 0 64 56');
 /** the training line: steps up from 0 to 1.0 (the book's chart) */

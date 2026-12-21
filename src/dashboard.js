@@ -10,7 +10,7 @@ import { JR_LESSONS, RC_LESSONS, bookBuilds } from './kit.js';
 import { scratchIds } from './scratch.js';
 
 const PREVIEW = { l1: '#/level/1', l2: '#/level/2', l3: '#/level/3', jr: '#/jr/lesson/jr-meet', scratch: '#/scratch', r1: '#/rc/part/rc_board' };
-const MARK = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 20a22 22 0 0 1 32 0M14 26a13 13 0 0 1 20 0M20 32a5 5 0 0 1 8 0"/><circle cx="24" cy="38" r="3"/></svg>';
+const MARK = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 17h20a8 8 0 0 1 8 8v9a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8v-9a8 8 0 0 1 8-8zM24 17v-7M2.5 26v7M45.5 26v7M15 25.5l5 4-5 4M28 33.5h7"/><circle cx="24" cy="7" r="3.6"/></svg>';
 const IC = { // 24px line icons for the side navigation
   overview: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', access: 'M4 4h4v16H4zM10 4h4v16h-4zM15.5 5l3.5-1 3.5 15-3.5 1z',
   schools: 'M3 10l9-6 9 6M5 10v10h14V10M10 20v-5h4v5', progress: 'M5 20v-8M11 20V5M17 20v-5M3 20h18', signin: 'M14 4h5v16h-5M10 8l4 4-4 4M14 12H3',

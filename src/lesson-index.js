@@ -1,6 +1,6 @@
 // A book's lessons index (Scratch and the Tech Explorers books): lessons open one by one, each is Learn then Quiz,
 // and the index tracks where every lesson stands. Also the quiz page for books whose lessons have no quiz of their own.
-import { sfx } from './sfx.js';
+import { sfx, muted, setMuted } from './sfx.js';
 import { isStaff } from './access.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -22,6 +22,11 @@ export const lockWhy = (list, x, unit = 'Lesson', noQuiz = false) => {
   if (p?.kitbox) return `Finish ${p.title} to unlock`; // the book's first chapter: open every part, or Done exploring
   return `Finish ${unit} ${x.n - 1}${noQuiz ? '' : ' (Learn + Quiz)'} to unlock`;
 };
+
+/** the mute button and the key hints, as on the pickers. arrows: the move keys shown; go: what Enter does */
+export const sysBar = (back, arrows = '<kbd>←</kbd><kbd>→</kbd>', go = 'play') => `<div class="lx-sys"><button type="button" class="lx-mute" aria-pressed="${muted()}" aria-label="Mute sounds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button>
+      <p class="lx-keys" aria-hidden="true">${arrows} choose <kbd>Enter</kbd> ${go}${back ? ' <kbd>Esc</kbd> back' : ''}</p></div>`;
+export const wireMute = (root) => { const mute = root.querySelector('.lx-mute'); mute.addEventListener('click', () => { const m = !muted(); setMuted(m); mute.setAttribute('aria-pressed', String(m)); if (!m) sfx.move(); }); };
 
 const ST = { done: 'Completed', doing: 'In progress', ready: 'Ready to start', locked: 'Locked' };
 const QZ = { passed: 'Quiz passed', open: 'Quiz ready', locked: 'Quiz locked' };
@@ -53,7 +58,7 @@ export function renderLessonIndex(el, o) {
         ${o.staff ? '' : `<span class="bt-led"><i aria-hidden="true"></i>${{ self: 'Built yourself', help: 'Built with help', todo: 'Not built yet', locked: 'Locked' }[st]}</span>`}</span>
       <span class="bt-go${st === 'todo' ? ' act' : ''}">${locked ? LOCK : ''}${b.got ? 'Review' : locked ? (o.staff ? 'Preview' : 'Locked') : 'Build'}</span></${tag}></li>`;
   };
-  el.innerHTML = `<div class="hwash sc-page ${o.cls || ''}">${o.head}
+  el.innerHTML = `<div class="hwash sc-page bk-page ${o.cls || ''}">${o.head}
     <section class="bhero hwrap sc-hero"><div class="kc-art sc-art-wrap">${o.art}</div>
       <div><h1>${esc(o.title)}</h1><p class="lede">${esc(o.staff ? `${o.lede.replace(/ ?Lessons open one by one.*$/, "")} Every lesson is open for you.`.trim() : o.lede)}</p>
         ${o.staff ? '' : `<dl class="sc-sum"><div data-s="done"><dt>Completed</dt><dd>${got}</dd></div><div data-s="doing"><dt>In progress</dt><dd>${count('doing')}</dd></div><div data-s="todo"><dt>Pending</dt><dd>${count('ready') + count('locked')}</dd></div></dl>
@@ -64,7 +69,46 @@ export function renderLessonIndex(el, o) {
       <ol class="projs sc-idx">${list.map(card).join('')}</ol>${bl.length ? `
       <div class="bench"><div class="bench-h"><h2 id="sc-bs">Builds</h2><span class="bench-n">${bGot} of ${bl.length} built</span>
         <span class="bench-leds" aria-hidden="true">${bl.map((b) => `<i data-b="${b.got || 'todo'}"></i>`).join('')}</span></div>
-        <ol class="bench-l" aria-labelledby="sc-bs">${bl.map(bcard).join('')}</ol></div>` : ''}${o.foot || ''}</section></div>`;
+        <ol class="bench-l" aria-labelledby="sc-bs">${bl.map(bcard).join('')}</ol></div>` : ''}${o.foot || ''}</section>
+    <footer class="lx-foot"><span></span>${sysBar(true, '<kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>', 'open')}</footer></div>`; // bottom right, where the pickers keep it
+  keys(el.firstElementChild);
+}
+
+/** The lessons page plays like the pickers: arrow keys move between the lessons and builds (the cutting marks follow), Enter opens, Esc goes back to the books.
+ *  Clicks get their sounds: open, locked, back. */
+function keys(root) {
+  const cards = () => [...root.querySelectorAll('.proj-in, .bt-in')], back = root.querySelector('.hhead a.pill.ghost'); // back: "All books"
+  root.querySelectorAll('div.proj-in, div.bt-in').forEach((d) => { d.tabIndex = -1; }); // a locked card can be moved to (Enter says it is locked)
+  const DIR = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+  const near = (from, key) => { // the closest card that way: the two grids (lessons, builds) are one board
+    const a = from.getBoundingClientRect(), [dx, dy] = DIR[key];
+    let best = null, bd = Infinity;
+    for (const c of cards()) {
+      const b = c.getBoundingClientRect(), x = b.left + b.width / 2 - a.left - a.width / 2, y = b.top + b.height / 2 - a.top - a.height / 2, along = x * dx + y * dy;
+      const d = along + 2 * Math.abs(dx ? y : x); // straight ahead beats diagonal
+      if (c !== from && along > 1 && d < bd) { bd = d; best = c; }
+    }
+    return best;
+  };
+  const onKey = (e) => {
+    if (!root.isConnected) return removeEventListener('keydown', onKey); // left the page
+    if (e.target.closest?.('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const cs = cards(), at = cs.includes(document.activeElement) ? document.activeElement : null;
+    if (DIR[e.key]) {
+      e.preventDefault();
+      const i = cs.indexOf(at), to = !at ? root.querySelector('.sc-l.cur .proj-in') || cs[0] // the first key press picks up where you are
+        : near(at, e.key) || { ArrowRight: cs[i + 1], ArrowLeft: cs[i - 1] }[e.key]; // the end of a row runs on to the next
+      if (to) { to.focus(); to.scrollIntoView({ block: 'nearest' }); sfx.move(); }
+    } else if (e.key === 'Enter' && (at || e.target === document.body)) { e.preventDefault(); (at || root.querySelector('.sc-l.cur .proj-in'))?.click(); }
+    else if (e.key === 'Escape' && back) { sfx.back(); location.hash = back.getAttribute('href'); }
+  };
+  addEventListener('keydown', onKey);
+  root.addEventListener('click', (e) => {
+    const t = e.target.closest('a, div.proj-in, div.bt-in');
+    if (!t || t.closest('.lx-sys')) return;
+    if (t === back) sfx.back(); else if (t.matches('div')) sfx.locked(); else if (t.matches('.proj-in, .bt-in, .acts a')) sfx.play();
+  });
+  wireMute(root);
 }
 
 /** A lesson's quiz page, one question at a time; all right → Finish → the lesson is done.

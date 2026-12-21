@@ -2,15 +2,15 @@
 // ← → choose, Enter plays, Esc goes back. Used for kits (#/) and for Tech Explorers books (#/levels).
 import { KITS, levelOf, badgesOf } from './home.js';
 import { LEVELS, levelLessons, head } from './levels.js';
-import { renderLessonIndex } from './lesson-index.js';
+import { renderLessonIndex, sysBar, wireMute } from './lesson-index.js';
 import { JR_LESSONS, RC_LESSONS, bookBuilds } from './kit.js';
 import { scratchArt, scratchList, scratchIds } from './scratch.js';
 import { aiIds, AI_ART as AI } from './ai.js';
 import { canOpen, openIn, isStaff, session, dashHref, esc } from './access.js';
-import { sfx, muted, setMuted } from './sfx.js';
+import { sfx } from './sfx.js';
 
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-const MARK = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 20a22 22 0 0 1 32 0M14 26a13 13 0 0 1 20 0M20 32a5 5 0 0 1 8 0"/><circle cx="24" cy="38" r="3"/></svg>';
+const MARK = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 17h20a8 8 0 0 1 8 8v9a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8v-9a8 8 0 0 1 8-8zM24 17v-7M2.5 26v7M45.5 26v7M15 25.5l5 4-5 4M28 33.5h7"/><circle cx="24" cy="7" r="3.6"/></svg>';
 const GRID = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
 const LOCKED = '#5b6a88'; // a locked tile's colour: the screen goes grey instead of lighting up
 const COVER = { 1: '#1f78dc', 2: '#3a2c72', 3: '#5e2449' };
@@ -19,9 +19,6 @@ const store = { get: (k) => { try { return sessionStorage.getItem(`lx:${k}`); } 
 
 /** footer pieces shared by the launchers and the subject page */
 const trophies = (badges) => `<ul class="lx-trophies" aria-label="Trophies">${badges.map(([n, how, got, d]) => `<li class="${got ? 'got' : ''}" title="${esc(n)}: ${got ? 'unlocked' : esc(how)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span class="sr">${esc(n)}, ${got ? 'unlocked' : 'locked'}</span></li>`).join('')}<li class="lx-tcount">${badges.filter((b) => b[2]).length} of ${badges.length} trophies</li></ul>`;
-const sysBar = (back) => `<div class="lx-sys"><button type="button" class="lx-mute" aria-pressed="${muted()}" aria-label="Mute sounds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button>
-      <p class="lx-keys" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> choose <kbd>Enter</kbd> play${back ? ' <kbd>Esc</kbd> back' : ''}</p></div>`;
-const wireMute = (root) => { const mute = root.querySelector('.lx-mute'); mute.addEventListener('click', () => { const m = !muted(); setMuted(m); mute.setAttribute('aria-pressed', String(m)); if (!m) sfx.move(); }); };
 
 /** Why a tile is locked, in the player's words. */
 const lockText = (book) => (canOpen(book) ? null : session()?.user.role === 'teacher' ? 'Not given to you yet. A YugMinds admin chooses your levels.' : 'Not given to you yet. Ask your teacher for it.');
@@ -229,21 +226,23 @@ export function renderKitHub(el, kit, n, p) {
  */
 export function renderSubjects(el, p) {
   const meter = (n, of, what) => isStaff() ? '' : `<p class="sj-meter"><span><i style="width:${of ? (n / of) * 100 : 0}%"></i></span>${n} of ${of} ${what}</p>`;
-  const card = (x) => {
-    const inner = `<span class="sj-age">Ages ${x.age}</span><div class="sj-art">${x.art}</div>
-      <div class="sj-body"><h2>${x.name}</h2><p>${x.blurb}</p>${x.locked ? '' : x.meter || ''}
+  // each subject is its object lying on the cutting mat, with a taped paper label under it (tilted a little, each its own way)
+  const card = (x, i) => {
+    const look = `--ac:${x.ac};--i:${i};--tilt:${[-1.6, 0.7, 1.3][i]}deg`;
+    const inner = `<div class="sj-art" aria-hidden="true">${x.art}</div>
+      <div class="sj-body"><span class="sj-age">Ages ${x.age}</span><h2>${x.name}</h2><p>${x.blurb}</p>${x.locked ? '' : x.meter || ''}
         ${x.locked ? `<p class="sj-lock">${LOCK}<span>${esc(x.locked)}</span></p>` : `<span class="sj-go">${x.go}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></span>`}</div>`;
-    return x.locked ? `<li class="sj-card locked" style="--ac:${x.ac}" aria-disabled="true">${inner}</li>`
-      : `<li style="display:contents"><a class="sj-card" style="--ac:${x.ac}" href="${x.href}">${inner}</a></li>`;
+    return x.locked ? `<li class="sj-card locked" style="${look}" aria-disabled="true">${inner}</li>`
+      : `<li style="display:contents"><a class="sj-card" style="${look}" href="${x.href}">${inner}</a></li>`;
   };
   const subjects = [
-    { name: 'Block coding', age: '7+', ac: '#e8780f', href: '#/coding', go: 'Choose a book', art: `<div class="sj-blocks">${scratchArt()}</div>`,
+    { name: 'Block coding', age: '7+', ac: '#ff8c1a', href: '#/coding', go: 'Choose a book', art: `<span class="sj-shot sj-cat" data-big="cat" data-size="760,760,0.9"></span><div class="sj-blocks">${scratchArt()}</div>`,
       blurb: 'Snap colourful blocks together to make a cat talk, glide and dance. No kit needed.',
       meter: meter(p.scratchDone, p.scratchTotal, 'lessons done'), locked: lockAll('module', 'coding', 'scratch') },
-    { name: 'Robotics', age: '10+', ac: '#2563eb', href: '#/robotics', go: 'Choose a kit', art: '<span class="sj-shot" data-big="base+"></span>',
+    { name: 'Robotics', age: '10+', ac: '#2459d6', href: '#/robotics', go: 'Choose a kit', art: '<span class="sj-shot" data-big="l3_car"></span>',
       blurb: 'Build real robot kits in 3D, wire every pin, then code the ESP32 with blocks or C++.',
       meter: meter(p.projectsDone, p.projectsTotal, 'projects done'), locked: lockAll('module', 'robotics', 'l1') },
-    { name: 'AI &amp; ML', age: '10+', ac: '#8b5cf6', href: '#/ai', go: 'Choose a book', art: `<span class="sj-icon">${AI}</span>`,
+    { name: 'AI &amp; ML', age: '10+', ac: '#8b5cf6', href: '#/ai', go: 'Choose a book', art: '<div class="sj-ai"></div>', // the cat and dog trays, drawn once ai-common.js loads
       blurb: 'Train a model to recognise pictures, words and sounds, then use it in your projects.',
       meter: meter(aiIds.filter((x) => p.done.has(x)).length, aiIds.length, 'lessons done'), locked: lockAll('module', 'ai', 'a1') },
   ];
@@ -259,23 +258,43 @@ export function renderSubjects(el, p) {
   const first = session()?.user.name.split(' ')[0];
   const head = !student ? '<h1 class="sj-h">What would you like to do?</h1><p class="sj-sub">Pick a subject to start.</p>'
     : `<h1 class="sj-h">Hi ${esc(first)}.</h1><p class="sj-sub">${mine.length ? 'Jump back into one of your books, or pick a subject.' : 'Your teacher hasn’t given you a book yet. Ask them, and it shows up here.'}</p>`;
-  el.innerHTML = `<div class="lx sj" style="--ac:#2563eb">
+  const land = !store.get('sjLanded'); store.set('sjLanded', '1'); // the labels land on the mat once a visit, not on every return
+  el.innerHTML = `<div class="lx sj${land ? ' land' : ''}" style="--ac:#2563eb">
     <header class="hhead lx-top"><a class="hmark" href="#/" aria-label="Robo Coders home">${MARK}<span>Robo Coders</span></a></header>
     <main class="sj-main"><div class="sj-top"><div>${head}</div>${shelf}</div>
       <ul class="sj-row">${subjects.map(card).join('')}</ul></main>
     <footer class="lx-foot">${isStaff() ? '<span></span>' : trophies(badgesOf(p.lessons.filter((l) => p.done.has(l.id)).length, p.lessons.length, p.checks))}${sysBar()}</footer></div>`;
   const root = el.querySelector('.sj'), cards = [...root.querySelectorAll('a.sj-card')];
   cards.forEach((a) => a.addEventListener('click', () => sfx.play()));
+  // picking a subject up: pointing at it or moving to it with the keys lifts its label off the mat
+  const react = { // each subject's thing answers being picked up (the motion is in CSS: .sj-card.on)
+    '#/coding': () => sfx.pick(), // the cat hops
+    '#/robotics': () => sfx.pick(), // the car revs and rolls
+    '#/ai': (c) => { // the new picture is sorted into the cat tray
+      const n = c.querySelector('.sj-new'), t = c.querySelector('.sj-tray.cat');
+      sfx.pick(); if (!n || !t) return;
+      const a = n.getBoundingClientRect(), b = t.getBoundingClientRect();
+      n.style.setProperty('--dx', `${b.x + b.width / 2 - a.x - a.width / 2}px`); n.style.setProperty('--dy', `${b.y + b.height / 2 - a.y - a.height / 2}px`);
+    },
+  };
+  const pick = (c) => { if (c.classList.contains('on')) return; cards.forEach((x) => x.classList.toggle('on', x === c)); (react[c.getAttribute('href')] ?? sfx.pick)(c); }; // one soft sound for every subject
+  cards.forEach((a) => { a.addEventListener('pointerenter', () => pick(a)); a.addEventListener('focus', () => pick(a)); });
+  root.querySelector('.sj-row').addEventListener('pointerleave', () => { if (!cards.includes(document.activeElement)) cards.forEach((x) => x.classList.remove('on')); });
+  import('./ai-common.js').then((art) => { // AI & ML: examples sorted into the cat and dog trays, and a new picture the model is sure about
+    const box = root.querySelector('.sj-ai');
+    if (box) box.innerHTML = `<span class="sj-new">${art.pic('cat', 3)}<b>Cat 96%</b></span>
+      <span class="sj-trays"><span class="sj-tray cat">${art.pic('cat', 0)}${art.pic('cat', 1)}<b>Cat</b></span><span class="sj-tray dog">${art.pic('dog', 0)}${art.pic('dog', 1)}<b>Dog</b></span></span>`;
+  }).catch(() => {});
   wireMute(root);
   const onKey = (e) => { // ← → move between the subjects you can open; Enter on the focused one opens it (it is a link)
     if (!document.body.contains(root)) return removeEventListener('keydown', onKey);
     if (e.target.closest?.('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
-    const i = cards.indexOf(document.activeElement);
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); sfx.move(); cards[i < 0 ? 0 : (i + (e.key === 'ArrowRight' ? 1 : -1) + cards.length) % cards.length].focus(); }
-    else if (e.key === 'Enter' && i < 0 && e.target === document.body) { e.preventDefault(); cards[0]?.click(); }
+    const i = cards.indexOf(document.activeElement) >= 0 ? cards.indexOf(document.activeElement) : cards.findIndex((c) => c.classList.contains('on')); // the focused subject, or the one pointed at
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); cards[i < 0 ? 0 : (i + (e.key === 'ArrowRight' ? 1 : -1) + cards.length) % cards.length].focus(); }
+    else if (e.key === 'Enter' && e.target === document.body) { e.preventDefault(); cards[Math.max(0, i)]?.click(); }
   };
   addEventListener('keydown', onKey);
   el.querySelectorAll('.sj-card.locked').forEach((c) => c.addEventListener('click', () => sfx.locked()));
-  return [...el.querySelectorAll('[data-big]')].map((d) => ({ el: d, model: d.dataset.big, size: [1100, 760, 1] }));
+  return [...el.querySelectorAll('[data-big]')].map((d) => ({ el: d, model: d.dataset.big, size: d.dataset.size?.split(',').map(Number) ?? [1100, 760, 1] }));
 }
 
